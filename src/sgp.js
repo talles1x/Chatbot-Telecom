@@ -338,7 +338,7 @@ async function listarTecnicos() {
 const cacheListas = {};
 async function listaPreCadastro(tipo) {
   if (cfg.sgp.mock) {
-    return tipo === 'plano' ? [{ id: '12', descricao: 'Fibra - Plano 300 Megas CIDADE' }, { id: '9', descricao: 'Fibra - PLANO 300 MEGAS JUAREZ' }, { id: '26', descricao: 'Fibra - PLANO 400 MEGAS' }]
+    return tipo === 'plano' ? [{ id: '12', descricao: 'Fibra - Plano 300 Megas CIDADE' }, { id: '9', descricao: 'Fibra - PLANO 300 MEGAS ZONA 2' }, { id: '26', descricao: 'Fibra - PLANO 400 MEGAS' }]
       : [{ id: '3', descricao: '5' }, { id: '1', descricao: '10' }, { id: '4', descricao: '15' }];
   }
   const c = cacheListas[tipo];
