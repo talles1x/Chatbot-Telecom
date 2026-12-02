@@ -288,8 +288,35 @@
   .filtros button:hover { border-color: var(--borda-forte); color: var(--texto); }
   .filtros button.ativo { background: var(--azul); border-color: var(--azul); color: #fff; }
   :root[data-tema="escuro"] .filtros button.ativo { color: #0B1220; }
-  .itens { overflow-y: auto; flex: 1; }
-  .item { padding: 12px 14px; margin: 4px 8px; border-radius: 14px; cursor: pointer; display: grid; gap: 4px; position: relative; }
+  /* Abas da lista: Fila / Atendendo / Todas + "mais filtros" */
+  .abas-lista { display: flex; gap: 8px; align-items: center; }
+  .seg-lista { display: flex; flex: 1; background: var(--superficie-2); border-radius: var(--r-pilula); padding: 3px; gap: 2px; min-width: 0; }
+  .seg-lista button { flex: 1; height: 30px; border: 0; background: none; border-radius: var(--r-pilula); font-size: 12.5px; font-weight: 650; color: var(--texto-2); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; padding: 0 8px; min-width: 0; }
+  .seg-lista button:hover { color: var(--texto); }
+  .seg-lista button.ativo { background: var(--superficie); color: var(--texto); box-shadow: var(--sombra-1); }
+  .seg-lista .n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; display: inline-grid; place-items: center; background: var(--borda); color: var(--texto-2); }
+  .seg-lista .n.alerta { background: var(--alerta); color: #fff; }
+  .seg-lista .n.info { background: var(--azul); color: #fff; }
+  .mais-filtros { height: 36px; max-width: 42px; border: 1px solid var(--borda); background: var(--superficie); border-radius: var(--r-pilula); padding: 0 8px; font-size: 12px; font-weight: 600; color: var(--texto-2); cursor: pointer; outline: none; appearance: none; text-align: center; }
+  .mais-filtros.ativo { max-width: 150px; background: var(--azul-claro); border-color: var(--azul-2); color: var(--azul-texto); text-align: left; padding: 0 12px; }
+  .itens { overflow-y: auto; flex: 1; padding-bottom: 8px; }
+  .grupo-lista { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 10px 18px 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--texto-3); background: var(--superficie); }
+  .grupo-lista i { width: 7px; height: 7px; border-radius: 50%; background: var(--texto-3); }
+  .grupo-lista.aguardando i { background: var(--alerta); } .grupo-lista.atendimento i { background: var(--azul); }
+  /* Situação discreta: ponto no avatar + uma linha de texto, sem pílulas */
+  .item .avatar .sit { position: absolute; right: 0; bottom: 0; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--superficie); z-index: 1; }
+  .item .avatar { overflow: visible; }
+  .item .avatar img { border-radius: 50%; }
+  .item .avatar .sit.aguardando { background: var(--alerta); } .item .avatar .sit.atendimento { background: var(--azul); }
+  .item .avatar .sit.atrasado { background: var(--erro); }
+  .item .l3 { font-size: 12px; color: var(--texto-3); display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; }
+  .item .l3 .espera { font-weight: 650; color: var(--alerta); }
+  .item .l3 .espera.atrasado { color: var(--erro); }
+  .item .l3 .quem-atende { color: var(--azul-texto); font-weight: 600; }
+  .item .l3 .etq-p { display: inline-flex; align-items: center; gap: 4px; overflow: hidden; text-overflow: ellipsis; }
+  .item .l3 .etq-p::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+  .item .l3 .sep { opacity: .5; }
+  .item { padding: 10px 12px; margin: 2px 8px; border-radius: 14px; cursor: pointer; display: grid; gap: 4px; position: relative; }
   .item:hover { background: var(--hover); }
   .item.ativo { background: var(--azul-claro); box-shadow: inset 0 0 0 1px var(--azul-2); }
   .item .l1 { display: flex; gap: 8px; align-items: baseline; }
@@ -297,7 +324,6 @@
   .item .hora { font-size: 12px; color: var(--texto-3); }
   .item .l2 { display: flex; gap: 6px; align-items: center; }
   .item .ultima { color: var(--texto-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; flex: 1; }
-  .item .l3 { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
   .busca-res { padding: 11px 14px; border-bottom: 1px solid var(--borda); cursor: pointer; font-size: 13px; }
   .busca-res:hover { background: var(--hover); }
   .busca-res.titulo { cursor: default; background: var(--superficie-2); font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .05em; color: var(--texto-2); padding: 8px 14px; }
@@ -325,6 +351,7 @@
   .menu-suspenso small { display: block; color: var(--texto-2); font-size: 12px; }
   .mensagens { flex: 1; overflow-y: auto; padding: 18px 7%; display: flex; flex-direction: column; gap: 6px; }
   .balao { max-width: 70%; padding: 9px 14px 6px; border-radius: 18px 18px 18px 6px; background: var(--balao); box-shadow: var(--sombra-1); white-space: pre-wrap; word-wrap: break-word; align-self: flex-start; border: 1px solid var(--borda); }
+  .balao.enviando { opacity: .6; }
   .balao.mim { background: var(--balao-mim); align-self: flex-end; border-radius: 18px 18px 6px 18px; border-color: transparent; }
   .balao .meta { display: block; text-align: right; font-size: 11px; color: var(--texto-3); margin-top: 2px; }
   .balao img.foto { display: block; max-width: 280px; max-height: 300px; border-radius: 12px; margin-bottom: 4px; cursor: zoom-in; background: var(--superficie-2); }
@@ -505,13 +532,13 @@
       <div class="lista">
         <div class="topo-lista">
           <div class="busca"><svg class="ic" data-i="busca"></svg><input class="campo" id="busca" placeholder="Buscar nome, número ou mensagem" autocomplete="off"></div>
-          <div class="filtros" id="filtros"></div>
+          <div class="abas-lista" id="filtros"></div>
         </div>
         <div class="itens" id="itens"></div>
       </div>
       <div class="divisor" id="div-lista" title="Arraste para mudar o tamanho · dois cliques volta ao padrão"></div>
       <div class="conversa" id="conversa">
-        <div class="vazio" style="margin:auto"><div class="ico-grande"><svg class="ic" data-i="chat"></svg></div><b>Escolha uma conversa</b>Quem pediu atendente aparece primeiro, em <span class="badge aguardando">Aguardando</span></div>
+        <div class="vazio" style="margin:auto"><div class="ico-grande"><svg class="ic" data-i="chat"></svg></div><b>Escolha uma conversa</b><span>Quem está esperando um atendente aparece na aba <b>Fila</b>.</span></div>
       </div>
       <div class="divisor" id="div-lado" title="Arraste para mudar o tamanho · dois cliques volta ao padrão"></div>
       <aside class="lado" id="lado"></aside>
@@ -783,7 +810,7 @@ function som(nome) {
     SONS[nome] && SONS[nome]();
   } catch {}
 }
-const ALVOS_SOM = '.kpi, .item, .menu nav button, .menu .rodape button, .botao, .filtros button, .rapidas button, .tabs button, .seg button, tr.clicavel, .etqs button, .busca-res[data-id], .status-zap, .menu-suspenso button, .sugestoes div';
+const ALVOS_SOM = '.kpi, .item, .menu nav button, .menu .rodape button, .botao, .seg-lista button, .rapidas button, .tabs button, .seg button, tr.clicavel, .etqs button, .busca-res[data-id], .status-zap, .menu-suspenso button, .sugestoes div';
 let ultimoAlvo = null, ultimoTic = 0;
 document.addEventListener('mouseover', (e) => {
   const alvo = e.target.closest(ALVOS_SOM);
@@ -1075,18 +1102,22 @@ function passaFiltro(c, f) {
   if (f === 'encerradas') return !c.ticket && c.deMim && !c.equipe; // última mensagem foi nossa e não há atendimento aberto
   if (f === 'equipe') return c.equipe;
   if (f === 'clientes') return !c.equipe;
+  if (f === 'meus') return c.ticket && c.ticket.status === 'atendimento' && atendenteAtual && c.ticket.atendente === atendenteAtual;
   if (f.startsWith('etq:')) return (c.etiquetas || []).includes(f.slice(4));
   return true;
 }
 function desenharFiltros() {
   const n = (f) => conversas.filter((c) => passaFiltro(c, f)).length;
-  const fixos = [['clientes', 'Clientes'], ['aguardando', `Aguardando${n('aguardando') ? ` · ${n('aguardando')}` : ''}`], ['atendimento', 'Em atendimento'], ['bot', 'Com o bot'], ['encerradas', 'Encerradas'], ['equipe', 'Equipe']];
-  const etqAtiva = filtro.startsWith('etq:');
-  $('#filtros').innerHTML = fixos.map(([v, t]) => `<button data-f="${v}" class="${filtro === v ? 'ativo' : ''}">${t}</button>`).join('') +
-    (config.etiquetas.length ? `<select class="filtro-etq${etqAtiva ? ' ativo' : ''}" title="Filtrar por etiqueta"><option value="">Etiqueta…</option>${config.etiquetas.map((e) => `<option value="etq:${esc(e.nome)}"${filtro === `etq:${e.nome}` ? ' selected' : ''}>${esc(e.nome)}</option>`).join('')}</select>` : '');
+  const nf = n('aguardando'), na = n('atendimento');
+  const abas = [['aguardando', 'Fila', nf, 'alerta'], ['atendimento', 'Atendendo', na, 'info'], ['clientes', 'Todas', 0, '']];
+  // O resto fica guardado no "⋯": não polui a tela, mas está a um clique
+  const mais = [['meus', 'Meus atendimentos'], ['bot', 'Com o bot'], ['encerradas', 'Encerradas'], ['equipe', 'Equipe'], ...config.etiquetas.map((e) => [`etq:${e.nome}`, `🏷 ${e.nome}`])];
+  const noMais = mais.some(([v]) => v === filtro);
+  $('#filtros').innerHTML = `<div class="seg-lista">${abas.map(([v, t, q, cor]) => `<button data-f="${v}" class="${filtro === v ? 'ativo' : ''}">${t}${q ? `<span class="n ${cor}">${q}</span>` : ''}</button>`).join('')}</div>` +
+    `<select class="mais-filtros${noMais ? ' ativo' : ''}" title="Mais filtros"><option value="">${noMais ? '' : '⋯'}</option>${mais.map(([v, t]) => `<option value="${esc(v)}"${filtro === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   $$('#filtros button').forEach((b) => b.addEventListener('click', () => { filtro = b.dataset.f; desenharFiltros(); desenharLista(); }));
   const sel = $('#filtros select');
-  if (sel) sel.addEventListener('change', () => { filtro = sel.value || 'clientes'; desenharFiltros(); desenharLista(); });
+  sel.addEventListener('change', () => { filtro = sel.value || 'clientes'; desenharFiltros(); desenharLista(); });
 }
 async function carregarConversas() {
   try { conversas = await api('/api/conversas'); } catch { conversas = []; }
@@ -1110,16 +1141,30 @@ function desenharLista() {
     if (pa === 0) return a.ticket.abertoEm - b.ticket.abertoEm;
     return (b.hora || 0) - (a.hora || 0);
   });
+  const grupoDe = (c) => (c.ticket ? c.ticket.status : 'outras');
+  const NOME_GRUPO = { aguardando: 'Aguardando atendente', atendimento: 'Em atendimento', outras: 'Recentes' };
+  const agrupar = filtro === 'clientes' && !q;
+  let grupoAnterior = '';
   $('#itens').innerHTML = lista.length ? lista.map((c) => {
+    const g = grupoDe(c);
+    const cab = agrupar && g !== grupoAnterior ? `<div class="grupo-lista ${g}"><i></i>${NOME_GRUPO[g]} · ${lista.filter((x) => grupoDe(x) === g).length}</div>` : '';
+    grupoAnterior = g;
     const espera = c.ticket && c.ticket.status === 'aguardando' ? Date.now() - c.ticket.abertoEm : 0;
-    const sit = c.ticket ? `<span class="badge ${c.ticket.status}${espera > 600000 ? ' atrasado' : ''}">${c.ticket.status === 'aguardando' ? `Aguardando há ${duracao(espera)}` : NOME_SIT[c.ticket.status]}</span>` : '';
-    return `<div class="item${aberta === c.id ? ' ativo' : ''}" data-id="${esc(c.id)}">
-      ${avatarHtml(c.id, c.nome || c.nomeSgp || c.numero, 'peq')}
+    const atrasado = espera > 600000;
+    // Uma linha só, em texto: quanto tempo esperando OU com quem está + a primeira etiqueta
+    const partes = [];
+    if (c.ticket && c.ticket.status === 'aguardando') partes.push(`<span class="espera${atrasado ? ' atrasado' : ''}">Esperando há ${duracao(espera)}</span>`);
+    else if (c.ticket) partes.push(`<span class="quem-atende">${c.ticket.atendente ? `Com ${esc(c.ticket.atendente)}` : 'Em atendimento'}</span>`);
+    const etqs = c.etiquetas || [];
+    if (etqs.length) partes.push(`<span class="etq-p ${corEtq(etqs[0])}" style="color:var(--c-${corEtq(etqs[0])})">${esc(etqs[0])}${etqs.length > 1 ? ` +${etqs.length - 1}` : ''}</span>`);
+    const sit = c.ticket ? `<span class="sit ${c.ticket.status}${atrasado ? ' atrasado' : ''}"></span>` : '';
+    return `${cab}<div class="item${aberta === c.id ? ' ativo' : ''}" data-id="${esc(c.id)}">
+      ${avatarHtml(c.id, c.nome || c.nomeSgp || c.numero, 'peq').replace(/<\/div>$/, `${sit}</div>`)}
       <div class="l1"><span class="nome">${esc(c.nome || c.nomeSgp || fone(c.numero) || c.id)}${c.nome && c.nomeSgp && c.nomeSgp.toLowerCase() !== c.nome.toLowerCase() ? `<span class="sgp">· ${esc(c.nomeSgp)}</span>` : ''}</span><span class="hora">${hora(c.hora)}</span></div>
       <div class="l2"><span class="ultima">${c.deMim ? '↪ ' : ''}${esc(c.ultima)}</span>${c.naoLidas ? `<span class="naolidas">${c.naoLidas}</span>` : c.marcadaNaoLida ? '<span class="marcada" title="Marcada como não lida"></span>' : ''}</div>
-      ${sit || (c.etiquetas || []).length ? `<div class="l3">${sit}${(c.etiquetas || []).map(etqHtml).join('')}</div>` : ''}
+      ${partes.length ? `<div class="l3">${partes.join('<span class="sep">·</span>')}</div>` : ''}
     </div>`;
-  }).join('') : `<div class="vazio"><div class="ico-grande">${ic('chat')}</div><b>${conversas.length ? 'Nada neste filtro' : 'Nenhuma conversa ainda'}</b>${conversas.length ? 'Escolha outro filtro acima.' : 'O WhatsApp precisa estar conectado.'}</div>`;
+  }).join('') : `<div class="vazio"><div class="ico-grande">${ic('chat')}</div><b>${!conversas.length ? 'Nenhuma conversa ainda' : filtro === 'aguardando' ? 'Ninguém esperando 🎉' : filtro === 'atendimento' ? 'Nenhum atendimento em andamento' : 'Nada neste filtro'}</b>${conversas.length ? 'Veja as outras abas acima.' : 'O WhatsApp precisa estar conectado.'}</div>`;
   $$('.item').forEach((el) => el.addEventListener('click', () => abrirConversa(el.dataset.id)));
 }
 let tBusca = null;
@@ -1455,31 +1500,44 @@ function escolherConversa() {
     setTimeout(() => busca.focus(), 50);
   });
 }
+// Envio: a caixa limpa na hora e a mensagem aparece como "enviando…" (sem esperar o WhatsApp).
+// Enquanto uma mensagem está indo, o mesmo texto não sai de novo (era o que causava mensagem duplicada).
+const enviandoAgora = new Set(); // conversa + texto que ainda está indo
 async function enviar() {
-  let t = $('#texto');
+  const t = $('#texto');
   const texto = t.value.trim();
-  if ((!texto && !anexo) || !aberta) return;
+  const chaveEnvio = `${aberta}|${texto}|${anexo ? anexo.nome : ''}`;
+  if ((!texto && !anexo) || !aberta || enviandoAgora.has(chaveEnvio)) return;
   if (!conferirAtendente()) return;
-  $('#enviar').disabled = true;
+  enviandoAgora.add(chaveEnvio);
+  const pedido = { id: aberta, texto, arquivo: anexo ? { nome: anexo.nome, tipo: anexo.tipo, base64: anexo.base64 } : null, atendente: atendenteAtual, responder: respondendo ? respondendo.id : undefined, chave: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };
+  const conversaDoEnvio = aberta;
+  const anexoAntes = anexo, respondendoAntes = respondendo;
+  t.value = ''; t.style.height = 'auto'; t.focus(); querFoco = true;
+  anexo = null; respondendo = null; desenharAnexo(); desenharRespondendo();
+  const caixaMsgs = $('#conversa .mensagens');
+  let previa = null;
+  if (caixaMsgs) {
+    previa = document.createElement('div');
+    previa.className = 'balao mim enviando';
+    previa.innerHTML = `${esc(texto || (anexoAntes ? `📎 ${anexoAntes.nome}` : ''))}<span class="meta">enviando…</span>`;
+    caixaMsgs.appendChild(previa);
+    caixaMsgs.scrollTop = caixaMsgs.scrollHeight;
+  }
   try {
-    await api('/api/enviar', { id: aberta, texto, arquivo: anexo ? { nome: anexo.nome, tipo: anexo.tipo, base64: anexo.base64 } : null, atendente: atendenteAtual, responder: respondendo ? respondendo.id : undefined });
-    // A conversa pode ter sido redesenhada durante o envio: limpa a caixa que está na tela agora
-    for (const caixa of new Set([t, $('#texto')])) {
-      if (!caixa) continue;
-      caixa.value = caixa.value.startsWith(texto) ? caixa.value.slice(texto.length).trimStart() : (caixa === t ? '' : caixa.value);
-      caixa.style.height = 'auto';
-    }
-    t = $('#texto') || t;
-    anexo = null;
-    respondendo = null;
-    desenharAnexo();
-    desenharRespondendo();
-    t.focus(); // continua na caixa de texto para mandar a próxima
-    querFoco = true;
-    setTimeout(() => abrirConversa(aberta, true), 800);
+    await api('/api/enviar', pedido);
+    if (previa) previa.querySelector('.meta').textContent = 'enviada ✓';
+    setTimeout(() => { if (aberta === conversaDoEnvio) abrirConversa(aberta, true); }, 600);
   } catch (e) {
+    if (previa) previa.remove();
+    // Não foi: devolve o texto para a caixa, sem perder nada
+    if (aberta === conversaDoEnvio) {
+      const caixa = $('#texto');
+      if (caixa && !caixa.value.trim()) caixa.value = texto;
+      anexo = anexoAntes; respondendo = respondendoAntes; desenharAnexo(); desenharRespondendo();
+    }
     toast(`Não enviou: ${e.message}`, 'erro');
-  } finally { $('#enviar').disabled = false; }
+  } finally { enviandoAgora.delete(chaveEnvio); }
 }
 
 // ================= Lado: ficha, etiquetas, notas =================
