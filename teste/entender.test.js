@@ -80,7 +80,7 @@ for (const [f, esp] of Object.entries(RES)) conf('resolvido', e.ehResolvido(f), 
 const NUM = { 'Sim 1': 1, '1 sim': 1, 'opção 2': 2, 'quero o 3': 3, '2 e 3': 2, '1/2': 1, '1️⃣': 1, 'Cpf': null, '5,40': null,
   '20hr': null, '8,5 horas': null, 'sim': null, '9': null, '529.982.247-25': null };
 for (const [f, esp] of Object.entries(NUM)) conf('número da opção', e.numeroDaOpcao(f, 4), esp, f);
-const CUMP = { 'Bom dia': true, 'Boa noite !!': true, 'oi, tudo bem?': true, 'opa boa tarde': true, 'bom dia, quero o boleto': false, 'Roberto': false };
+const CUMP = { 'Bom dia': true, 'Boa noite !!': true, 'oi, tudo bem?': true, 'opa boa tarde': true, 'bom dia, quero o boleto': false, 'Maria': false };
 for (const [f, esp] of Object.entries(CUMP)) conf('cumprimento', e.ehCumprimento(f), esp, f);
 const LOGS = { 'A Internet ta sem pegar de novo': 'suporte', 'O que está acontecendo com a Internet': 'suporte', 'Mais tá paga': 'atendente',
   'Estou no aguardo do técnico': 'atendente', 'Vai mandar alguém?': 'atendente' };
