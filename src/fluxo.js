@@ -309,6 +309,8 @@ function criarFluxo({
   numeroDoChat = async (chatId) => String(chatId).split('@')[0].replace(/\D/g, ''),
   // (opcional) Transforma um HTML em PDF e envia como documento: (chatId, html, nomeArquivo, legenda)
   enviarPdf = null,
+  // (opcional) Último atendimento humano encerrado dessa conversa: { encerradoEm, como } ou null
+  ultimoAtendimento = () => null,
 }) {
   const perguntarBase = perguntar || perguntarComoTexto(enviar);
   // Guarda as opções da última pergunta, para entender respostas escritas/faladas ("já reiniciei", "sim")
@@ -426,6 +428,20 @@ function criarFluxo({
     await aoTransferir(chatId, { motivo, categoria: info.categoria || categoriaDe(s) });
   }
 
+  // Conversa com atendente encerrada há pouco (ou que nunca foi encerrada, só venceu a pausa)?
+  // Devolve um texto curto ("8 min depois") ou null. "#bot" e "religar bot" no painel não contam: ali a equipe quis o bot.
+  async function continuaComAtendente(chatId) {
+    const ult = await Promise.resolve(ultimoAtendimento(chatId)).catch(() => null);
+    if (!ult || !ult.encerradoEm || ['#bot', 'bot religado no painel'].includes(ult.como)) return null;
+    // Pausa venceu sem nenhum atendente ter respondido: aí o bot pode ajudar normalmente
+    if (ult.como === 'bot voltou' && !ult.primeiraRespostaEm) return null;
+    const horas = ult.como === 'bot voltou' ? cfg.voltaAtendenteAbertoHoras : cfg.voltaAtendenteHoras;
+    const passou = Date.now() - ult.encerradoEm;
+    if (!horas || passou > horas * 3600000) return null;
+    const min = Math.round(passou / 60000);
+    return min < 90 ? `${min} min depois` : `${Math.round(min / 60)}h depois`;
+  }
+
   function novaSessao(chatId) {
     const s = { etapa: 'menu', tentativas: 0, visto: Date.now() };
     sessoes.set(chatId, s);
@@ -464,6 +480,20 @@ function criarFluxo({
     if (await ehTecnico(chatId)) return receberTecnico(chatId, s && !expirou ? s : null, texto, { naoTexto, audioFalhou, tipo, lerImagem, encaminhada });
     // Número da equipe: menu próprio (fechar caixa, pré-cadastro, atendente), nunca o de cliente
     if (await ehEquipe(chatId)) return receberEquipe(chatId, s && !expirou ? s : null, texto, { naoTexto, audioFalhou });
+
+    // Cliente que acabou de falar com um atendente e continua a conversa ("já foram?", "fico no aguardo"):
+    // não recebe o menu do robô no meio do atendimento; volta para a pessoa que estava atendendo
+    if (!s || expirou) {
+      const volta = await continuaComAtendente(chatId);
+      if (volta) {
+        if (!naoTexto && !audioFalhou && (ent.ehAgradecimento(texto) || u.ehDespedida(texto))) {
+          registrar(`[pós-atendimento] ${chatId}: agradeceu depois do atendimento, bot não respondeu`);
+          return;
+        }
+        registrar(`[pós-atendimento] ${chatId}: continuou a conversa ${volta}, voltou para o atendente sem o menu do bot`);
+        return transferir(chatId, !u.dentroDoHorario(), { motivo: 'cliente continuou a conversa depois do atendimento' });
+      }
+    }
 
     // Áudio que o bot não conseguiu ouvir: no chamado de suporte vale como descrição;
     // fora dele, pede para escrever (na 2ª vez seguida, passa para o atendente)
@@ -599,7 +629,7 @@ function criarFluxo({
         case 'contrato':
           return await etapaContrato(chatId, s, t, texto);
         case 'financeiro':
-          return await etapaFinanceiro(chatId, s, t);
+          return await etapaFinanceiro(chatId, s, t, texto);
         case 'acordo':
           return await etapaAcordo(chatId, s, t);
         case 'suporte_bloqueado':
@@ -2022,10 +2052,16 @@ function criarFluxo({
     return perguntar(chatId, pergunta, opcoes);
   }
 
-  async function etapaFinanceiro(chatId, s, t) {
+  async function etapaFinanceiro(chatId, s, t, texto = '') {
     if (t === '1' || t.includes('boleto') || t.includes('via')) return segundaVia(chatId, s);
     if (t === '2' || t.includes('promessa') || t.includes('desbloq') || t.includes('libera') || t.includes('confianca')) return promessa(chatId, s);
-    return menuFin(chatId, 'Não entendi 😅 Toque em uma das opções 👇');
+    // Pergunta que o menu não cobre ("são quantas?", "já tá paga?") ou segunda resposta sem sentido: uma pessoa responde
+    s.naoEntendeuFin = (s.naoEntendeuFin || 0) + 1;
+    if (/\?/.test(String(texto)) || s.naoEntendeuFin >= 2) {
+      await enviar(chatId, 'Vou passar sua mensagem para uma pessoa da equipe responder certinho. 🙂');
+      return transferir(chatId, false, { motivo: 'dúvida no financeiro que o bot não responde', categoria: 'financeiro' });
+    }
+    return menuFin(chatId, 'Não entendi 😅 Responda com o *número* de uma das opções 👇');
   }
 
   async function segundaVia(chatId, s) {

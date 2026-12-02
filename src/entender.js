@@ -18,7 +18,7 @@ function limpar(texto) {
     vc: 'voce', vcs: 'voces', tb: 'tambem', tbm: 'tambem', pq: 'porque', q: 'que', oq: 'o que',
     n: 'nao', naum: 'nao', s: 'sim', ss: 'sim', sim: 'sim', to: 'estou', tou: 'estou', ta: 'esta', tah: 'esta',
     net: 'internet', interneti: 'internet', intenet: 'internet', internt: 'internet', wifi: 'wifi', wify: 'wifi', wi: 'wi',
-    blz: 'beleza', vlw: 'valeu', obg: 'obrigado', brigado: 'obrigado', brigada: 'obrigada', pfv: 'por favor', pf: 'por favor',
+    blz: 'beleza', vlw: 'valeu', obg: 'obrigado', obgd: 'obrigado', obgdo: 'obrigado', obgda: 'obrigada', obrigadu: 'obrigado', brigado: 'obrigado', brigada: 'obrigada', pfv: 'por favor', pf: 'por favor',
     msm: 'mesmo', mt: 'muito', mto: 'muito', hj: 'hoje', agr: 'agora', dnv: 'de novo', nd: 'nada', cmg: 'comigo',
     bolet: 'boleto', boletu: 'boleto', fatur: 'fatura',
     // erros comuns da transcrição de áudio
