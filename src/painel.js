@@ -159,6 +159,10 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
 
   // ---------- Eventos ao vivo ----------
   const clientes = new Set();
+  // Envio pelo painel: evita duplicar e mantém a ordem por conversa
+  const enviosFeitos = new Set();
+  const ultimosEnvios = new Map();
+  const filaEnvio = new Map();
   function emitir(tipo, dados) {
     const linha = `event: ${tipo}\ndata: ${JSON.stringify(dados)}\n\n`;
     for (const res of clientes) res.write(linha);
@@ -341,19 +345,32 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       if (rota === 'GET /api/conversa') return responder(res, 200, await mensagensDe(url.searchParams.get('id')));
       if (rota === 'POST /api/enviar') {
         const pedido = await corpo(req);
+        // Mesmo pedido chegando duas vezes (clique duplo, rede lenta): manda uma vez só
+        const repetido = `${pedido.id}|${pedido.texto || ''}|${pedido.arquivo ? pedido.arquivo.nome : ''}`;
+        if ((pedido.chave && enviosFeitos.has(pedido.chave)) || Date.now() - (ultimosEnvios.get(repetido) || 0) < 10000) return responder(res, 200, { ok: true, repetido: true });
+        if (pedido.chave) { enviosFeitos.add(pedido.chave); if (enviosFeitos.size > 500) enviosFeitos.delete(enviosFeitos.values().next().value); }
+        ultimosEnvios.set(repetido, Date.now());
+        for (const [k, q] of ultimosEnvios) if (Date.now() - q > 60000) ultimosEnvios.delete(k);
         const { id, arquivo, atendente, responder: citar } = pedido;
         let { texto } = pedido;
         if (!id || (!String(texto || '').trim() && !arquivo)) return responder(res, 400, { erro: 'faltou a conversa ou o texto' });
         // Assinatura com o nome de quem está atendendo (opção em Configurações › Atendentes)
         if (atendente && atendimento.assinar() && String(texto || '').trim()) texto = `*${String(atendente).trim()}:*\n${String(texto).trim()}`;
         // Mensagem do atendente: o bot sai de cena nessa conversa (igual responder pelo celular)
-        if (arquivo && arquivo.base64) {
-          const media = new MessageMedia(arquivo.tipo || 'application/octet-stream', arquivo.base64, arquivo.nome || 'arquivo');
-          const ehDoc = !/^image\/|^video\//.test(arquivo.tipo || '');
-          await client.sendMessage(id, media, { caption: String(texto || '').trim() || undefined, sendMediaAsDocument: ehDoc, ...(citar ? { quotedMessageId: citar } : {}) });
-        } else {
-          await client.sendMessage(id, String(texto).trim(), citar ? { quotedMessageId: citar } : {});
-        }
+        // Uma conversa de cada vez, na ordem em que o atendente mandou (várias mensagens seguidas não trocam de ordem)
+        const mandar = async () => {
+          if (arquivo && arquivo.base64) {
+            const media = new MessageMedia(arquivo.tipo || 'application/octet-stream', arquivo.base64, arquivo.nome || 'arquivo');
+            const ehDoc = !/^image\/|^video\//.test(arquivo.tipo || '');
+            await client.sendMessage(id, media, { caption: String(texto || '').trim() || undefined, sendMediaAsDocument: ehDoc, ...(citar ? { quotedMessageId: citar } : {}) });
+          } else {
+            await client.sendMessage(id, String(texto).trim(), citar ? { quotedMessageId: citar } : {});
+          }
+        };
+        const anterior = filaEnvio.get(id) || Promise.resolve();
+        const agora = anterior.catch(() => {}).then(mandar);
+        filaEnvio.set(id, agora);
+        try { await agora; } catch (e) { ultimosEnvios.delete(repetido); if (pedido.chave) enviosFeitos.delete(pedido.chave); throw e; } finally { if (filaEnvio.get(id) === agora) filaEnvio.delete(id); }
         if (atendente && atendimento.ticket(id)) atendimento.respondeu(id, { atendente });
         registrar(`[painel] ${atendente ? String(atendente).trim() : 'atendente'} respondeu pelo painel`);
         return responder(res, 200, { ok: true });
