@@ -15,6 +15,8 @@ const MSG = {
   saudacao: () => `Olá! 👋 Aqui é o assistente virtual da *${cfg.empresa}*.`,
   pedirDoc: (inicio = 'Certo!') => `${inicio} Me manda o *CPF de quem está no nome do boleto* (só os números). Se for empresa, pode mandar o CNPJ.\n\n_Se quiser voltar, digite *voltar*._`,
   docInvalido: 'Esse CPF não parece certo 🤔 Confere e manda de novo (só os números), ou digite *9* para falar com um atendente.',
+  // Mandou o nome ou outro texto no lugar do CPF
+  docSemNumero: 'Para encontrarmos seu cadastro, envie-nos o *CPF do titular* (quem está no nome do boleto), por favor. Só os números 🙂\n\n_Se for empresa, pode mandar o CNPJ. Para falar com um atendente, digite *9*._',
   naoEncontrado: 'Não achei nenhum cadastro com esse CPF 🤔 Confere se é o CPF de quem está no nome do boleto e manda de novo, ou digite *9* para falar com um atendente.',
   // Para o cliente confirmar que é ele: nome completo e só parte do endereço (sem número, sem referência)
   contratoInfo: (c) =>
@@ -120,7 +122,7 @@ const CAMPOS_FICHA = [
   ['cpf', /\b(cpf|cnpj|documento)\b/],
   ['referencia', /^(ponto de )?referencia\b/],
   ['endereco', /\b(endereco|rua|localizacao|local)\b/],
-  ['telefone', /\b(telefone|fone|celular|contato|whatsapp|zap|numero)\b/],
+  ['telefone', /\b(telefone|fone|celular|cel|contato|whatsapp|zap|numero|tel)\b/],
   ['vencimento', /\b(vencimento|vence|dia)\b/],
   ['plano', /\b(plano|velocidade|mega|internet)\b/],
 ];
@@ -128,11 +130,36 @@ function lerFicha(texto) {
   const lido = {};
   for (const linha of String(texto || '').split(/\n/)) {
     const m = linha.match(/^[^:]{2,60}?:\s*(.*)$/);
-    if (!m) continue;
+    if (!m) {
+      // Sem os dois-pontos: "Telefone 83999999999", "CPF 000.000.000-00", "Vencimento dia 10"
+      const sem = linha.replace(/^[\s📌•*-]+/u, '').match(/^(telefone|fone|celular|cel|tel|whatsapp|zap|cpf|cnpj|vencimento|plano)\b\s*[-–=]?\s*(.*\d.*)$/i);
+      if (sem) {
+        const campo = CAMPOS_FICHA.find(([, re]) => re.test(u.normalizar(sem[1])));
+        if (campo && !lido[campo[0]]) lido[campo[0]] = sem[2].trim().slice(0, 200);
+      }
+      continue;
+    }
     const rotulo = u.normalizar(linha.slice(0, linha.indexOf(':'))).replace(/[^a-z ]/g, ' ').trim();
     const valor = m[1].trim();
     const campo = CAMPOS_FICHA.find(([, re]) => re.test(rotulo));
     if (campo && valor && !lido[campo[0]]) lido[campo[0]] = valor.slice(0, 200);
+  }
+  return lido;
+}
+// Pedaço solto da ficha, sem rótulo (equipe manda em várias mensagens):
+// CPF válido, telefone, ou ponto de referência ("perto da caixa d'água...")
+function lerFichaSolta(texto, pc) {
+  const lido = {};
+  const bruto = String(texto || '').trim();
+  const doc = ent.extrairDoc(bruto);
+  if (doc && !pc.cpf) lido.cpf = doc;
+  const semDoc = doc ? bruto.replace(/\d[\d.\-\/ ]{9,20}\d/g, (x) => (u.soDigitos(x) === doc ? ' ' : x)) : bruto;
+  const tel = (semDoc.match(/(?:\+?55\s?)?\(?\d{2}\)?\s?9?\s?\d{4}[\s-]?\d{4}|\b9\d{4}[\s-]?\d{4}\b/) || [])[0];
+  if (tel && !pc.telefone) lido.telefone = tel;
+  const n = u.normalizar(bruto);
+  if (!Object.keys(lido).length && !/\d{5}/.test(bruto) && /\b(perto|proximo|ao lado|vizinh|depois d|antes d|em frente|frente|atras|esquina|caixa d|igreja|escola|posto|mercad|sitio|rua|avenida|travessa|vila|bairro|comunidade)/.test(n)) {
+    if (pc.endereco && !pc.referencia) lido.referencia = bruto.slice(0, 200);
+    else if (!pc.endereco) lido.endereco = bruto.slice(0, 200);
   }
   return lido;
 }
@@ -524,6 +551,10 @@ function criarFluxo({
     // Número digitado = posição da opção na enquete ("3" = terceira opção)
     if (s.opcoes && s.opcoesEtapa === s.etapa && /^\d{1,2}$/.test(t) && s.opcoes[Number(t) - 1]) {
       t = s.opcoes[Number(t) - 1].valor;
+    }
+    // Número no meio de um texto curto ("Sim 1", "opção 2", "quero o 3")
+    else if (s.opcoes && s.opcoesEtapa === s.etapa && ent.numeroDaOpcao(texto, s.opcoes.length)) {
+      t = s.opcoes[ent.numeroDaOpcao(texto, s.opcoes.length) - 1].valor;
     }
     // Resposta escrita ou falada em vez de tocar na enquete
     else if (s.opcoes && s.opcoesEtapa === s.etapa && s.etapa !== 'menu' && !s.opcoes.some((o) => o.valor === t)) {
@@ -1360,8 +1391,10 @@ function criarFluxo({
 
     // Junta o que veio (ficha inteira, só alguns campos, ou a resposta solta do campo que faltava)
     const lido = lerFicha(texto);
+    const solto = Object.keys(lido).length || pc.faltando ? {} : lerFichaSolta(texto, pc);
     if (Object.keys(lido).length) Object.assign(pc, lido);
     else if (pc.faltando) pc[pc.faltando] = String(texto).trim().slice(0, 200);
+    else if (Object.keys(solto).length) Object.assign(pc, solto);
     else return enviar(chatId, 'Não reconheci a ficha 😅 Me manda neste formato 👇\n\n' + FICHA_MODELO);
 
     const problema = conferirFicha(pc);
@@ -1527,7 +1560,12 @@ function criarFluxo({
       s.etapa = 'doc';
       return enviar(chatId, MSG.pedirDoc('Certo!'));
     }
-    return perguntar(chatId, 'Toque em uma das opções 👇', OP.confirmarDoc);
+    // Já mandou outro CPF direto
+    const outroDoc = ent.extrairDoc(t);
+    if (outroDoc) return carregarCadastro(chatId, s, outroDoc);
+    s.tentativas++;
+    if (s.tentativas >= 2) return transferir(chatId, true, { motivo: 'bot não entendeu a resposta (confirmar CPF)', categoria: categoriaDe(s) });
+    return perguntar(chatId, 'Só para eu continuar: responda *1* para usar o CPF que já temos, ou *2* para mandar outro CPF 👇', OP.confirmarDoc);
   }
 
   // ---------- Quero contratar ----------
@@ -1596,11 +1634,13 @@ function criarFluxo({
     if (!escolha && docMenu) return menu(chatId, 'Recebi seu CPF/CNPJ ✅ Agora me diz: o que você precisa? 👇');
     if (escolha) return comecar(chatId, s, escolha, t.length > 2 ? t : '');
     if (t === '4') return transferir(chatId, true, { motivo: 'escolheu falar com atendente' });
+    // Só cumprimentou ("bom dia", "boa noite!!"): responde e mostra o menu, sem contar como erro
+    if (ent.ehCumprimento(t)) return menu(chatId, 'Olá! 😊 Me diz o que você precisa, é só responder com o número da opção 👇');
 
     // Cliente escreveu outra coisa: tenta mais uma vez, depois passa para humano
     s.tentativas++;
     if (s.tentativas >= 2) return transferir(chatId, true, { motivo: 'bot não entendeu a resposta' });
-    return menu(chatId, 'Não entendi 😅 Toque em uma das opções 👇');
+    return menu(chatId, 'Não entendi 😅 Responda com o *número* de uma das opções abaixo (ex.: *2* para problema na internet), ou *4* para falar com um atendente 👇');
   }
 
   async function etapaDoc(chatId, s, texto) {
@@ -1609,6 +1649,8 @@ function criarFluxo({
     if (!valido) {
       s.tentativas++;
       if (s.tentativas >= 3) return transferir(chatId, true, { motivo: 'CPF/CNPJ inválido 3 vezes' });
+      // Sem número nenhum (mandou o nome, "só um segundo", "do meu boleto"...): pede o CPF com educação
+      if (!/\d{3}/.test(String(texto))) return enviar(chatId, MSG.docSemNumero);
       return enviar(chatId, MSG.docInvalido);
     }
     return carregarCadastro(chatId, s, doc);
