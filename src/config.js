@@ -100,6 +100,10 @@ module.exports = {
   promessaDias: num(process.env.PROMESSA_DIAS, 2),
   acordoMinDias: num(process.env.ACORDO_MIN_DIAS, 75),
   pausaHumanoHoras: num(process.env.PAUSA_HUMANO_HORAS, 3),
+  // Cliente que volta a escrever logo depois de falar com um atendente continua com o atendente (o bot não manda o menu)
+  voltaAtendenteHoras: num(process.env.VOLTA_ATENDENTE_HORAS, 2),
+  // Se a pausa venceu sem ninguém encerrar a conversa, o atendimento ainda está em aberto por este tempo
+  voltaAtendenteAbertoHoras: num(process.env.VOLTA_ATENDENTE_ABERTO_HORAS, 12),
   sessaoMin: num(process.env.SESSAO_MIN, 30),
   lembreteMin: num(process.env.LEMBRETE_MIN, 10),
   agruparMs: num(process.env.AGRUPAR_MS, 2500),

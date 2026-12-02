@@ -118,6 +118,11 @@ function criarAtendimento({ aoMudar = () => {} } = {}) {
     return fim;
   }
   const ticket = (chatId) => dados.tickets[chatId] || null;
+  // Último atendimento encerrado dessa conversa (para o bot não mandar o menu no meio de uma conversa com o atendente)
+  function ultimoEncerrado(chatId) {
+    for (let i = dados.encerrados.length - 1; i >= 0; i--) if (dados.encerrados[i].chatId === chatId) return dados.encerrados[i];
+    return null;
+  }
 
   // ---------- Nome do SGP e transcrição dos áudios ----------
   function limitar(obj, max) {
@@ -279,7 +284,7 @@ function criarAtendimento({ aoMudar = () => {} } = {}) {
   }
 
   return {
-    abrir, respondeu, assumir, clienteFalou, encerrar, ticket, fila,
+    abrir, respondeu, assumir, clienteFalou, encerrar, ticket, ultimoEncerrado, fila,
     etiquetar, anotar, apagarNota, configurar, agendar, cancelarAgendada, processarAgendadas,
     registrarMensagem, buscar, relatorio,
     etiquetasDe: (chatId) => dados.etiquetasContato[chatId] || [],

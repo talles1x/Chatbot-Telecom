@@ -250,6 +250,7 @@ async function enviarPdf(chatId, html, nomeArquivo, legenda) {
 }
 
 const fluxo = criarFluxo({
+  ultimoAtendimento: (chatId) => atendimento.ultimoEncerrado(chatId),
   enviarImagem,
   enviarPdf,
   estado,
