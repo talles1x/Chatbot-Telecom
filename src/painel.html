@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Central de atendimento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
 <script>
   // Tema salvo (ou o do sistema) antes de desenhar, para não piscar
   (function () {
@@ -37,6 +39,10 @@
     --sombra-3: 0 10px 40px rgba(23, 43, 77, .16);
     --anel: 0 0 0 3px rgba(22, 133, 217, .22);
     --menu-largura: 232px;
+    /* Cor escura da marca (menu lateral, balões da equipe) e fonte de destaque */
+    --marca: #14294F; --marca-2: #1F3866;
+    --display: "Montserrat", var(--fonte);
+    --fundo-chat: #EDF1F8;
   }
   :root[data-tema="escuro"] {
     --azul: #43A5ED; --azul-2: #6CB8F1; --azul-claro: #16304B; --azul-mclaro: #132438; --azul-texto: #7CC0F4;
@@ -50,6 +56,7 @@
     --sombra-2: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 18px rgba(0, 0, 0, .25);
     --sombra-3: 0 12px 44px rgba(0, 0, 0, .5);
     --anel: 0 0 0 3px rgba(67, 165, 237, .3);
+    --marca-2: #22355C; --fundo-chat: #0D1626;
   }
 
   /* ================= Base ================= */
@@ -458,6 +465,84 @@
     .toasts { right: 16px; left: 16px; bottom: 16px; max-width: none; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+  /* ================= Identidade da marca =================
+     Menu na cor escura da marca, títulos em fonte própria, avatares quadrados arredondados,
+     fundo da conversa com linhas de fibra e balões da equipe na cor da marca. */
+  h1, h2, h3, .titulo-pag h2, header.topo h1, .kpi .num, .marca .nome b, .cab-conversa .quem b, .vazio b { font-family: var(--display); letter-spacing: -.01em; }
+  header.topo h1 { font-weight: 800; font-size: 17px; }
+  .titulo-pag h2 { font-weight: 800; }
+  .kpi .num { font-weight: 800; }
+  .bloco .cab h3 { font-weight: 700; }
+
+  aside.menu { background: var(--marca); border-right: 0; color: #fff; }
+  aside.menu .marca { height: 72px; border-bottom: 1px solid rgba(255,255,255,.08); }
+  aside.menu .marca .logo { width: 44px; height: 44px; border-radius: 50%; background: #fff; color: var(--marca); box-shadow: 0 0 0 3px rgba(255,255,255,.14); font-family: var(--display); font-weight: 900; font-size: 18px; overflow: hidden; position: relative; }
+  aside.menu .marca .logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  aside.menu .marca .nome b { color: #fff; font-size: 16px; font-weight: 800; }
+  aside.menu .marca .nome span { color: rgba(255,255,255,.55); }
+  aside.menu .grupo { color: rgba(255,255,255,.38); }
+  aside.menu nav button, aside.menu .rodape button { color: rgba(255,255,255,.72); border-radius: 10px; }
+  aside.menu nav button:hover, aside.menu .rodape button:hover { background: rgba(255,255,255,.08); color: #fff; }
+  aside.menu nav button.ativo { background: #fff; color: var(--marca); box-shadow: none; font-weight: 700; }
+  aside.menu nav button.ativo::before { content: ""; position: absolute; left: -12px; top: 10px; bottom: 10px; width: 4px; border-radius: 0 4px 4px 0; background: var(--azul-2); }
+  :root[data-tema="escuro"] aside.menu nav button.ativo { color: var(--marca); }
+  aside.menu nav button.ativo .contador { background: var(--alerta); color: #fff; }
+  aside.menu .rodape { border-top-color: rgba(255,255,255,.08); }
+  :root[data-tema="escuro"] aside.menu { background: #08101F; border-right: 1px solid var(--borda); }
+
+  /* Avatares: quadrado arredondado na cor da marca (não redondo) */
+  .avatar { border-radius: 13px; background: var(--marca); font-family: var(--display); font-weight: 800; }
+  .avatar img { border-radius: 13px; }
+  .item .avatar img { border-radius: 13px; }
+  .item .avatar .sit { right: -3px; bottom: -3px; }
+  :root[data-tema="escuro"] .avatar { background: var(--marca-2); }
+
+  /* Lista: item escolhido com faixa lateral, sem bloco azul */
+  .item { border-radius: 10px; }
+  .item.ativo { background: var(--hover); box-shadow: none; }
+  .item.ativo::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--azul); }
+  .item .nome { font-weight: 700; }
+  .seg-lista { border-radius: 10px; }
+  .seg-lista button { border-radius: 8px; }
+  .seg-lista button.ativo { background: var(--marca); color: #fff; box-shadow: none; }
+  .seg-lista button.ativo .n:not(.alerta):not(.info) { background: rgba(255,255,255,.2); color: #fff; }
+  .mais-filtros { border-radius: 10px; }
+  .busca .campo { border-radius: 10px; }
+  .grupo-lista { font-family: var(--display); letter-spacing: .08em; }
+
+  /* Conversa: fundo com linhas finas (como fibra óptica) e balões com canto reto */
+  .conversa { background-color: var(--fundo-chat); background-image:
+      repeating-linear-gradient(115deg, transparent 0 46px, rgba(20,41,79,.035) 46px 47px),
+      repeating-linear-gradient(115deg, transparent 0 140px, rgba(11,91,214,.05) 140px 142px); }
+  :root[data-tema="escuro"] .conversa { background-image:
+      repeating-linear-gradient(115deg, transparent 0 46px, rgba(255,255,255,.025) 46px 47px),
+      repeating-linear-gradient(115deg, transparent 0 140px, rgba(67,165,237,.05) 140px 142px); }
+  .balao { border-radius: 4px 14px 14px 14px; border: 0; box-shadow: 0 1px 2px rgba(20,41,79,.08); }
+  .balao.mim { background: var(--marca); color: #fff; border-radius: 14px 4px 14px 14px; }
+  .balao.mim .meta { color: rgba(255,255,255,.6); }
+  .balao.mim a { color: #BFD6FF; }
+  .balao.mim .doc { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.15); }
+  .balao.mim .transcricao, .balao.mim .citacao { background: rgba(255,255,255,.1); color: #fff; }
+  :root[data-tema="escuro"] .balao.mim { background: var(--azul-claro); color: var(--texto); }
+  :root[data-tema="escuro"] .balao.mim .meta { color: var(--texto-3); }
+  .dia-sep { border-radius: 6px; font-family: var(--display); font-weight: 700; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+  .escrever textarea { border-radius: 12px; }
+
+  /* Cartões e botões: cantos mais retos, cara de sistema próprio */
+  .kpi, .bloco { border-radius: 14px; }
+  .kpi .ico { border-radius: 10px; }
+  .botao { border-radius: 10px; }
+  .botao.primario { background: var(--azul); }
+
+  /* Faixa da Visão geral na cor da marca */
+  .faixa-marca { position: relative; overflow: hidden; padding: 26px 28px; border-radius: 16px; color: #fff; margin-bottom: var(--e5);
+    background: linear-gradient(110deg, var(--marca) 0%, var(--marca) 45%, var(--azul) 130%); }
+  .faixa-marca::after { content: ""; position: absolute; inset: 0; pointer-events: none; background:
+      repeating-linear-gradient(115deg, transparent 0 34px, rgba(255,255,255,.05) 34px 35px),
+      radial-gradient(circle at 92% 20%, rgba(255,255,255,.16), transparent 40%); }
+  .faixa-marca h2 { font-size: 28px; font-weight: 900; color: #fff; }
+  .faixa-marca p { color: rgba(255,255,255,.72); }
 </style>
 </head>
 <body>
@@ -502,7 +587,7 @@
     <!-- ================= Visão geral ================= -->
     <section class="aba ativa" id="aba-inicio">
       <div class="pagina"><div class="conteudo">
-        <div class="titulo-pag"><div><h2 id="ola">Olá!</h2><p id="hoje-txt">Resumo do atendimento de hoje.</p></div></div>
+        <div class="titulo-pag faixa-marca"><div><h2 id="ola">Olá!</h2><p id="hoje-txt">Resumo do atendimento de hoje.</p></div></div>
         <div class="kpis" id="kpis-inicio"></div>
         <div class="grade-inicio">
           <div class="bloco">
@@ -1035,6 +1120,7 @@ async function carregarStatus() {
       empresa = s.empresa;
       $('#empresa').textContent = empresa;
       $('#logo').textContent = iniciais(empresa).slice(0, 1);
+      if (document.documentElement.dataset.logo) $('#logo').innerHTML = '<img src="/api/logo" alt="">';
       document.title = `${empresa} · Central de atendimento`;
     }
     for (const id of ['#ponto', '#ponto2']) $(id).className = `ponto ${s.estado}`;
