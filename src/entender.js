@@ -31,10 +31,10 @@ function limpar(texto) {
 // ---------- Intenção (primeira mensagem / menu) ----------
 const INTENCOES = [
   // Já pagou / mandou comprovante: precisa de gente para dar baixa
-  ['atendente', /\b(mudar|trocar|aumentar|diminuir|alterar|upgrade)( de| o| do| meu)? plano\b|\bmudanca de endereco\b|\bmudar (de )?endereco\b|\b(transferir|levar|mudar) (a |minha )?internet\b|\bja paguei\b|\bpaguei\b|\bcomprovante\b|\bpago ja\b|\bja (fiz o |efetuei o )?pagamento\b|\bja (fiz o )?pix\b/],
+  ['atendente', /\b(mudar|trocar|aumentar|diminuir|alterar|upgrade)( de| o| do| meu)? plano\b|\bmudanca de endereco\b|\bmudar (de )?endereco\b|\b(transferir|levar|mudar) (a |minha )?internet\b|\bja paguei\b|\bpaguei\b|\bcomprovante\b|\bpago ja\b|\bja (fiz o |efetuei o )?pagamento\b|\bja (fiz o )?pix\b|\b(ja )?(esta|ta|foi) pag[ao]\b|\b(aguardo|aguardando|esperando) (o |do |pelo |a visita do )?tecnico\b|\bvai mandar alguem\b|\bquando (o tecnico|voces|alguem) (vem|vai vir|chega|vai chegar)\b/],
   ['contratar', /\bcontratar\b|\bcontrato novo\b|\binstalam\b|\binstalar (internet|a internet|fibra)\b|\binstalacao (nova|de internet)\b|\bquero (ter |colocar |botar )?(a |uma )?internet\b|\bcobertura\b|\b(internet|fibra) chega\b|\bchega (a )?(internet|fibra)\b|\bvoces chegam\b|\bquanto (custa|e|ta|esta) (a |o )?(internet|plano|mensalidade)\b|\bvalor (da internet|do plano|dos planos)\b|\bplanos\b|\bser cliente\b|\bassinar\b|\bpacote(s)? de internet\b/],
   ['financeiro', /\bboleto\b|\bfatura\b|\bsegunda via\b|\bpix\b|\b(manda|mande|passa|passe|envia|envie|qual|me da)( ai| pra mim)?( a| o| sua| seu)? chave\b(?! d[oa]s? (wi-?fi|rede|roteador|modem|internet))|\bqr ?code\b|\bcopia e cola\b|\bpagar\b|\bpagamento\b|\bmensalidade\b|\bconta (de|da) internet\b|\bvencimento\b|\bvence\b|\bpromessa\b|\bdesbloque|\bbloquead|\bliberacao\b|\blibera(r)?\b|\bdesbloqueia\b|\bconfianca\b|\bcodigo de barras\b|\blinha digitavel\b|\bfinanceiro\b|\bdebito\b|\bem atraso\b|\batrasad/],
-  ['suporte', /\bsem internet\b|\bsem sinal\b|\binternet (caiu|cai|caindo|lenta|ruim|parou|oscilando|nao|travando|fraca|horrivel|pessima|instavel)\b|\b(caiu|cai|parou|travou) (a |minha )?internet\b|\blenta\b|\blentidao\b|\bcaindo\b|\boscilando\b|\binstavel\b|\btravando\b|\bwifi\b|\broteador\b|\bmodem\b|\bonu\b|\bnao (pega|funciona|conecta|esta funcionando|ta funcionando|abre|carrega)\b|\bsuporte\b|\btecnico\b|\bluz vermelha\b|\bvermelh|\bluz (do aparelho )?(piscando|apagada|vermelha)\b|\blos\b|\bsenha (do|da) (wifi|rede|internet)\b|\bsinal\b|\bfibra\b|\bsem conexao\b|\bdesconect|\binstab|\bmanutencao\b|\bquedas?\b|\bfora do ar\b|\bping\b|\blento\b|\bproblema (na |no |com a |com o )?(rede|internet|net|sinal|conexao)\b|\balgum problema\b|\b(rede|net|internet|sinal) (ta |esta )?(ruim|fraca|fraco|lenta|caiu|caindo|fora)\b|\bcaiu (a |o )?(rede|net|sinal|internet)\b|\b(comecou|voltou|vive|fica) a cai(r)?\b|\bcai(r|ndo)? (direto|toda hora|o tempo todo|muito|sempre|demais)\b|\b(internet|rede) (pra|para) cai(r)?\b|\b(sino|canal) (ta |esta )?(muito )?(caiu|ruim|fraco|fraca|pessimo)\b/],
+  ['suporte', /\bsem internet\b|\bsem sinal\b|\binternet (caiu|cai|caindo|lenta|ruim|parou|oscilando|nao|travando|fraca|horrivel|pessima|instavel)\b|\b(caiu|cai|parou|travou) (a |minha )?internet\b|\blenta\b|\blentidao\b|\bcaindo\b|\boscilando\b|\binstavel\b|\btravando\b|\bwifi\b|\broteador\b|\bmodem\b|\bonu\b|\bnao (pega|funciona|conecta|esta funcionando|ta funcionando|abre|carrega)\b|\bsuporte\b|\btecnico\b|\bluz vermelha\b|\bvermelh|\bluz (do aparelho )?(piscando|apagada|vermelha)\b|\blos\b|\bsenha (do|da) (wifi|rede|internet)\b|\bsinal\b|\bfibra\b|\bsem conexao\b|\bdesconect|\binstab|\bmanutencao\b|\bquedas?\b|\bfora do ar\b|\bping\b|\blento\b|\bproblema (na |no |com a |com o )?(rede|internet|net|sinal|conexao)\b|\balgum problema\b|\b(rede|net|internet|sinal) (ta |esta )?(ruim|fraca|fraco|lenta|caiu|caindo|fora)\b|\bcaiu (a |o )?(rede|net|sinal|internet)\b|\b(comecou|voltou|vive|fica) a cai(r)?\b|\bcai(r|ndo)? (direto|toda hora|o tempo todo|muito|sempre|demais)\b|\b(internet|rede) (pra|para) cai(r)?\b|\b(sino|canal) (ta |esta )?(muito )?(caiu|ruim|fraco|fraca|pessimo)\b|\bsem pegar\b|\bnao (esta |ta )?pegando\b|\bparou de (pegar|funcionar)\b|\bacontecendo com (a |o )?(internet|rede|sinal|wifi)\b|\b(internet|rede|sinal) (esta |ta )?(com problema|fora)\b/],
 ];
 
 function detectarIntencao(texto) {
@@ -45,7 +45,7 @@ function detectarIntencao(texto) {
 }
 
 // ---------- Pedido para falar com uma pessoa ----------
-const QUER_ATENDENTE = /\batendente\b|\bhumano\b|\batendimento humano\b|\buma pessoa\b|\bfalar com (alguem|algum|uma pessoa|voces|o tecnico|um tecnico|o dono|a moca|o moco|gente)\b|\bquero falar com\b|\bme liga\b|\bliga pra mim\b|\bnao quero (falar com )?(robo|bot|maquina)\b|\b(e |eh )?(um )?robo\b/;
+const QUER_ATENDENTE = /\batendente\b|\bhumano\b|\batendimento humano\b|\buma pessoa\b|\bfalar com (alguem|algum|uma pessoa|voces|o tecnico|um tecnico|o dono|a moca|o moco|gente)\b|\bquero falar com\b|\bme liga\b|\bliga pra mim\b|\bnao quero (falar com )?(robo|bot|maquina)\b|\b(e |eh )?(um )?robo\b|\b(voce |vc )?pode falar( agora)?\b|\b(zap|whats|whatsapp|numero|contato|telefone) (pessoal|particular)\b/;
 function querAtendente(texto) {
   return QUER_ATENDENTE.test(limpar(texto));
 }
@@ -92,6 +92,35 @@ function extrairDoc(texto) {
   return null;
 }
 
+// ---------- Só um cumprimento ("bom dia", "boa noite!!", "oi, tudo bem?") ----------
+const CUMPRIMENTO = /^((oi|ola|opa|eai|e ai|alo|hey|ei|salve|bom dia|boa tarde|boa noite|tudo bem|tudo bom|td bem|beleza|como vai|como vao|pessoal|gente|amigo|amiga|moca|moco)( |$))+$/;
+function ehCumprimento(texto) {
+  return CUMPRIMENTO.test(limpar(texto));
+}
+
+// ---------- Número de opção no meio de um texto curto ----------
+// "Sim 1", "1 sim", "opção 2", "quero o 3", "2 e 3" (fica com o primeiro), "1️⃣"
+// Não pega horas, valores, CPF ou telefone ("5,40", "20hr", "8,5 horas").
+const PALAVRAS_OPCAO = new Set('sim opcao numero n no nr o a e quero escolho escolhi fico com pode ser essa esse isso ok certo de da do pra para por favor obrigado obrigada e ai la mesmo letra item ou'.split(' '));
+function numeroDaOpcao(texto, max) {
+  const bruto = String(texto || '');
+  if (/\d{3,}/.test(bruto) || /\d\s*[,.:h]\s*\d|\d\s*(h|hr|hrs|hora|horas|min|minutos|reais|real|r\$|%|mb|mega|megas|dia|dias)\b/i.test(bruto)) return null;
+  const palavras = limpar(bruto).split(' ').filter(Boolean);
+  if (!palavras.length || palavras.length > 6) return null;
+  const nums = palavras.filter((p) => /^\d{1,2}$/.test(p));
+  if (!nums.length || !palavras.every((p) => /^\d{1,2}$/.test(p) || PALAVRAS_OPCAO.has(p))) return null;
+  const n = Number(nums[0]);
+  return n >= 1 && n <= max ? n : null;
+}
+
+// ---------- Parece um nome de pessoa ("Maria da Silva") e não um CPF ----------
+function pareceNome(texto) {
+  const bruto = String(texto || '').trim();
+  if (!bruto || /\d/.test(bruto) || bruto.length > 70) return false;
+  const palavras = u.normalizar(bruto).replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean);
+  return palavras.length >= 1 && palavras.length <= 7 && !detectarIntencao(bruto);
+}
+
 // ---------- Resposta livre para uma enquete ----------
 // Cada opção pode ter "chave": regex que reconhece a resposta escrita/falada.
 // A ordem das opções importa: a primeira que casar vence.
@@ -112,4 +141,4 @@ function casarOpcao(texto, opcoes) {
   return null;
 }
 
-module.exports = { limpar, detectarIntencao, querAtendente, ehIrritado, ehAgradecimento, ehResolvido, extrairDoc, casarOpcao };
+module.exports = { limpar, detectarIntencao, querAtendente, ehIrritado, ehAgradecimento, ehResolvido, extrairDoc, casarOpcao, ehCumprimento, numeroDaOpcao, pareceNome };
