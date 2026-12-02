@@ -53,6 +53,12 @@ module.exports = {
   },
   debug: process.env.DEBUG === 'true',
   empresa: process.env.EMPRESA_NOME || 'Minha Telecom',
+  // Identidade visual do painel: cor principal, cor escura da marca e logo (arquivo na pasta do bot, ex.: midia/logo.png)
+  marca: {
+    cor: /^#[0-9a-f]{6}$/i.test(process.env.PAINEL_COR || '') ? process.env.PAINEL_COR : '',
+    corEscura: /^#[0-9a-f]{6}$/i.test(process.env.PAINEL_COR_ESCURA || '') ? process.env.PAINEL_COR_ESCURA : '',
+    logo: process.env.PAINEL_LOGO || '',
+  },
   testeNumeros: lista(process.env.TESTE_NUMEROS),
   ignorarNumeros: lista(process.env.IGNORAR_NUMEROS),
   numeroEquipe: lista(process.env.NUMERO_EQUIPE)[0] || '',

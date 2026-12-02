@@ -156,6 +156,20 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
   const fotoDe = (id) => (id && /@(c\.us|lid)$/.test(id) ? buscarFoto(client, id) : Promise.resolve(null));
   if (/^(0|false|nao|não)$/i.test(process.env.PAINEL || '')) return null;
   const html = () => fs.readFileSync(path.join(__dirname, 'painel.html'));
+  // Cores e logo da empresa (do .env) entram no painel sem mudar o código
+  function htmlComMarca() {
+    const m = cfg.marca || {};
+    const clarear = (hex, p) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) + (255 - parseInt(hex.slice(i, i + 2), 16)) * p).toString(16).padStart(2, '0')).join('');
+    const escurecer = (hex, p) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - p)).toString(16).padStart(2, '0')).join('');
+    const vars = [];
+    if (m.cor) vars.push(`--azul:${m.cor}`, `--azul-2:${clarear(m.cor, 0.3)}`, `--azul-claro:${clarear(m.cor, 0.9)}`, `--azul-mclaro:${clarear(m.cor, 0.95)}`, `--azul-texto:${escurecer(m.cor, 0.15)}`, `--info:${m.cor}`, `--c-blue:${m.cor}`);
+    if (m.corEscura) vars.push(`--marca:${m.corEscura}`, `--marca-2:${clarear(m.corEscura, 0.12)}`, `--balao-mim:${clarear(m.corEscura, 0.88)}`);
+    const logo = m.logo && fs.existsSync(path.resolve(__dirname, '..', m.logo));
+    let h = html().toString();
+    if (vars.length) h = h.replace('</head>', `<style id="marca">:root:not([data-tema="escuro"]){${vars.join(';')}}:root[data-tema="escuro"]{${m.corEscura ? `--marca:${m.corEscura}` : ''}}</style></head>`);
+    if (logo) h = h.replace('<html lang="pt-BR">', '<html lang="pt-BR" data-logo="1">');
+    return h;
+  }
 
   // ---------- Eventos ao vivo ----------
   const clientes = new Set();
@@ -321,7 +335,13 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       const rota = `${req.method} ${url.pathname}`;
       if (req.method === 'POST' && req.headers['x-painel'] !== '1') return responder(res, 403, { erro: 'pedido sem a marca do painel' });
 
-      if (rota === 'GET /') return responder(res, 200, html(), 'text/html; charset=utf-8');
+      if (rota === 'GET /') return responder(res, 200, htmlComMarca(), 'text/html; charset=utf-8');
+      if (rota === 'GET /api/logo') {
+        const arq = cfg.marca && cfg.marca.logo ? path.resolve(__dirname, '..', cfg.marca.logo) : '';
+        if (!arq || !fs.existsSync(arq)) { res.writeHead(404); return res.end(); }
+        res.writeHead(200, { 'Content-Type': /\.svg$/i.test(arq) ? 'image/svg+xml' : /\.png$/i.test(arq) ? 'image/png' : /\.webp$/i.test(arq) ? 'image/webp' : 'image/jpeg', 'Cache-Control': 'max-age=3600' });
+        return res.end(fs.readFileSync(arq));
+      }
       if (rota === 'GET /api/status') {
         return responder(res, 200, {
           estado: conexao.estado, qr: conexao.qr, desde: conexao.desde, empresa: cfg.empresa,
