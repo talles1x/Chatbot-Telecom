@@ -117,6 +117,15 @@ module.exports = {
   sessaoMin: num(process.env.SESSAO_MIN, 30),
   // Pesquisa de satisfação (nota de 1 a 5) depois que um atendente encerra a conversa
   pesquisa: !/^(0|false|nao|não)$/i.test(process.env.PESQUISA_SATISFACAO || ''),
+  // Painel na rede interna (outros computadores do escritório): HTTPS, só IPs privados, login obrigatório
+  painelRede: {
+    ativo: /^(1|true|sim)$/i.test(process.env.PAINEL_REDE || ''),
+    porta: num(process.env.PAINEL_REDE_PORTA, 3443),
+    // Faixas de IP que podem abrir o painel (vazio = qualquer IP de rede privada). Ex.: 192.168.0.0/24,192.168.0.50
+    ips: lista(process.env.PAINEL_IPS),
+    // Pedidos por minuto por computador antes de segurar (contra excesso de acessos / ataque)
+    limite: num(process.env.PAINEL_LIMITE, 600),
+  },
   // Quantos dias de cópia da pasta dados guardar em backups/
   backupDias: num(process.env.BACKUP_DIAS, 14),
   lembreteMin: num(process.env.LEMBRETE_MIN, 10),
