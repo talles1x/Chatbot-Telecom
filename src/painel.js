@@ -210,6 +210,16 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
     });
   }, 1000);
   client.on('message_create', (m) => { if (!m.isStatus && !String(m.from || '').endsWith('@g.us')) emitir('mensagem', { chat: m.fromMe ? m.to : m.from }); });
+  // Ligação recebida no WhatsApp: entra no histórico e avisa o painel na hora
+  client.on('call', (call) => {
+    try {
+      const chatId = call.from;
+      if (!chatId || call.isGroup || call.fromMe) return;
+      atendimento.registrarChamada({ id: call.id, chatId, em: (call.timestamp ? call.timestamp * 1000 : Date.now()), video: call.isVideo });
+      registrar(`[ligação] ${call.isVideo ? 'chamada de vídeo' : 'ligação'} recebida pelo WhatsApp`);
+      emitir('chamada', { chat: chatId, nome: nomes.get(chatId) || '', video: Boolean(call.isVideo) });
+    } catch (e) { registrar(`[ligação] erro ao registrar: ${e.message}`); }
+  });
   client.on('message', (m) => { if (!m.isStatus && !String(m.from || '').endsWith('@g.us')) emitir('mensagem', { chat: m.from, cliente: true, naFila: Boolean(atendimento.ticket(m.from)) }); });
 
   // ---------- Conversas ----------
@@ -272,6 +282,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       ticket: atendimento.ticket(id),
       etiquetas: atendimento.etiquetasDe(id),
       notas: atendimento.notasDe(id),
+      chamadas: atendimento.chamadasDe(id),
       mensagens: msgs.filter((m) => m.type !== 'e2e_notification' && m.type !== 'notification_template').map((m) => ({
         id: m.id && m.id._serialized,
         apagada: m.type === 'revoked',
@@ -405,6 +416,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         try { await agora; } catch (e) { ultimosEnvios.delete(repetido); if (pedido.chave) enviosFeitos.delete(pedido.chave); throw e; } finally { if (filaEnvio.get(id) === agora) filaEnvio.delete(id); }
         if (atendente && atendimento.ticket(id)) atendimento.respondeu(id, { atendente });
         registrar(`[painel] ${atendente ? String(atendente).trim() : 'atendente'} respondeu pelo painel`);
+        atendimento.retornarChamadas(id, atendente ? String(atendente).trim() : '');
         return responder(res, 200, { ok: true });
       }
       if (rota === 'POST /api/pausar' || rota === 'POST /api/assumir') {
@@ -456,6 +468,41 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       }
       // Ações do atendente na ficha (cliente já identificado)
       // Boleto do cliente: igual o bot manda (texto + PIX copia e cola + código de barras, cada um sozinho para copiar)
+      // ---------- Encaminhar: várias mensagens para várias conversas ----------
+      // Fotos, vídeos, áudios e documentos são baixados e enviados de novo (o "encaminhar" do WhatsApp Web
+      // falha com mídia); texto vai pelo encaminhar normal e, se falhar, como mensagem nova.
+      if (rota === 'POST /api/encaminhar') {
+        const { msgIds, para, atendente } = await corpo(req);
+        const ids = [].concat(msgIds || []).filter(Boolean).slice(0, 30);
+        const destinos = [].concat(para || []).filter(Boolean).slice(0, 20);
+        if (!ids.length || !destinos.length) return responder(res, 400, { erro: 'escolha as mensagens e para quem encaminhar' });
+        const msgs = [];
+        for (const id of ids) { const m = await client.getMessageById(id).catch(() => null); if (m) msgs.push(m); }
+        if (!msgs.length) return responder(res, 404, { erro: 'mensagens não encontradas (podem ser antigas demais)' });
+        msgs.sort((a, b) => a.timestamp - b.timestamp);
+        const midias = new Map();
+        let enviadas = 0; const falhas = [];
+        for (const destino of destinos) {
+          for (const m of msgs) {
+            try {
+              if (m.hasMedia) {
+                if (!midias.has(m.id._serialized)) midias.set(m.id._serialized, await m.downloadMedia());
+                const media = midias.get(m.id._serialized);
+                if (!media) throw new Error('não consegui baixar a mídia');
+                const doc = m.type === 'document';
+                await client.sendMessage(destino, new MessageMedia(media.mimetype, media.data, media.filename || undefined), { caption: m.body && !doc ? m.body : undefined, sendMediaAsDocument: doc, sendAudioAsVoice: m.type === 'ptt' });
+              } else if (String(m.body || '').trim()) {
+                try { await m.forward(destino); } catch { await client.sendMessage(destino, m.body); }
+              } else continue;
+              enviadas++;
+              await new Promise((r) => setTimeout(r, 500));
+            } catch (e) { falhas.push(e.message); }
+          }
+        }
+        registrar(`[painel] ${enviadas} mensagem(ns) encaminhada(s) para ${destinos.length} conversa(s)${atendente ? ` por ${String(atendente).trim()}` : ''}${falhas.length ? ` (${falhas.length} falharam: ${falhas[0]})` : ''}`);
+        if (!enviadas) return responder(res, 500, { erro: falhas[0] || 'nada foi encaminhado' });
+        return responder(res, 200, { ok: true, enviadas, falhas: falhas.length });
+      }
       // ---------- Ações nas mensagens (iguais às do WhatsApp) ----------
       if (rota === 'POST /api/mensagem') {
         const { msgId, acao, texto, para, atendente } = await corpo(req);
@@ -563,6 +610,19 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       }
       if (rota === 'GET /api/fila') {
         return responder(res, 200, atendimento.fila().map((t) => ({ ...t, nome: t.nome || nomes.get(t.chatId) || atendimento.nomeSgp(t.chatId) || '', etiquetas: atendimento.etiquetasDe(t.chatId) })));
+      }
+      if (rota === 'GET /api/chamadas') {
+        const dias = Math.min(365, Math.max(1, Number(url.searchParams.get('dias')) || 30));
+        const lista = atendimento.chamadas(dias);
+        const numeros = new Map();
+        for (const c of lista) if (!numeros.has(c.chatId)) numeros.set(c.chatId, await Promise.resolve(numeroDeChat(c.chatId)).catch(() => ''));
+        return responder(res, 200, lista.map((c) => ({ ...c, nome: nomes.get(c.chatId) || atendimento.nomeSgp(c.chatId) || '', numero: numeros.get(c.chatId) || '' })));
+      }
+      if (rota === 'POST /api/chamada/retornar') {
+        const { id, atendente } = await corpo(req);
+        atendimento.retornarChamadas(id, atendente);
+        registrar(`[painel] ${atendente || 'atendente'} retornou a ligação`);
+        return responder(res, 200, { ok: true });
       }
       if (rota === 'GET /api/relatorio') {
         return responder(res, 200, atendimento.relatorio(Math.min(365, Math.max(1, Number(url.searchParams.get('dias')) || 7)), url.searchParams.get('atendente') || ''));
