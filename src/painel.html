@@ -550,12 +550,64 @@
   .item.da-equipe:hover { background: color-mix(in srgb, var(--c-teal) 12%, transparent); }
   .item.da-equipe.ativo { background: var(--hover); }
   .item .l3 .papel-equipe { font-weight: 650; color: var(--c-teal); }
-  .seg-lista .n.equipe { background: var(--c-teal); color: #fff; }
+  .seg-lista .n.equipe { background: var(--erro); color: #fff; }
+  /* Técnico ou caixa mandou mensagem: a aba Equipe fica vermelha até alguém abrir */
+  .seg-lista button.equipe-nova { background: var(--erro); color: #fff; animation: pulsar-equipe 1.6s ease-in-out infinite; }
+  .seg-lista button.equipe-nova .n.equipe { background: #fff; color: var(--erro); }
+  .seg-lista button.equipe-nova.ativo { animation: none; }
+  @keyframes pulsar-equipe { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--erro) 25%, transparent); } }
 
   .linha-busca { display: flex; gap: 8px; align-items: center; }
   .linha-busca .busca { flex: 1; min-width: 0; }
   .linha-busca .mais-filtros { height: 40px; }
-  .seg-lista button { padding: 0 4px; gap: 4px; font-size: 12px; }
+  .seg-lista button { padding: 0 3px; gap: 3px; font-size: 11.5px; flex: 1 1 auto; }
+  .seg-lista .n { min-width: 16px; height: 16px; font-size: 10.5px; padding: 0 4px; }
+
+  /* Ligações */
+  .ligar-menu { position: relative; display: inline-flex; }
+  #ligar { position: relative; }
+  .ponto-ligacao { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--erro); box-shadow: 0 0 0 2px var(--superficie); }
+  .pop-ligar { position: fixed; z-index: 60; width: 270px; background: var(--superficie); border: 1px solid var(--borda); border-radius: 14px; box-shadow: var(--sombra-3, 0 12px 32px rgba(0,0,0,.18)); padding: 14px; display: grid; gap: 8px; }
+  .pop-ligar b { font-family: var(--display); font-size: 14px; }
+  .pop-ligar .botao { justify-content: center; text-decoration: none; }
+  .pop-ligar small { font-size: 11.5px; }
+  .acoes-linha { white-space: nowrap; text-align: right; }
+  .acoes-linha .botao { margin-left: 6px; }
+  .seg-mini { display: inline-flex; background: var(--superficie-2); border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg-mini button { border: 0; background: none; border-radius: 8px; padding: 5px 12px; font-size: 12.5px; font-weight: 650; color: var(--texto-2); cursor: pointer; }
+  .seg-mini button.ativo { background: var(--marca); color: #fff; }
+  .balao .ligacao { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; }
+
+  /* Ações da mensagem ao lado do balão (como no WhatsApp): aparecem ao passar o mouse na linha toda */
+  .msg-acoes { display: none; }
+  .balao { position: relative; }
+  .balao .msg-lado { position: absolute; top: 50%; transform: translateY(-50%); left: 100%; display: flex; gap: 4px; padding: 0 8px; opacity: 0; pointer-events: none; transition: opacity .12s; white-space: nowrap; }
+  .balao.mim .msg-lado { left: auto; right: 100%; flex-direction: row-reverse; }
+  /* "ponte" invisível: o mouse pode ir do balão até os botões sem eles sumirem */
+  .balao::before { content: ""; position: absolute; top: -6px; bottom: -6px; left: 100%; width: 84px; }
+  .balao.mim::before { left: auto; right: 100%; }
+  .balao:hover .msg-lado, .balao:focus-within .msg-lado { opacity: 1; pointer-events: auto; }
+  .msg-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--borda); background: var(--superficie); color: var(--texto-2); display: grid; place-items: center; cursor: pointer; box-shadow: var(--sombra-1); transition: transform .1s, color .1s; }
+  .msg-btn:hover { color: var(--azul); transform: scale(1.08); }
+  .msg-btn .ic { width: 15px; height: 15px; }
+  .balao.copiavel { cursor: pointer; }
+  .balao.copiado { outline: 2px solid var(--ok); outline-offset: 2px; }
+  /* Seleção de várias mensagens */
+  .marca-sel { display: none; }
+  .selecionando .balao { cursor: pointer; }
+  .selecionando .balao .marca-sel { display: grid; position: absolute; top: 50%; transform: translateY(-50%); left: -34px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--texto-3); background: var(--superficie); }
+  .selecionando .balao.mim .marca-sel { left: auto; right: calc(100% + 12px); }
+  .selecionando .balao.selecionada .marca-sel { background: var(--azul); border-color: var(--azul); }
+  .selecionando .balao.selecionada .marca-sel::after { content: ""; width: 6px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); margin: auto; margin-top: 2px; }
+  .selecionando .balao.selecionada { box-shadow: 0 0 0 2px var(--azul); }
+  .selecionando .msg-lado { display: none; }
+  .selecionando .mensagens { padding-left: calc(7% + 30px); }
+  .conversa { position: relative; }
+  .barra-selecao { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 14px 18px; background: var(--superficie); border-top: 1px solid var(--borda); box-shadow: 0 -6px 20px rgba(0,0,0,.06); }
+  .enc-lista button .caixinha { width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--texto-3); display: grid; place-items: center; flex: none; color: transparent; }
+  .enc-lista button .caixinha .ic { width: 14px; height: 14px; }
+  .enc-lista button.escolhida { background: var(--azul-mclaro); }
+  .enc-lista button.escolhida .caixinha { background: var(--azul); border-color: var(--azul); color: #fff; }
 </style>
 </head>
 <body>
@@ -569,6 +621,7 @@
     <button data-aba="conversas" title="Conversas"><svg class="ic" data-i="chat"></svg><span class="txt">Conversas</span></button>
     <button data-aba="fila" title="Atendimentos" id="nav-fila"><svg class="ic" data-i="fila"></svg><span class="txt">Atendimentos</span><span class="contador" id="cont-fila" hidden></span></button>
     <div class="grupo">Gestão</div>
+    <button data-aba="chamadas" title="Ligações"><svg class="ic" data-i="telefone"></svg><span class="txt">Ligações</span><span class="contador" id="cont-chamadas" hidden></span></button>
     <button data-aba="relatend" title="Relatório de atendimento"><svg class="ic" data-i="grafico"></svg><span class="txt">Relatório de atendimento</span></button>
     <button data-aba="relatorios" title="Relatório do bot"><svg class="ic" data-i="robo"></svg><span class="txt">Relatório do bot</span></button>
     <button data-aba="caixa" title="Fechar caixa"><svg class="ic" data-i="dinheiro"></svg><span class="txt">Fechar caixa</span></button>
@@ -686,6 +739,15 @@
       </div></div>
     </section>
 
+    <section class="aba" id="aba-chamadas">
+      <div class="pagina"><div class="conteudo">
+        <div class="titulo-pag"><div><h2>Ligações</h2><p>Ligações recebidas no WhatsApp da empresa. Ligue de volta pelo celular (Vincular ao Celular) ou pelo WhatsApp do computador.</p></div>
+          <select class="campo" id="ch-dias" style="width:auto"><option value="1">Hoje</option><option value="7" selected>Últimos 7 dias</option><option value="30">Últimos 30 dias</option></select></div>
+        <div class="kpis" id="ch-kpis"></div>
+        <div class="bloco"><div class="cab"><h3>Histórico</h3><div class="seg-mini" id="ch-filtro"><button data-f="todas" class="ativo">Todas</button><button data-f="pendentes">Não retornadas</button></div></div><div class="corpo sem-pad" id="ch-lista"></div></div>
+      </div></div>
+    </section>
+
     <section class="aba" id="aba-caixa">
       <div class="pagina"><div class="conteudo">
         <div class="titulo-pag"><div><h2>Fechamento de caixa</h2><p>Escolha o local e o dia. Os pagamentos vêm do SGP pelos usuários de cada caixa.</p></div></div>
@@ -779,13 +841,15 @@
 
 <div class="zoom" id="zoom"><img alt=""></div>
 <div class="menu-suspenso menu-msg" id="menu-msg"></div>
-<div class="modal-fundo" id="modal-enc"><div class="modal" role="dialog" aria-modal="true"><h3>Encaminhar para…</h3><div style="padding:0 20px 12px"><input class="campo" id="enc-busca" placeholder="Buscar nome ou número"></div><div class="enc-lista" id="enc-lista"></div><div class="acoes"><button class="botao" id="enc-cancelar">Cancelar</button></div></div></div>
+<div class="modal-fundo" id="modal-enc"><div class="modal" role="dialog" aria-modal="true"><h3 id="enc-titulo">Encaminhar para…</h3><div style="padding:0 20px 12px"><input class="campo" id="enc-busca" placeholder="Buscar nome ou número"></div><div class="enc-lista" id="enc-lista"></div><div class="acoes"><button class="botao" id="enc-cancelar">Cancelar</button><button class="botao primario" id="enc-ok" disabled>Encaminhar</button></div></div></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <div class="modal-fundo" id="modal"><div class="modal" role="dialog" aria-modal="true"><h3 id="modal-titulo"></h3><p id="modal-texto"></p><div id="modal-area" style="padding:0 20px 18px" hidden><textarea class="campo" id="modal-campo" rows="4"></textarea></div><div class="acoes"><button class="botao" id="modal-nao">Cancelar</button><button class="botao primario" id="modal-sim">Confirmar</button></div></div></div>
 
 <script>
 // ================= Ícones (traço único, 24x24) =================
 const ICONES = {
+  responder: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  telefone: '<path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
   casa: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/>',
   chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/>',
   fila: '<path d="M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1"/><circle cx="9" cy="7" r="3.5"/><path d="M22 19v-1a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -1104,7 +1168,7 @@ $('#quem').addEventListener('click', (e) => {
 document.addEventListener('click', (e) => { if (!e.target.closest('.quem-atende')) $('#menu-quem').classList.remove('aberto'); });
 const corEtq = (nome) => (config.etiquetas.find((e) => e.nome === nome) || {}).cor || 'gray';
 const etqHtml = (nome) => `<span class="etq ${corEtq(nome)}">${esc(nome)}</span>`;
-const TITULOS = { inicio: 'Visão geral', conversas: 'Conversas', fila: 'Atendimentos', relatend: 'Relatório de atendimento', relatorios: 'Relatório do bot', caixa: 'Fechar caixa', config: 'Configurações', zap: 'WhatsApp' };
+const TITULOS = { inicio: 'Visão geral', conversas: 'Conversas', fila: 'Atendimentos', relatend: 'Relatório de atendimento', chamadas: 'Ligações', relatorios: 'Relatório do bot', caixa: 'Fechar caixa', config: 'Configurações', zap: 'WhatsApp' };
 $$('#nav button').forEach((b) => b.addEventListener('click', () => abrirAba(b.dataset.aba)));
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-ir]'); if (b) abrirAba(b.dataset.ir); });
 $('#status-zap').addEventListener('click', () => abrirAba('zap'));
@@ -1120,6 +1184,7 @@ function abrirAba(nome) {
   if (nome === 'relatorios') carregarDia();
   if (nome === 'relatend') carregarRelatorio();
   if (nome === 'caixa') carregarCaixas();
+  if (nome === 'chamadas') carregarChamadas();
   if (nome === 'config') carregarConfig();
   if (nome === 'zap') carregarStatus();
 }
@@ -1200,7 +1265,7 @@ function passaFiltro(c, f) {
   if (f === 'bot') return !c.pausado && !c.equipe;
   if (f === 'encerradas') return !c.ticket && c.deMim && !c.equipe; // última mensagem foi nossa e não há atendimento aberto
   if (f === 'equipe') return c.equipe;
-  if (f === 'clientes') return true; // equipe aparece no topo, em grupo próprio
+  if (f === 'clientes') return !c.equipe; // equipe fica na aba própria
   if (f === 'meus') return c.ticket && c.ticket.status === 'atendimento' && atendenteAtual && c.ticket.atendente === atendenteAtual;
   if (f.startsWith('etq:')) return (c.etiquetas || []).includes(f.slice(4));
   return true;
@@ -1209,11 +1274,11 @@ function desenharFiltros() {
   const n = (f) => conversas.filter((c) => passaFiltro(c, f)).length;
   const nf = n('aguardando'), na = n('atendimento');
   const ne = conversas.filter((c) => c.equipe && c.naoLidas > 0).length;
-  const abas = [['aguardando', 'Fila', nf, 'alerta'], ['atendimento', 'Atendendo', na, 'info'], ['equipe', 'Equipe', ne, 'equipe'], ['clientes', 'Todas', 0, '']];
+  const abas = [['aguardando', 'Fila', nf, 'alerta'], ['equipe', 'Equipe', ne, 'equipe'], ['atendimento', 'Atendendo', na, 'info'], ['clientes', 'Todas', 0, '']];
   // O resto fica guardado no "⋯": não polui a tela, mas está a um clique
   const mais = [['meus', 'Meus atendimentos'], ['bot', 'Com o bot'], ['encerradas', 'Encerradas'], ...config.etiquetas.map((e) => [`etq:${e.nome}`, `🏷 ${e.nome}`])];
   const noMais = mais.some(([v]) => v === filtro);
-  $('#filtros').innerHTML = `<div class="seg-lista">${abas.map(([v, t, q, cor]) => `<button data-f="${v}" class="${filtro === v ? 'ativo' : ''}">${t}${q ? `<span class="n ${cor}">${q}</span>` : ''}</button>`).join('')}</div>`;
+  $('#filtros').innerHTML = `<div class="seg-lista">${abas.map(([v, t, q, cor]) => `<button data-f="${v}" class="${filtro === v ? 'ativo' : ''}${v === 'equipe' && q ? ' equipe-nova' : ''}">${t}${q ? `<span class="n ${cor}">${q}</span>` : ''}</button>`).join('')}</div>`;
   $('#mais-filtros').innerHTML = `<select class="mais-filtros${noMais ? ' ativo' : ''}" title="Mais filtros"><option value="">${noMais ? '' : '⋯'}</option>${mais.map(([v, t]) => `<option value="${esc(v)}"${filtro === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   $$('#filtros button').forEach((b) => b.addEventListener('click', () => { filtro = b.dataset.f; desenharFiltros(); desenharLista(); }));
   const sel = $('#mais-filtros select');
@@ -1293,6 +1358,8 @@ async function abrirConversa(id, manter) {
   if (!buscaAtiva()) desenharLista();
   // Trocou de conversa: limpa na hora, para nunca mostrar a conversa anterior enquanto a nova carrega
   if (!manter) {
+    pararAudios();
+    selecionadas.clear();
     conversaAtual = null;
     respondendo = null;
     anexo = null;
@@ -1312,7 +1379,15 @@ async function abrirConversa(id, manter) {
   const estavaDigitando = manter && caixaTexto && document.activeElement === caixaTexto;
   const cursor = estavaDigitando ? [caixaTexto.selectionStart, caixaTexto.selectionEnd] : null;
   const caixaAntiga = $('#mensagens');
-  const noFim = !manter || !caixaAntiga || caixaAntiga.scrollTop + caixaAntiga.clientHeight >= caixaAntiga.scrollHeight - 40;
+  const noFim = !manter || !caixaAntiga || caixaAntiga.scrollTop + caixaAntiga.clientHeight >= caixaAntiga.scrollHeight - 120;
+  // Lendo mensagens mais acima: guarda qual balão estava no topo da tela para voltar exatamente nele
+  let ancora = null;
+  if (!noFim && caixaAntiga) {
+    const topoCaixa = caixaAntiga.getBoundingClientRect().top;
+    const visivel = [...caixaAntiga.querySelectorAll('.balao[data-msg]')].find((b) => b.getBoundingClientRect().bottom > topoCaixa);
+    if (visivel) ancora = { id: visivel.dataset.msg, desloc: visivel.getBoundingClientRect().top - topoCaixa };
+    else ancora = { topo: caixaAntiga.scrollTop };
+  }
   let ultimoDia = '';
   const baloes = c.mensagens.map((m) => {
     const d = new Date(m.hora * 1000).toLocaleDateString('pt-BR');
@@ -1330,18 +1405,22 @@ async function abrirConversa(id, manter) {
     const corpo = ['ptt', 'audio', 'sticker'].includes(m.tipo) || (m.tipo === 'document' && m.corpo === m.arquivo) ? '' : esc(m.corpo);
     const visto = m.deMim ? `<span class="visto${m.ack >= 3 ? ' lido' : ''}">${m.ack >= 2 ? ' ✓✓' : ' ✓'}</span>` : '';
     const citacao = m.citada ? `<div class="citacao${m.citada.deMim ? ' mim' : ''}" data-ir-msg="${esc(m.citada.id)}"><b>${m.citada.deMim ? 'Você' : esc((c.nome || c.nomeSgp || 'Cliente').split(' ')[0])}</b>${esc(m.citada.corpo)}</div>` : '';
-    return `${sep}<div class="balao${m.deMim ? ' mim' : ''}" data-msg="${esc(m.id)}"><button class="msg-acoes" title="Mais opções" data-acoes="${esc(m.id)}">${ic('seta-baixo')}</button>${citacao}${midia}${corpo}<span class="meta">${m.editada ? '<i>editada</i> · ' : ''}${new Date(m.hora * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${visto}</span></div>`;
+    return `${sep}<div class="balao${m.deMim ? ' mim' : ''}${m.corpo || m.transcricao ? ' copiavel' : ''}${selecionadas.has(m.id) ? ' selecionada' : ''}" data-msg="${esc(m.id)}"><div class="msg-lado"><button class="msg-btn" title="Responder" data-resp="${esc(m.id)}">${ic('responder')}</button><button class="msg-btn" title="Mais opções" data-acoes="${esc(m.id)}">${ic('seta-baixo')}</button></div><span class="marca-sel"></span>${citacao}${midia}${corpo}<span class="meta">${m.editada ? '<i>editada</i> · ' : ''}${new Date(m.hora * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${visto}</span></div>`;
   }).join('');
   const t = c.ticket;
   const nome = c.nome || c.nomeSgp || fone(c.numero);
   const voltaEm = c.pausaAte ? c.pausaAte - Date.now() : 0;
   const situacao = t ? `<span class="badge ${t.status}">${NOME_SIT[t.status]}</span>` : `<span class="badge ${c.pausado ? 'neutro' : 'bot'}">${c.pausado ? 'Bot pausado' : 'Com o bot'}</span>`;
+  // Áudios que já foram tocados continuam os mesmos depois de atualizar a conversa (não duplica nem reinicia)
+  const audiosEmUso = new Map();
+  if (manter) $$('#conversa .balao[data-msg] audio').forEach((a) => { if (!a.paused || a.currentTime > 0) audiosEmUso.set(a.closest('.balao').dataset.msg, a); });
   $('#conversa').innerHTML = `
     <div class="cab-conversa">
       <button class="botao icone fantasma" id="voltar" style="display:none" title="Voltar">${ic('voltar')}</button>
       ${avatarHtml(c.id, nome)}
       <div class="quem"><b>${esc(nome)} ${situacao}</b><span>${esc(fone(c.numero))}${t ? ` · Protocolo ${t.protocolo} · há ${duracao(Date.now() - t.abertoEm)}` : ''}${t && t.atendente ? ` · <span class="por-quem">com ${esc(t.atendente)}</span>` : ''}</span>${t && t.motivo ? `<span style="display:block">Motivo: ${esc(t.motivo)}</span>` : ''}</div>
       <div class="acoes">
+        ${c.numero ? `<div class="ligar-menu"><button class="botao icone" id="ligar" title="Ligar para o cliente">${ic('telefone')}${(c.chamadas || []).some((x) => !x.retornadaEm) ? '<i class="ponto-ligacao"></i>' : ''}</button></div>` : ''}
         ${!t || t.status === 'aguardando' ? `<button class="botao primario" id="assumir">${ic('usuario')}Assumir</button>` : ''}
         ${t || c.pausado ? `<button class="botao" id="abrir-encerrar">${ic('check')}Encerrar</button>` : ''}
         <button class="botao icone" id="ver-lado" title="Ficha, etiquetas e notas">${ic('info')}</button>
@@ -1373,11 +1452,23 @@ async function abrirConversa(id, manter) {
       </div>
       <div class="aviso-envio">Enter envia · Shift+Enter quebra a linha · ao responder por aqui, o bot sai dessa conversa</div>
     </div>`;
+  for (const [idMsg, antigo] of audiosEmUso) {
+    const novo = $(`#conversa .balao[data-msg="${CSS.escape(idMsg)}"] audio`);
+    if (novo) novo.replaceWith(antigo); else if (!antigo.paused) antigo.pause();
+  }
   const caixa = $('#mensagens');
-  if (noFim) caixa.scrollTop = caixa.scrollHeight;
+  const reposicionar = () => {
+    if (noFim) { caixa.scrollTop = caixa.scrollHeight; return; }
+    if (!ancora) return;
+    const el = ancora.id && caixa.querySelector(`.balao[data-msg="${CSS.escape(ancora.id)}"]`);
+    if (el) caixa.scrollTop += el.getBoundingClientRect().top - caixa.getBoundingClientRect().top - ancora.desloc;
+    else caixa.scrollTop = ancora.topo || 0;
+  };
+  reposicionar();
+  const renderizouEm = Date.now();
   caixa.querySelectorAll('img.foto').forEach((img) => {
     img.addEventListener('click', () => { $('#zoom img').src = img.src; $('#zoom').style.display = 'grid'; });
-    img.addEventListener('load', () => { if (noFim) caixa.scrollTop = caixa.scrollHeight; });
+    img.addEventListener('load', () => { if (Date.now() - renderizouEm < 1500) reposicionar(); });
   });
   msgsAtuais.clear();
   c.mensagens.forEach((m) => msgsAtuais.set(m.id, m));
@@ -1389,6 +1480,8 @@ async function abrirConversa(id, manter) {
     querFoco = false;
   }
   ligarAcoesMensagens(caixa);
+  desenharSelecao();
+  if ($('#ligar')) $('#ligar').addEventListener('click', (e) => { e.stopPropagation(); menuLigar($('#ligar'), c.id, c.numero, c.nome || c.nomeSgp); });
   if ($('#assumir')) $('#assumir').addEventListener('click', async () => {
     if (!conferirAtendente()) return;
     try { await api('/api/assumir', { id, atendente: atendenteAtual }); toast(`${atendenteAtual || 'Você'} assumiu a conversa. O bot ficou pausado nela.`, 'ok'); } catch (e) { toast(e.message, 'erro'); }
@@ -1523,9 +1616,25 @@ function textoCurto(m) {
   if (!m) return '';
   return (m.corpo || m.transcricao || { image: '📷 Foto', video: '🎬 Vídeo', ptt: '🎤 Áudio', audio: '🎤 Áudio', document: `📄 ${m.arquivo || 'Documento'}`, sticker: '🙂 Figurinha' }[m.tipo] || 'Mensagem').slice(0, 140);
 }
+// Clique no balão copia o texto (como no WhatsApp do PC). Seta ao lado do balão responde; "⌄" abre o resto.
+async function copiarTexto(texto, el) {
+  try {
+    await navigator.clipboard.writeText(texto);
+    if (el) { el.classList.add('copiado'); setTimeout(() => el.classList.remove('copiado'), 900); }
+    toast('Copiado.', 'ok');
+  } catch { toast('Não consegui copiar.', 'erro'); }
+}
 function ligarAcoesMensagens(caixa) {
   $$('[data-acoes]', caixa).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); abrirMenuMensagem(b.dataset.acoes, b); }));
-  $$('.balao[data-msg]', caixa).forEach((el) => el.addEventListener('dblclick', (e) => { if (e.target.closest('audio, video, a, img')) return; responderMensagem(el.dataset.msg); }));
+  $$('[data-resp]', caixa).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); responderMensagem(b.dataset.resp); }));
+  $$('.balao[data-msg]', caixa).forEach((el) => el.addEventListener('click', (e) => {
+    if (e.target.closest('audio, video, a, img, button, .msg-lado, [data-ir-msg]')) return;
+    const id = el.dataset.msg;
+    if (selecionadas.size) return alternarSelecao(id);
+    if (String(window.getSelection() || '').trim()) return; // está selecionando um trecho: não atrapalha
+    const m = msgsAtuais.get(id);
+    if (m && (m.corpo || m.transcricao)) copiarTexto(m.corpo || m.transcricao, el);
+  }));
   $$('[data-ir-msg]', caixa).forEach((el) => el.addEventListener('click', () => {
     const alvo = el.dataset.irMsg && [...$$('.balao[data-msg]', caixa)].find((b) => b.dataset.msg.endsWith(el.dataset.irMsg));
     if (alvo) { alvo.scrollIntoView({ behavior: 'smooth', block: 'center' }); alvo.classList.add('piscar'); setTimeout(() => alvo.classList.remove('piscar'), 1400); }
@@ -1544,9 +1653,10 @@ function abrirMenuMensagem(id, botao) {
   const menu = $('#menu-msg');
   const podeEditar = m.deMim && !m.apagada && m.tipo === 'chat' && Date.now() / 1000 - m.hora < 15 * 60;
   menu.innerHTML = [
-    ['responder', 'enviar', 'Responder'],
+    ['responder', 'responder', 'Responder'],
     ['copiar', 'copiar', 'Copiar'],
     ['encaminhar', 'encaminhar', 'Encaminhar'],
+    ['selecionar', 'check', 'Selecionar várias'],
     podeEditar ? ['editar', 'editar', 'Editar'] : null,
     m.deMim && !m.apagada ? ['apagar', 'lixeira', 'Apagar para todos', 'perigo'] : null,
   ].filter(Boolean).map(([a, i, t, cls]) => `<button data-a="${a}" class="${cls || ''}">${ic(i)}<span>${t}</span></button>`).join('');
@@ -1575,30 +1685,74 @@ async function acaoMensagem(acao, m) {
     try { await api('/api/mensagem', { msgId: m.id, acao: 'apagar', atendente: atendenteAtual }); toast('Mensagem apagada para todos.', 'ok'); setTimeout(() => abrirConversa(aberta, true), 700); } catch (e) { toast(e.message, 'erro'); }
     return;
   }
-  if (acao === 'encaminhar') {
-    const para = await escolherConversa();
-    if (!para) return;
-    try { await api('/api/mensagem', { msgId: m.id, acao: 'encaminhar', para: para.id, atendente: atendenteAtual }); toast(`Encaminhada para ${para.nome}.`, 'ok'); } catch (e) { toast(e.message, 'erro'); }
-  }
+  if (acao === 'selecionar') return alternarSelecao(m.id);
+  if (acao === 'encaminhar') return encaminharMensagens([m.id]);
 }
-// Janela para escolher a conversa de destino (encaminhar)
-function escolherConversa() {
+// ---------- Selecionar várias mensagens (copiar ou encaminhar juntas) ----------
+const selecionadas = new Set();
+function alternarSelecao(id) {
+  if (selecionadas.has(id)) selecionadas.delete(id); else selecionadas.add(id);
+  desenharSelecao();
+}
+function limparSelecao() { selecionadas.clear(); desenharSelecao(); }
+function desenharSelecao() {
+  $$('#mensagens .balao[data-msg]').forEach((b) => b.classList.toggle('selecionada', selecionadas.has(b.dataset.msg)));
+  $('#conversa')?.classList.toggle('selecionando', selecionadas.size > 0);
+  let barra = $('#barra-selecao');
+  if (!selecionadas.size) { barra?.remove(); return; }
+  if (!barra) {
+    barra = document.createElement('div');
+    barra.id = 'barra-selecao';
+    barra.className = 'barra-selecao';
+    $('#conversa').appendChild(barra);
+  }
+  barra.innerHTML = `<button class="botao icone fantasma" data-s="cancelar" title="Cancelar">${ic('x')}</button><b>${selecionadas.size} selecionada${selecionadas.size > 1 ? 's' : ''}</b><span style="flex:1"></span><button class="botao" data-s="copiar">${ic('copiar')}Copiar</button><button class="botao primario" data-s="encaminhar">${ic('encaminhar')}Encaminhar</button>`;
+  $$('button', barra).forEach((b) => b.addEventListener('click', () => {
+    const ids = [...selecionadas].filter((id) => msgsAtuais.has(id)).sort((a, b) => msgsAtuais.get(a).hora - msgsAtuais.get(b).hora);
+    if (b.dataset.s === 'cancelar') return limparSelecao();
+    if (b.dataset.s === 'copiar') { copiarTexto(ids.map((id) => msgsAtuais.get(id).corpo || msgsAtuais.get(id).transcricao || '').filter(Boolean).join('\n')); return limparSelecao(); }
+    encaminharMensagens(ids).then((ok) => { if (ok) limparSelecao(); });
+  }));
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selecionadas.size) limparSelecao(); });
+async function encaminharMensagens(ids) {
+  const destinos = await escolherConversa(ids.length);
+  if (!destinos || !destinos.length) return false;
+  toast(`Encaminhando ${ids.length > 1 ? `${ids.length} mensagens` : ''}…`, 'info');
+  try {
+    const r = await api('/api/encaminhar', { msgIds: ids, para: destinos.map((d) => d.id), atendente: atendenteAtual });
+    toast(`Encaminhado para ${destinos.length > 1 ? `${destinos.length} conversas` : destinos[0].nome}${r.falhas ? ` (${r.falhas} não foram)` : ''}.`, r.falhas ? 'alerta' : 'ok');
+    return true;
+  } catch (e) { toast(e.message, 'erro'); return false; }
+}
+// Janela para escolher para quem encaminhar (pode marcar várias conversas)
+function escolherConversa(qtd = 1) {
   return new Promise((ok) => {
     const fundo = $('#modal-enc');
     const busca = $('#enc-busca');
     const lista = $('#enc-lista');
+    const marcadas = new Map();
+    $('#enc-titulo').textContent = qtd > 1 ? `Encaminhar ${qtd} mensagens para…` : 'Encaminhar para…';
+    const atualizarBotao = () => { const b = $('#enc-ok'); b.disabled = !marcadas.size; b.textContent = marcadas.size > 1 ? `Encaminhar para ${marcadas.size}` : 'Encaminhar'; };
     const desenhar = () => {
       const q = busca.value.trim().toLowerCase(), qn = q.replace(/\D/g, '');
       const itens = conversas.filter((c) => c.id !== aberta && (!q || [c.nome, c.nomeSgp].some((x) => String(x || '').toLowerCase().includes(q)) || (qn.length >= 3 && String(c.numero).includes(qn)))).slice(0, 60);
-      lista.innerHTML = itens.map((c) => `<button data-id="${esc(c.id)}">${avatarHtml(c.id, c.nome || c.nomeSgp || c.numero, 'peq')}<span><b>${esc(c.nome || c.nomeSgp || fone(c.numero))}</b><small>${esc(fone(c.numero))}${c.equipe ? ' · equipe' : ''}</small></span></button>`).join('') || '<p class="msg" style="padding:12px;margin:0">Nenhuma conversa encontrada.</p>';
-      $$('button', lista).forEach((b) => b.addEventListener('click', () => { const c = conversas.find((x) => x.id === b.dataset.id); fechar(c ? { id: c.id, nome: c.nome || c.nomeSgp || fone(c.numero) } : null); }));
+      lista.innerHTML = itens.map((c) => `<button data-id="${esc(c.id)}" class="${marcadas.has(c.id) ? 'escolhida' : ''}"><span class="caixinha">${ic('check')}</span>${avatarHtml(c.id, c.nome || c.nomeSgp || c.numero, 'peq')}<span><b>${esc(c.nome || c.nomeSgp || fone(c.numero))}</b><small>${esc(fone(c.numero))}${c.equipe ? ' · equipe' : ''}</small></span></button>`).join('') || '<p class="msg" style="padding:12px;margin:0">Nenhuma conversa encontrada.</p>';
+      $$('button', lista).forEach((b) => b.addEventListener('click', () => {
+        const c = conversas.find((x) => x.id === b.dataset.id);
+        if (!c) return;
+        if (marcadas.has(c.id)) marcadas.delete(c.id); else marcadas.set(c.id, { id: c.id, nome: c.nome || c.nomeSgp || fone(c.numero) });
+        b.classList.toggle('escolhida', marcadas.has(c.id));
+        atualizarBotao();
+      }));
     };
-    const fechar = (v) => { fundo.classList.remove('aberto'); busca.oninput = null; $('#enc-cancelar').onclick = null; fundo.onclick = null; ok(v); };
+    const fechar = (v) => { fundo.classList.remove('aberto'); busca.oninput = null; $('#enc-cancelar').onclick = null; $('#enc-ok').onclick = null; fundo.onclick = null; ok(v); };
     busca.value = '';
     busca.oninput = desenhar;
     $('#enc-cancelar').onclick = () => fechar(null);
+    $('#enc-ok').onclick = () => fechar([...marcadas.values()]);
     fundo.onclick = (e) => { if (e.target === fundo) fechar(null); };
-    desenhar();
+    desenhar(); atualizarBotao();
     fundo.classList.add('aberto');
     setTimeout(() => busca.focus(), 50);
   });
@@ -2061,6 +2215,39 @@ $('#sino').addEventListener('click', async () => {
   toast(avisosLigados ? 'Avisos ligados: som e notificação quando alguém entrar na fila.' : 'Avisos desligados.', 'info');
   if (avisosLigados) bip();
 });
+// ================= Áudios: um de cada vez, como uma pilha =================
+// O áudio que começou por último toca; o que estava tocando pausa e fica guardado.
+// Quando o último termina, o anterior continua de onde parou.
+const pilhaAudios = [];
+let audioTocando = null;
+const tirarDaPilha = (el) => { const i = pilhaAudios.indexOf(el); if (i >= 0) pilhaAudios.splice(i, 1); };
+document.addEventListener('play', (e) => {
+  const el = e.target;
+  if (!(el instanceof HTMLMediaElement)) return;
+  if (audioTocando && audioTocando !== el && !audioTocando.paused) {
+    const anterior = audioTocando;
+    anterior.pause();
+    tirarDaPilha(anterior);
+    pilhaAudios.push(anterior);
+  }
+  tirarDaPilha(el);
+  audioTocando = el;
+}, true);
+document.addEventListener('ended', (e) => {
+  if (e.target !== audioTocando) return;
+  audioTocando = null;
+  while (pilhaAudios.length) {
+    const anterior = pilhaAudios.pop();
+    if (anterior.isConnected && !anterior.ended) { anterior.play().catch(() => {}); break; }
+  }
+}, true);
+function pararAudios() {
+  $$('audio, video').forEach((m) => { if (!m.paused) m.pause(); });
+  if (audioTocando && !audioTocando.paused) audioTocando.pause();
+  audioTocando = null;
+  pilhaAudios.length = 0;
+}
+
 let audioCtx = null;
 function bip() {
   try {
@@ -2088,6 +2275,60 @@ function atualizarTelas() {
   if (abaAtual === 'fila') carregarFila();
   if (abaAtual === 'inicio') carregarInicio();
 }
+
+// ================= Ligações =================
+// O WhatsApp Web não faz ligação; o painel abre o discador do Windows (Vincular ao Celular liga pelo celular)
+// ou a conversa no WhatsApp do computador, onde dá para tocar em "ligar".
+const linkTel = (numero) => `tel:+${String(numero || '').replace(/\D/g, '')}`;
+const linkZap = (numero) => `whatsapp://send?phone=${String(numero || '').replace(/\D/g, '')}`;
+function menuLigar(botao, chatId, numero, nome) {
+  document.querySelector('.pop-ligar')?.remove();
+  const pop = document.createElement('div');
+  pop.className = 'pop-ligar';
+  pop.innerHTML = `<b>Ligar para ${esc(nome || fone(numero))}</b><span class="sec">${esc(fone(numero))}</span>
+    <a class="botao primario" href="${linkTel(numero)}" data-ligou>${ic('telefone')}Ligar pelo celular</a>
+    <a class="botao" href="${linkZap(numero)}" data-ligou>${ic('chat')}Abrir no WhatsApp do PC</a>
+    <small class="sec">Pelo celular usa o app Vincular ao Celular do Windows.</small>`;
+  document.body.appendChild(pop);
+  const r = botao.getBoundingClientRect();
+  pop.style.top = `${r.bottom + 8}px`;
+  pop.style.left = `${Math.max(12, Math.min(window.innerWidth - pop.offsetWidth - 12, r.right - pop.offsetWidth))}px`;
+  pop.querySelectorAll('[data-ligou]').forEach((a) => a.addEventListener('click', () => {
+    api('/api/chamada/retornar', { id: chatId, atendente: atendenteAtual }).then(() => { if (abaAtual === 'chamadas') carregarChamadas(); contarChamadas(); }).catch(() => {});
+    setTimeout(() => pop.remove(), 200);
+  }));
+  setTimeout(() => document.addEventListener('click', function fechar(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', fechar); } }), 0);
+}
+let filtroChamadas = 'todas';
+async function carregarChamadas() {
+  const lista = await api(`/api/chamadas?dias=${$('#ch-dias').value}`).catch(() => []);
+  const pend = lista.filter((c) => !c.retornadaEm);
+  $('#ch-kpis').innerHTML = [
+    ['telefone', 'Ligações recebidas', lista.length, ''],
+    ['alerta', 'Não retornadas', pend.length, pend.length ? 'alerta' : 'ok'],
+    ['usuario', 'Clientes diferentes', new Set(lista.map((c) => c.chatId)).size, ''],
+  ].map(([i, r, v, c]) => `<div class="kpi"><div class="ico ${c}">${ic(i)}</div><div><div class="rot">${r}</div><div class="num">${v}</div></div></div>`).join('');
+  const mostrar = filtroChamadas === 'pendentes' ? pend : lista;
+  $('#ch-lista').innerHTML = mostrar.length ? `<table class="tabela cards-mobile"><thead><tr><th>Cliente</th><th>Quando</th><th>Tipo</th><th>Situação</th><th></th></tr></thead><tbody>${mostrar.map((c) => `<tr>
+    <td><b>${esc(c.nome || fone(c.numero) || 'Cliente')}</b><div class="sec">${esc(fone(c.numero))}</div></td>
+    <td data-r="Quando">${new Date(c.em).toLocaleDateString('pt-BR')} ${new Date(c.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}<div class="sec">há ${duracao(Date.now() - c.em)}</div></td>
+    <td data-r="Tipo">${c.video ? '🎥 Vídeo' : '📞 Voz'}</td>
+    <td data-r="Situação">${c.retornadaEm ? `<span class="badge bot">Retornada${c.retornadaPor ? ` · ${esc(c.retornadaPor)}` : ''}</span>` : '<span class="badge atrasado">Não retornada</span>'}</td>
+    <td class="acoes-linha">${c.numero ? `<button class="botao" data-ligar="${esc(c.chatId)}" data-numero="${esc(c.numero)}" data-nome="${esc(c.nome || '')}">${ic('telefone')}Ligar</button>` : ''}<button class="botao fantasma" data-conversa="${esc(c.chatId)}">${ic('chat')}Conversa</button></td>
+  </tr>`).join('')}</tbody></table>` : `<div class="vazio"><div class="ico-grande">${ic('telefone')}</div><b>${filtroChamadas === 'pendentes' ? 'Todas as ligações foram retornadas 🎉' : 'Nenhuma ligação neste período'}</b>As ligações que chegarem no WhatsApp da empresa aparecem aqui.</div>`;
+  $$('#ch-lista [data-ligar]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); menuLigar(b, b.dataset.ligar, b.dataset.numero, b.dataset.nome); }));
+  $$('#ch-lista [data-conversa]').forEach((b) => b.addEventListener('click', () => { abrirAba('conversas'); abrirConversa(b.dataset.conversa); }));
+  mostrarContadorChamadas(pend.filter((c) => Date.now() - c.em < 86400000).length);
+}
+function mostrarContadorChamadas(n) {
+  const el = $('#cont-chamadas');
+  if (!el) return;
+  el.hidden = !n; el.textContent = n;
+}
+const contarChamadas = () => api('/api/chamadas?dias=1').then((l) => mostrarContadorChamadas(l.filter((c) => !c.retornadaEm).length)).catch(() => {});
+$('#ch-dias').addEventListener('change', carregarChamadas);
+$$('#ch-filtro button').forEach((b) => b.addEventListener('click', () => { filtroChamadas = b.dataset.f; $$('#ch-filtro button').forEach((x) => x.classList.toggle('ativo', x === b)); carregarChamadas(); }));
+
 function conectarEventos() {
   const ev = new EventSource('/api/eventos');
   ev.addEventListener('status', () => { carregarStatus(); carregarConversas(); });
@@ -2105,6 +2346,13 @@ function conectarEventos() {
     recarregar = setTimeout(atualizarTelas, 500);
     if (d.novo) setTimeout(() => avisar('Novo cliente aguardando atendente', nomeDe(d.chat), d.chat), 900);
   });
+  ev.addEventListener('chamada', (e) => {
+    const d = JSON.parse(e.data);
+    avisar(`📞 ${d.video ? 'Chamada de vídeo' : 'Ligação'} de ${d.nome || nomeDe(d.chat)}`, 'Veja em Ligações para retornar', d.chat);
+    contarChamadas();
+    if (abaAtual === 'chamadas') carregarChamadas();
+    if (d.chat === aberta) abrirConversa(aberta, true);
+  });
   ev.addEventListener('log', (e) => {
     if (abaAtual !== 'relatorios') return;
     const log = $('#log');
@@ -2119,6 +2367,7 @@ carregarStatus();
 carregarConfigAtendimento().then(carregarConversas);
 carregarInicio();
 conectarEventos();
+contarChamadas();
 setInterval(carregarStatus, 15000);
 setInterval(() => { if (abaAtual === 'conversas' && !buscaAtiva()) desenharLista(); if (abaAtual === 'fila') carregarFila(); if (abaAtual === 'inicio') carregarInicio(); }, 30000);
 setInterval(() => { if (abaAtual === 'relatorios') carregarDia(); if (abaAtual === 'relatend') carregarRelatorio(); }, 60000);
