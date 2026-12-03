@@ -752,7 +752,8 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
     // Recebedor: o nome da empresa (ou os nomes em COMPROVANTE_RECEBEDOR) aparece no comprovante?
     const nomesRecebedor = [cfg.empresa, ...String(process.env.COMPROVANTE_RECEBEDOR || '').split('|')].map(normalizar).filter((n) => n.length >= 4);
     const textoN = normalizar(c.texto);
-    r.recebedor = nomesRecebedor.length ? nomesRecebedor.some((n) => textoN.includes(n)) : null;
+    // Só avisa "recebedor não é a empresa" se o nome certo (razão social) estiver configurado no .env
+    r.recebedor = nomesRecebedor.some((n) => textoN.includes(n)) ? true : (String(process.env.COMPROVANTE_RECEBEDOR || '').trim() ? false : null);
     const f = await ficha(chatId, doc || '').catch(() => null);
     const faturas = (f && f.encontrado && f.faturas) || [];
     const valorDe = (x) => Number(String(x ?? 0).replace(',', '.'));
