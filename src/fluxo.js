@@ -215,6 +215,14 @@ const OP = {
     { valor: '4', texto: '👤 Falar com um atendente' },
     FINALIZAR,
   ],
+  pesquisa: [
+    // Em ordem crescente: quem responde com o número digita a própria nota ("5" = Ótimo)
+    { valor: 'nota1', texto: 'Péssimo 😞' },
+    { valor: 'nota2', texto: 'Ruim 😕' },
+    { valor: 'nota3', texto: 'Regular 😐' },
+    { valor: 'nota4', texto: 'Bom 🙂' },
+    { valor: 'nota5', texto: 'Ótimo 🤩' },
+  ],
   confirmarDoc: [
     { valor: 's', texto: '✅ Sim, é esse', chave: /^(sim|isso|sou eu|e eu|pode|pode sim|pode usar|esse mesmo|esse|mesmo|correto|exato|confirmo|ok)\b/ },
     { valor: 'o', texto: '🔄 Não, usar outro CPF', chave: /\b(outro|outra|diferente|trocar|mudar|nao sou|nao e)\b|^nao\b/, prioridade: -1 },
@@ -311,6 +319,10 @@ function criarFluxo({
   enviarPdf = null,
   // (opcional) Último atendimento humano encerrado dessa conversa: { encerradoEm, como } ou null
   ultimoAtendimento = () => null,
+  // (opcional) Cliente avaliou o atendimento: (chatId, { nota, comentario })
+  aoAvaliar = () => {},
+  // (opcional) Chegou foto de comprovante: (chatId, { lerImagem, msgId, doc, contrato }) para conferir com as faturas
+  aoComprovante = () => {},
 }) {
   const perguntarBase = perguntar || perguntarComoTexto(enviar);
   // Guarda as opções da última pergunta, para entender respostas escritas/faladas ("já reiniciei", "sim")
@@ -442,6 +454,56 @@ function criarFluxo({
     return min < 90 ? `${min} min depois` : `${Math.round(min / 60)}h depois`;
   }
 
+  // ---------- Pesquisa de satisfação ----------
+  async function pesquisar(chatId) {
+    if (!cfg.pesquisa || estaPausado(chatId)) return;
+    if ((await ehTecnico(chatId)) || (await ehEquipe(chatId))) return;
+    const s = novaSessao(chatId);
+    s.etapa = 'pesquisa';
+    s.pesquisaEm = Date.now();
+    salvarSessoes();
+    registrar(`[pesquisa] ${chatId}: pesquisa de satisfação enviada`);
+    await perguntar(chatId, '⭐ *Como foi seu atendimento hoje?*\nResponda com uma nota de *1 a 5*. Leva só um segundo e ajuda a gente a melhorar! 💙', OP.pesquisa);
+  }
+  function notaDe(texto) {
+    const bruto = String(texto || '');
+    const v = bruto.match(/^nota([1-5])$/);
+    if (v) return Number(v[1]);
+    const estrelas = (bruto.match(/⭐/g) || []).length;
+    if (estrelas >= 1 && estrelas <= 5 && !/\d/.test(bruto)) return estrelas;
+    const t = u.normalizar(bruto);
+    const n = t.match(/^(?:nota\s*)?([1-5])(?:\s*(?:estrelas?|de 5|\/5))?\b/) || t.match(/^(?:dou|daria|vale|e)\s*(?:um|uma|nota)?\s*([1-5])\b/);
+    if (n && t.split(' ').length <= 6) return Number(n[1]);
+    if (/^(otimo|excelente|perfeito|maravilhoso|nota (dez|10)|10|top|muito bom|show)\b/.test(t)) return 5;
+    if (/^(bom|boa|gostei|legal)\b/.test(t)) return 4;
+    if (/^(regular|mais ou menos|razoavel|ok)\b/.test(t)) return 3;
+    if (/^(ruim|demorado|demorou)\b/.test(t)) return 2;
+    if (/^(pessimo|horrivel|muito ruim)\b/.test(t)) return 1;
+    return null;
+  }
+  async function etapaPesquisa(chatId, s, texto, { naoTexto, audioFalhou }) {
+    if (s.etapa === 'pesquisa_coment') {
+      sessoes.delete(chatId);
+      if (naoTexto || audioFalhou || !String(texto || '').trim()) return 'nao_era_nota';
+      aoAvaliar(chatId, { nota: s.nota, comentario: String(texto).trim().slice(0, 500) });
+      registrar(`[pesquisa] ${chatId}: comentário recebido`);
+      return enviar(chatId, 'Muito obrigado por contar pra gente 🙏 Sua mensagem vai direto para a equipe.');
+    }
+    const nota = naoTexto || audioFalhou ? null : notaDe(texto);
+    if (!nota) return 'nao_era_nota';
+    aoAvaliar(chatId, { nota });
+    registrar(`[pesquisa] ${chatId}: nota ${nota}`);
+    if (nota <= 3) {
+      s.etapa = 'pesquisa_coment';
+      s.nota = nota;
+      s.visto = Date.now();
+      salvarSessoes();
+      return enviar(chatId, 'Obrigado pela sinceridade. 🙏 O que a gente pode melhorar? Pode escrever ou mandar um áudio.');
+    }
+    sessoes.delete(chatId);
+    return enviar(chatId, nota === 5 ? 'Que bom! Obrigado pela nota 5 ⭐ Conte sempre com a gente! 💙' : 'Obrigado pela avaliação! 😊 Conte sempre com a gente.');
+  }
+
   function novaSessao(chatId) {
     const s = { etapa: 'menu', tentativas: 0, visto: Date.now() };
     sessoes.set(chatId, s);
@@ -472,7 +534,7 @@ function criarFluxo({
     registrar(`[etapa] ${chatId} | ${etapaAntes} → ${estaPausado(chatId) ? 'COM O ATENDENTE (bot pausado)' : depois ? depois.etapa : '(conversa encerrada)'}`);
   }
 
-  async function receberInterno(chatId, texto, { naoTexto = false, audio = false, audioFalhou = false, tipo = '', encaminhada = false, lerImagem = null } = {}) {
+  async function receberInterno(chatId, texto, { naoTexto = false, audio = false, audioFalhou = false, tipo = '', encaminhada = false, lerImagem = null, msgId = '' } = {}) {
     let s = sessoes.get(chatId);
     const expirou = s && Date.now() - s.visto > cfg.sessaoMin * 60000;
 
@@ -480,6 +542,14 @@ function criarFluxo({
     if (await ehTecnico(chatId)) return receberTecnico(chatId, s && !expirou ? s : null, texto, { naoTexto, audioFalhou, tipo, lerImagem, encaminhada });
     // Número da equipe: menu próprio (fechar caixa, pré-cadastro, atendente), nunca o de cliente
     if (await ehEquipe(chatId)) return receberEquipe(chatId, s && !expirou ? s : null, texto, { naoTexto, audioFalhou });
+
+    // Pesquisa de satisfação depois do atendimento (vale por algumas horas, mais que a sessão normal)
+    if (s && (s.etapa === 'pesquisa' || s.etapa === 'pesquisa_coment') && Date.now() - (s.pesquisaEm || 0) < 6 * 3600000) {
+      const r = await etapaPesquisa(chatId, s, texto, { naoTexto, audioFalhou });
+      if (r !== 'nao_era_nota') return;
+      sessoes.delete(chatId); // não respondeu a pesquisa: segue como conversa normal
+      s = null;
+    }
 
     // Cliente que acabou de falar com um atendente e continua a conversa ("já foram?", "fico no aguardo"):
     // não recebe o menu do robô no meio do atendimento; volta para a pessoa que estava atendendo
@@ -553,6 +623,10 @@ function criarFluxo({
       const noFinanceiro = s && !expirou && (s.destino === 'financeiro' || ['financeiro', 'contrato', 'doc', 'verificar', 'confirmar_doc'].includes(s.etapa));
       const comprovante = RE_PAGAMENTO.test(legenda) || tipo === 'document' || noFinanceiro || (!legenda && !encaminhada);
       if (comprovante) await enviar(chatId, u.dentroDoHorario() ? MSG.comprovanteDentro : MSG.comprovanteFora());
+      // Confere o comprovante com as faturas em segundo plano (o resultado aparece no painel para o atendente)
+      if (comprovante && tipo === 'image' && lerImagem) {
+        Promise.resolve(aoComprovante(chatId, { lerImagem, msgId, doc: s && !expirou ? s.doc : '', contrato: s && !expirou && s.contrato ? s.contrato.id || s.contrato : '' })).catch((e) => registrar(`[comprovante] erro ao conferir: ${e.message}`));
+      }
       else await enviar(chatId, u.dentroDoHorario() ? MSG.imagemDentro : MSG.imagemFora());
       return transferir(chatId, false, { motivo: comprovante ? 'mandou comprovante' : 'mandou foto', categoria: comprovante ? 'financeiro' : undefined });
     }
@@ -2151,7 +2225,7 @@ function criarFluxo({
   // Depois de reiniciar, volta a agendar os lembretes das conversas que estavam no meio
   for (const id of sessoes.keys()) agendarLembrete(id);
 
-  return { receber, pausar, retomar, estaPausado };
+  return { receber, pausar, retomar, estaPausado, pesquisar };
 }
 
 // Ao carregar do arquivo, devolve as palavras-chave (regex não vai para o JSON) às opções

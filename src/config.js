@@ -115,6 +115,10 @@ module.exports = {
   // Se a pausa venceu sem ninguém encerrar a conversa, o atendimento ainda está em aberto por este tempo
   voltaAtendenteAbertoHoras: num(process.env.VOLTA_ATENDENTE_ABERTO_HORAS, 12),
   sessaoMin: num(process.env.SESSAO_MIN, 30),
+  // Pesquisa de satisfação (nota de 1 a 5) depois que um atendente encerra a conversa
+  pesquisa: !/^(0|false|nao|não)$/i.test(process.env.PESQUISA_SATISFACAO || ''),
+  // Quantos dias de cópia da pasta dados guardar em backups/
+  backupDias: num(process.env.BACKUP_DIAS, 14),
   lembreteMin: num(process.env.LEMBRETE_MIN, 10),
   agruparMs: num(process.env.AGRUPAR_MS, 2500),
   delay: { min: num(process.env.DELAY_MIN_MS, 800), max: num(process.env.DELAY_MAX_MS, 2500) },
