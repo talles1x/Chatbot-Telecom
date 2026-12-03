@@ -144,6 +144,17 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
     ...cfg.tecnicos.map((t) => t.numero), ...(cfg.tecnicoAdmins || []), ...(cfg.atendentesNumeros || []),
     ...(cfg.caixas || []).flatMap((c) => c.numeros || []), cfg.numeroEquipe, cfg.numeroComercial,
   ].map((n) => String(n || '').replace(/\D/g, '').slice(-8)).filter((n) => n.length === 8));
+  // Quem é cada número da equipe, para destacar na lista: técnicos e caixas primeiro
+  const ult8 = (n) => String(n || '').replace(/\D/g, '').slice(-8);
+  const papeis = new Map();
+  const cap = (t) => String(t || '').replace(/\b\w/g, (l) => l.toUpperCase());
+  for (const t of cfg.tecnicos) if (ult8(t.numero).length === 8) papeis.set(ult8(t.numero), { papel: 'Técnico', nome: t.nome, prioridade: 1 });
+  for (const c of cfg.caixas || []) for (const n of c.numeros || []) {
+    if (ult8(n).length !== 8 || papeis.has(ult8(n))) continue;
+    papeis.set(ult8(n), { papel: 'Caixa', nome: (c.usuarios || []).length === 1 ? cap(c.usuarios[0]) : c.nome, prioridade: 1 });
+  }
+  for (const n of [...(cfg.atendentesNumeros || []), ...(cfg.tecnicoAdmins || [])]) if (ult8(n).length === 8 && !papeis.has(ult8(n))) papeis.set(ult8(n), { papel: 'Equipe', nome: '', prioridade: 2 });
+  const papelDe = (numero) => papeis.get(ult8(numero)) || null;
   const numeroDaEquipe = new Map(); // chatId -> bool (o número real do @lid é resolvido uma vez)
   function ehEquipe(id) {
     if (numeroDaEquipe.has(id)) return numeroDaEquipe.get(id);
@@ -232,7 +243,8 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         hora: c.timestamp || 0,
         naoLidas: Math.max(0, c.unreadCount || 0), // o WhatsApp usa -1 para "marcada como não lida"
         marcadaNaoLida: (c.unreadCount || 0) < 0,
-        equipe: ehEquipe(id),
+        equipe: ehEquipe(id) || Boolean(papelDe(numero)),
+        papel: papelDe(numero),
         nomeSgp: atendimento.nomeSgp(id),
         pausado: fluxo.estaPausado(id),
       };
