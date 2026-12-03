@@ -82,4 +82,34 @@ function ehFichaSgp(texto) {
   return marcas.filter((m) => m.test(t)).length >= 3;
 }
 
-module.exports = { lerTexto, dadosDaFicha, ehFichaSgp };
+// ---------- Comprovante de pagamento (Pix, transferência, boleto pago) ----------
+const MESES = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
+const paraNumero = (txt) => Number(String(txt).replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+// Do texto lido: valor pago, data, se parece mesmo um comprovante e o trecho do recebedor
+function dadosComprovante(texto) {
+  const bruto = String(texto || '');
+  const t = bruto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const pareceComprovante = /comprovante|pix|transferencia|pagamento (efetuado|realizado)|pago com sucesso|autenticacao|id da transacao|recebedor|favorecido|destino/.test(t);
+  // Valor: de preferência na linha que fala "valor"/"total"; se não, o primeiro "R$"
+  const linhas = t.split('\n');
+  const RE_VALOR = /r\s?\$\s*(\d{1,3}(?:[.\s]?\d{3})*,\d{2})|(\d{1,3}(?:\.\d{3})*,\d{2})/;
+  let valor = null;
+  for (let i = 0; i < linhas.length && valor === null; i++) {
+    if (/\b(valor|total|pago|quantia)\b/.test(linhas[i]) && !/\b(tarifa|saldo|limite|desconto)\b/.test(linhas[i])) {
+      const m = linhas[i].match(RE_VALOR) || (linhas[i + 1] || '').match(RE_VALOR);
+      if (m) valor = paraNumero(m[1] || m[2]);
+    }
+  }
+  if (valor === null) { const m = t.match(/r\s?\$\s*(\d{1,3}(?:[.\s]?\d{3})*,\d{2})/); if (m) valor = paraNumero(m[1]); }
+  // Data: 03/12/2026, 03-12-2026 ou "03 dez 2026" / "3 de dezembro de 2026"
+  let data = '';
+  const d1 = t.match(/\b(\d{2})[/.-](\d{2})[/.-](\d{4}|\d{2})\b/);
+  if (d1) data = `${d1[3].length === 2 ? `20${d1[3]}` : d1[3]}-${d1[2]}-${d1[1]}`;
+  else {
+    const d2 = t.match(/\b(\d{1,2})\s*(?:de\s*)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?\s*(?:de\s*)?(\d{4})\b/);
+    if (d2) data = `${d2[3]}-${String(MESES[d2[2]]).padStart(2, '0')}-${d2[1].padStart(2, '0')}`;
+  }
+  return { valor: Number.isFinite(valor) && valor > 0 ? valor : null, data, pareceComprovante, texto: t };
+}
+
+module.exports = { lerTexto, dadosDaFicha, ehFichaSgp, dadosComprovante };
