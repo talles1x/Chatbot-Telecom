@@ -144,8 +144,19 @@ function ehDespedida(t) {
     && /\b(bom dia|boa tarde|boa noite|tenha|otimo|excelente|obrigad|valeu|disponha|ate mais|ate logo|abraco|deus|fique com|por nada|tchau)\b/.test(n);
 }
 
+// Mensagem de disparo em massa (cobrança, aviso geral) mandada pelo número da empresa.
+// Ferramentas de disparo misturam caracteres invisíveis no texto para cada envio sair diferente;
+// ninguém digita isso à mão no WhatsApp. Também vale qualquer trecho configurado em DISPARO_TRECHOS.
+const INVISIVEIS = /[\u200B-\u200F\u2060-\u2064\uFEFF]/;
+function ehDisparo(texto) {
+  const t = String(texto || '');
+  if (t.length >= 40 && INVISIVEIS.test(t)) return true;
+  const n = normalizar(t.replace(new RegExp(INVISIVEIS.source, 'g'), ''));
+  return (cfg.disparoTrechos || []).some((trecho) => n.includes(normalizar(trecho)));
+}
+
 module.exports = {
-  ehEncerramento, ehDespedida,
+  ehEncerramento, ehDespedida, ehDisparo,
   agoraLocal, dentroDoHorario, paraISO, dataBR, diasDeAtraso, moeda,
   soDigitos, formatarDoc, cpfValido, cnpjValido, esperar, aleatorio, normalizar, mesmoNumero, ehMensagemDoCliente,
 };

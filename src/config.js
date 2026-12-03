@@ -60,6 +60,10 @@ module.exports = {
     logo: process.env.PAINEL_LOGO || '',
   },
   testeNumeros: lista(process.env.TESTE_NUMEROS),
+  // Disparos em massa (cobrança, aviso) enviados pelo número da empresa: trechos separados por "|".
+  // O bot não trata como atendente assumindo a conversa. Mensagens com caracteres invisíveis
+  // (que as ferramentas de disparo colocam) já são reconhecidas sem configurar nada.
+  disparoTrechos: (process.env.DISPARO_TRECHOS || '').split('|').map((s) => s.trim()).filter(Boolean),
   ignorarNumeros: lista(process.env.IGNORAR_NUMEROS),
   numeroEquipe: lista(process.env.NUMERO_EQUIPE)[0] || '',
   numeroComercial: lista(process.env.NUMERO_COMERCIAL)[0] || '',
