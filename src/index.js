@@ -251,6 +251,8 @@ async function enviarPdf(chatId, html, nomeArquivo, legenda) {
 
 const fluxo = criarFluxo({
   ultimoAtendimento: (chatId) => atendimento.ultimoEncerrado(chatId),
+  aoAvaliar: (chatId, avaliacao) => atendimento.avaliar(chatId, avaliacao),
+  aoComprovante: (chatId, dados) => (painel && painel.conferirComprovante ? painel.conferirComprovante(chatId, dados) : null),
   enviarImagem,
   enviarPdf,
   estado,
@@ -524,7 +526,7 @@ client.on('message', async (msg) => {
           return m && m.data ? ocr.lerTexto(Buffer.from(m.data, 'base64'), registrar) : null;
         }
         : null;
-      await fluxo.receber(chatId, msg.body, { naoTexto, tipo: msg.type, encaminhada: !!(msg.isForwarded || msg.forwardingScore), lerImagem });
+      await fluxo.receber(chatId, msg.body, { naoTexto, tipo: msg.type, encaminhada: !!(msg.isForwarded || msg.forwardingScore), lerImagem, msgId: msg.id && msg.id._serialized });
     });
   } catch (e) {
     console.error('[erro ao receber]', e.message);
@@ -645,8 +647,10 @@ client.on('message_create', async (msg) => {
   // Atendente encerrou: o bot volta a atender esse cliente na próxima mensagem dele
   if (u.ehEncerramento(msg.body)) {
     fluxo.retomar(chatId);
-    atendimento.encerrar(chatId, 'atendente encerrou');
+    const fim = atendimento.encerrar(chatId, 'atendente encerrou');
     encerradoEm.set(chatId, Date.now());
+    // Atendente de verdade respondeu: pergunta a nota do atendimento
+    if (fim && fim.primeiraRespostaEm) setTimeout(() => naFila(chatId, () => fluxo.pesquisar(chatId)), 5000);
     if (comando.startsWith('#')) await msg.delete(true).catch(() => {});
     registrar(`[atendimento encerrado] ${numeroDe(chatId)} - bot religado para esse cliente (mensagem: "${resumo(ocultarDocs(msg.body), 80)}")`);
     return;
@@ -683,3 +687,21 @@ process.on('unhandledRejection', (e) => console.error('[erro]', e && e.message ?
 
 console.log('Iniciando... (a primeira vez demora um pouco)');
 client.initialize();
+
+// ---------- Cópia diária da pasta dados ----------
+require('./backup').agendarBackup({ dias: cfg.backupDias, log: registrar });
+
+// ---------- Vigia: WhatsApp travado (Chrome congelado) reinicia o bot sozinho ----------
+// O iniciar.bat religa o bot em 10 segundos quando ele fecha. Só age depois que o bot já conectou uma vez.
+let falhasVigia = 0;
+setInterval(async () => {
+  if (!pronto) return;
+  const estadoZap = await Promise.race([client.getState().catch(() => null), new Promise((r) => setTimeout(() => r('SEM_RESPOSTA'), 30000))]);
+  if (estadoZap === 'CONNECTED') { falhasVigia = 0; return; }
+  falhasVigia++;
+  registrar(`[vigia] WhatsApp não respondeu como conectado (${estadoZap || 'erro'}), tentativa ${falhasVigia} de 3`);
+  if (falhasVigia >= 3) {
+    registrar('[vigia] WhatsApp travado há mais de 6 minutos: reiniciando o bot');
+    setTimeout(() => process.exit(1), 1000);
+  }
+}, 120000).unref();
