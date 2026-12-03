@@ -143,9 +143,17 @@
   .grafico .barra { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; min-width: 0; position: relative; }
   .grafico .barra i { display: block; width: 100%; max-width: 26px; background: linear-gradient(180deg, var(--azul-2), var(--azul)); border-radius: 8px; min-height: 3px; }
   .grafico .barra i.zero { background: var(--borda); }
-  .grafico .barra span { font-size: 10px; color: var(--texto-3); white-space: nowrap; height: 12px; }
-  .grafico .barra .dica { position: absolute; bottom: calc(100% - 8px); left: 50%; transform: translateX(-50%); background: var(--texto); color: var(--superficie); font-size: 11px; padding: 3px 7px; border-radius: 5px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; z-index: 2; }
+  .grafico .barra .rot { font-size: 10px; color: var(--texto-3); white-space: nowrap; height: 12px; line-height: 12px; }
+  /* Coluna da barra: a dica e o número ficam logo acima do topo da barra, nunca cortados */
+  .grafico .barra .col { flex: 1; width: 100%; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+  .grafico .barra .valor { font-size: 10.5px; font-weight: 700; color: var(--texto-2); margin-bottom: 3px; line-height: 1; }
+  .grafico.denso .barra .valor { display: none; }
+  .grafico .barra .dica { position: absolute; left: 50%; transform: translateX(-50%); background: var(--marca, #14294F); color: #fff; font-size: 12px; line-height: 1.35; padding: 6px 10px; border-radius: 8px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; z-index: 3; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  .grafico .barra.inicio .dica { left: 0; transform: none; }
+  .grafico .barra.fim .dica { left: auto; right: 0; transform: none; }
   .grafico .barra:hover .dica { opacity: 1; }
+  .grafico .barra:hover i:not(.zero) { filter: brightness(1.12); }
+  :root[data-tema="escuro"] .grafico .barra .dica { background: #fff; color: #0F172A; }
   .barras-h div { display: grid; grid-template-columns: 130px 1fr 40px; align-items: center; gap: 10px; font-size: 13px; margin: 8px 0; }
   .barras-h span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texto-2); }
   .barras-h .trilho { height: 10px; background: var(--superficie-2); border-radius: 99px; overflow: hidden; }
@@ -640,6 +648,22 @@
   .aviso-login .ic { width: 18px; height: 18px; flex: none; margin-top: 1px; }
 
   .contador.atrasado { background: var(--erro) !important; animation: pulsar-equipe 1.6s ease-in-out infinite; }
+
+  /* ---- Ajustes de responsividade ---- */
+  #rel-kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  @media (max-width: 1280px) and (min-width: 721px) { #rel-kpis { grid-template-columns: repeat(3, 1fr); } }
+  .tabs { overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: none; white-space: nowrap; }
+  .bloco .cab { flex-wrap: wrap; row-gap: 8px; }
+  @media (max-width: 720px) {
+    .acao-tabela { width: 100%; flex-wrap: wrap; }
+    .acao-tabela #rel-busca { width: 100% !important; flex: 1 1 100%; }
+    .tabela.cards-mobile .acoes-linha { display: flex; flex-wrap: wrap; gap: 8px; white-space: normal; text-align: left; }
+    .tabela.cards-mobile .acoes-linha .botao { margin-left: 0; }
+    .grafico .barra .dica { white-space: normal; width: max-content; max-width: 220px; }
+    .titulo-pag { flex-wrap: wrap; }
+  }
 </style>
 </head>
 <body>
@@ -760,7 +784,7 @@
         <div class="bloco"><div class="cab"><h3>Por etiqueta</h3></div><div class="corpo"><div class="barras-h" id="rel-etiquetas"></div></div></div>
         <div class="bloco">
           <div class="cab"><h3>Atendimentos encerrados</h3><span class="msg" id="rel-qtd"></span>
-            <div class="acao" style="display:flex;gap:8px"><input class="campo" id="rel-busca" placeholder="Buscar cliente, protocolo ou motivo" style="height:32px;width:240px;border-radius:var(--r-pilula)"><button class="botao peq" id="rel-csv">Baixar planilha (CSV)</button></div>
+            <div class="acao acao-tabela" style="display:flex;gap:8px"><input class="campo" id="rel-busca" placeholder="Buscar cliente, protocolo ou motivo" style="height:32px;width:240px;border-radius:var(--r-pilula)"><button class="botao peq" id="rel-csv">Baixar planilha (CSV)</button></div>
           </div>
           <div class="corpo sem-pad tabela-wrap" id="rel-tabela"></div>
         </div>
@@ -1315,7 +1339,12 @@ async function carregarInicio() {
 function graficoBarras(el, dados) {
   const max = Math.max(1, ...dados.map((d) => d.v));
   el.style.gap = dados.length > 120 ? '0' : dados.length > 45 ? '1px' : '';
-  el.innerHTML = dados.map((d) => `<div class="barra"><span class="dica">${esc(d.dica)}</span><i class="${d.v ? '' : 'zero'}" style="height:${Math.max(2, (d.v / max) * 100)}%"></i><span>${esc(d.rot)}</span></div>`).join('');
+  el.classList.toggle('denso', dados.length > 16);
+  el.innerHTML = dados.map((d, i) => {
+    const pct = Math.max(2, (d.v / max) * 88); // sobra espaço em cima para o número
+    const lado = dados.length > 2 && i < dados.length * 0.3 ? ' inicio' : dados.length > 2 && i >= dados.length * 0.7 ? ' fim' : '';
+    return `<div class="barra${lado}"><div class="col"><span class="dica" style="bottom:calc(${pct}% + ${dados.length > 16 ? 8 : 22}px)">${esc(d.dica)}</span>${d.v ? `<span class="valor">${d.v}</span>` : ''}<i class="${d.v ? '' : 'zero'}" style="height:${pct}%"></i></div><span class="rot">${esc(d.rot)}</span></div>`;
+  }).join('');
 }
 
 // ================= Lista de conversas =================
