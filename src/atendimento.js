@@ -35,6 +35,7 @@ const PADRAO = {
   assinar: false,
   nomesSgp: {},     // chatId -> nome do cliente no SGP (achado pela ficha)
   transcricoes: {}, // id da mensagem de áudio -> texto transcrito
+  comprovantes: {}, // chatId -> comprovantes lidos e conferidos com as faturas
   chamadas: [],     // ligações recebidas pelo WhatsApp: { id, chatId, em, video, retornadaEm, retornadaPor }
 };
 
@@ -263,7 +264,18 @@ function criarAtendimento({ aoMudar = () => {} } = {}) {
     const porMotivo = {};
     for (const t of lista) { const m = t.motivo || 'outro'; porMotivo[m] = (porMotivo[m] || 0) + 1; }
     const primeiras = lista.filter((t) => t.primeiraRespostaEm).map((t) => t.primeiraRespostaEm - t.abertoEm);
+    // Satisfação (pesquisa de 1 a 5 depois do atendimento)
+    const avaliados = lista.filter((t) => t.nota);
+    const mediaNota = (ts) => (ts.length ? Math.round((ts.reduce((a, t) => a + t.nota, 0) / ts.length) * 10) / 10 : null);
+    const notaPorAtendente = {};
+    for (const t of avaliados) { const a = t.atendente || 'Sem atendente definido'; (notaPorAtendente[a] = notaPorAtendente[a] || []).push(t); }
     return {
+      satisfacao: {
+        media: mediaNota(avaliados), respostas: avaliados.length,
+        notas: [1, 2, 3, 4, 5].map((n) => avaliados.filter((t) => t.nota === n).length),
+        porAtendente: Object.entries(notaPorAtendente).map(([nome, ts]) => ({ nome, media: mediaNota(ts), respostas: ts.length })).sort((a, b) => b.media - a.media),
+        comentarios: avaliados.filter((t) => t.comentario).slice(-30).reverse().map((t) => ({ nota: t.nota, comentario: t.comentario, nome: t.nome || (dados.nomesSgp || {})[t.chatId] || '', atendente: t.atendente || '', em: t.avaliadoEm, chatId: t.chatId })),
+      },
       dias,
       total: lista.length,
       semResposta: lista.filter((t) => !t.primeiraRespostaEm).length,
@@ -279,9 +291,31 @@ function criarAtendimento({ aoMudar = () => {} } = {}) {
       atendimentos: lista.slice(-500).reverse().map((t) => ({
         protocolo: t.protocolo, chatId: t.chatId, nome: t.nome || (dados.nomesSgp || {})[t.chatId] || '', numero: t.numero || '',
         atendente: t.atendente || '', motivo: t.motivo || '', como: t.como || '', etiquetas: t.etiquetas || [],
-        abertoEm: t.abertoEm, primeiraRespostaEm: t.primeiraRespostaEm, encerradoEm: t.encerradoEm,
+        abertoEm: t.abertoEm, primeiraRespostaEm: t.primeiraRespostaEm, encerradoEm: t.encerradoEm, nota: t.nota || null,
       })),
     };
+  }
+
+  // ---------- Comprovantes conferidos ----------
+  function registrarComprovante(chatId, r) {
+    dados.comprovantes = dados.comprovantes || {};
+    const lista = (dados.comprovantes[chatId] = (dados.comprovantes[chatId] || []).filter((c) => c.msgId !== r.msgId));
+    lista.push({ ...r, em: Date.now() });
+    if (lista.length > 10) lista.splice(0, lista.length - 10);
+    limitar(dados.comprovantes, 3000);
+    salvar({ tipo: 'comprovante', chat: chatId, status: r.status });
+  }
+  const comprovantesDe = (chatId) => ((dados.comprovantes || {})[chatId] || []);
+
+  // ---------- Pesquisa de satisfação ----------
+  // A nota vai para o último atendimento encerrado dessa conversa (até 24h depois)
+  function avaliar(chatId, { nota, comentario }) {
+    const t = ultimoEncerrado(chatId);
+    if (!t || Date.now() - t.encerradoEm > 24 * 3600000) return null;
+    if (nota) { t.nota = nota; t.avaliadoEm = Date.now(); }
+    if (comentario) t.comentario = comentario;
+    salvar({ tipo: 'avaliacao', chat: chatId, nota: t.nota, comentario: Boolean(comentario) });
+    return t;
   }
 
   // ---------- Ligações (histórico) ----------
@@ -301,7 +335,7 @@ function criarAtendimento({ aoMudar = () => {} } = {}) {
   const chamadasDe = (chatId) => dados.chamadas.filter((c) => c.chatId === chatId).slice(-20).reverse();
 
   return {
-    registrarChamada, retornarChamadas, chamadas, chamadasDe,
+    registrarChamada, retornarChamadas, chamadas, chamadasDe, avaliar, registrarComprovante, comprovantesDe,
     abrir, respondeu, assumir, clienteFalou, encerrar, ticket, ultimoEncerrado, fila,
     etiquetar, anotar, apagarNota, configurar, agendar, cancelarAgendada, processarAgendadas,
     registrarMensagem, buscar, relatorio,
