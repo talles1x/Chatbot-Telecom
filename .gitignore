@@ -6,6 +6,7 @@ qrcode.png
 dados/
 modelos/
 logs/
+backups/
 midia/
 _to_delete/
 *.log
