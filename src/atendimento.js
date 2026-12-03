@@ -35,6 +35,7 @@ const PADRAO = {
   assinar: false,
   nomesSgp: {},     // chatId -> nome do cliente no SGP (achado pela ficha)
   transcricoes: {}, // id da mensagem de áudio -> texto transcrito
+  chamadas: [],     // ligações recebidas pelo WhatsApp: { id, chatId, em, video, retornadaEm, retornadaPor }
 };
 
 function criarAtendimento({ aoMudar = () => {} } = {}) {
@@ -283,7 +284,24 @@ function criarAtendimento({ aoMudar = () => {} } = {}) {
     };
   }
 
+  // ---------- Ligações (histórico) ----------
+  function registrarChamada({ id, chatId, em, video }) {
+    if (!chatId || (id && dados.chamadas.some((c) => c.id === id))) return;
+    dados.chamadas.push({ id: id || `${chatId}-${em}`, chatId, em: em || Date.now(), video: Boolean(video) });
+    if (dados.chamadas.length > 3000) dados.chamadas.splice(0, dados.chamadas.length - 3000);
+    salvar('chamada');
+  }
+  // Atendente ligou de volta (pelo botão do painel) ou respondeu a conversa depois da ligação
+  function retornarChamadas(chatId, quem) {
+    let mudou = false;
+    for (const c of dados.chamadas) if (c.chatId === chatId && !c.retornadaEm) { c.retornadaEm = Date.now(); c.retornadaPor = quem || ''; mudou = true; }
+    if (mudou) salvar('chamada');
+  }
+  const chamadas = (dias = 30) => dados.chamadas.filter((c) => c.em >= Date.now() - dias * 86400000).slice().reverse();
+  const chamadasDe = (chatId) => dados.chamadas.filter((c) => c.chatId === chatId).slice(-20).reverse();
+
   return {
+    registrarChamada, retornarChamadas, chamadas, chamadasDe,
     abrir, respondeu, assumir, clienteFalou, encerrar, ticket, ultimoEncerrado, fila,
     etiquetar, anotar, apagarNota, configurar, agendar, cancelarAgendada, processarAgendadas,
     registrarMensagem, buscar, relatorio,
