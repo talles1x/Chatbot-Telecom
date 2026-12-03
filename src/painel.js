@@ -8,6 +8,8 @@ const fs = require('fs');
 const u = require('./util');
 const ocr = require('./ocr');
 const { criarLogin } = require('./login');
+const seg = require('./seguranca');
+const https = require('https');
 const { htmlFechamento } = require('./relatorio');
 const nomeBonito = (n) => require('./fluxo').nomeBonito(n);
 const path = require('path');
@@ -347,7 +349,9 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
     res.end(tipo.startsWith('application/json') ? JSON.stringify(dados) : dados);
   };
   // ---------- Login (usuário e senha por atendente) ----------
-  const login = criarLogin();
+  const rede = cfg.painelRede || { ativo: false };
+  const login = criarLogin({ senhaForte: () => rede.ativo });
+  const limitador = seg.criarLimitador({ porMinuto: rede.limite || 600, log: registrar });
   const COOKIE = 'painel_sessao';
   const tokenDe = (req) => (String(req.headers.cookie || '').split(';').map((c) => c.trim().split('=')).find(([k]) => k === COOKIE) || [])[1] || '';
   function htmlLogin() {
@@ -359,40 +363,79 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       .replace('{{LOGO}}', logo ? '<img src="/api/logo" alt="">' : String(cfg.empresa || 'C').slice(0, 1));
   }
 
+  // Corpo do pedido: até 2 MB (fotos e arquivos anexados só nas rotas de envio, até ~25 MB)
+  const ROTAS_GRANDES = new Set(['/api/enviar', '/api/encaminhar']);
   const corpo = (req) => new Promise((ok, falha) => {
+    const maximo = ROTAS_GRANDES.has(String(req.url || '').split('?')[0]) ? 25e6 : 2e6;
     let t = '';
-    req.on('data', (c) => { t += c; if (t.length > 25e6) req.destroy(); }); // arquivos até ~16 MB
+    req.on('data', (c) => { t += c; if (t.length > maximo) { falha(new Error('pedido grande demais')); req.destroy(); } });
     req.on('end', () => { try { ok(t ? JSON.parse(t) : {}); } catch (e) { falha(e); } });
   });
 
-  const servidor = http.createServer(async (req, res) => {
+  // Endereços aceitos no cabeçalho Host (evita "DNS rebinding": site de fora apontando para o painel)
+  let enderecos = seg.enderecosDaMaquina();
+  setInterval(() => { enderecos = seg.enderecosDaMaquina(); }, 5 * 60000).unref();
+  const hostAceito = (host, local) => ['localhost', '127.0.0.1'].includes(host) || (!local && rede.ativo && (enderecos.ips.includes(host) || host === enderecos.nome || host === `${enderecos.nome}.local`));
+  const sseAbertas = new Map(); // ip -> quantas conexões ao vivo
+  const avisosIp = new Map();
+  const avisarIp = (ip, motivo) => { if (Date.now() - (avisosIp.get(ip + motivo) || 0) > 600000) { avisosIp.set(ip + motivo, Date.now()); registrar(`[segurança] acesso recusado de ${ip}: ${motivo}`); } };
+
+  async function tratar(req, res) {
     try {
-      // Só aceita quem abriu pelo próprio computador (evita sites de fora mandarem comandos)
-      const host = String(req.headers.host || '').split(':')[0];
-      if (!['localhost', '127.0.0.1'].includes(host)) return responder(res, 403, { erro: 'acesso só pelo computador do bot' });
+      const ip = seg.limparIp(req.socket.remoteAddress);
+      const local = seg.ehLocal(ip);
+      const emHttps = Boolean(req.socket.encrypted);
+      seg.cabecalhos(res, emHttps);
+      // 1) Só rede privada (e só as faixas configuradas); internet nunca
+      if (!local && (!rede.ativo || !seg.ipPermitido(ip, rede.ips))) { avisarIp(ip, 'IP fora da rede permitida'); res.writeHead(403); return res.end(); }
+      // 2) Pela rede, só com HTTPS (tudo criptografado)
+      if (!local && !emHttps) { res.writeHead(403); return res.end(); }
+      // 3) Limite de pedidos por computador (excesso / ataque): segura e, se insistir, bloqueia o IP por um tempo
+      if (!local && !limitador.permitir(ip, req.method === 'POST' ? 3 : 1)) { res.writeHead(429, { 'Retry-After': '30' }); return res.end('Muitos pedidos. Espere um pouco.'); }
+      // 4) Host conhecido
+      const host = String(req.headers.host || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
+      if (!hostAceito(host, local)) return responder(res, 403, { erro: 'endereço não reconhecido' });
       const url = new URL(req.url, 'http://localhost');
       const rota = `${req.method} ${url.pathname}`;
-      if (req.method === 'POST' && req.headers['x-painel'] !== '1') return responder(res, 403, { erro: 'pedido sem a marca do painel' });
+      // 5) Pedidos que mudam algo: só da própria página do painel (contra sites de fora mandando comandos)
+      if (req.method === 'POST') {
+        if (req.headers['x-painel'] !== '1') return responder(res, 403, { erro: 'pedido sem a marca do painel' });
+        const origem = String(req.headers.origin || '');
+        if (origem && origem.replace(/^https?:\/\//, '').toLowerCase() !== String(req.headers.host || '').toLowerCase()) return responder(res, 403, { erro: 'origem não permitida' });
+      } else if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405); return res.end(); }
 
       // Login: com alguma senha cadastrada, só entra quem fez login (o nome do atendente vem da sessão)
-      const eu = login.quem(tokenDe(req));
+      const eu = login.quem(tokenDe(req), ip);
+      const cookie = (valor, maxAge) => `${COOKIE}=${valor}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${emHttps ? '; Secure' : ''}`;
       if (rota === 'POST /api/login') {
         const { nome, senha } = await corpo(req);
-        const r = login.entrar(nome, senha, req.socket.remoteAddress);
-        if (r.erro) { registrar(`[painel] login recusado para "${String(nome || '').slice(0, 30)}"`); return responder(res, 401, { erro: r.erro }); }
-        registrar(`[painel] ${r.nome} entrou no painel`);
-        res.setHeader('Set-Cookie', `${COOKIE}=${r.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${Math.round(r.duracao / 1000)}`);
+        const r = login.entrar(nome, senha, ip);
+        if (r.erro) {
+          registrar(`[segurança] login recusado para "${String(nome || '').slice(0, 30)}" (IP ${ip})`);
+          if (r.bloqueado && !local) limitador.bloquear(ip, 15, 'muitas senhas erradas');
+          await new Promise((ok) => setTimeout(ok, 800)); // atrasa quem tenta adivinhar senha
+          return responder(res, 401, { erro: r.erro });
+        }
+        registrar(`[painel] ${r.nome} entrou no painel (${local ? 'neste computador' : `IP ${ip}`})`);
+        res.setHeader('Set-Cookie', cookie(r.token, Math.round(r.duracao / 1000)));
         return responder(res, 200, { ok: true, nome: r.nome });
       }
       if (rota === 'POST /api/sair') {
         login.sair(tokenDe(req));
-        res.setHeader('Set-Cookie', `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`);
+        res.setHeader('Set-Cookie', cookie('', 0));
         return responder(res, 200, { ok: true });
+      }
+      // Pela rede, o login é obrigatório: sem nenhuma senha criada, só o computador do bot abre o painel
+      if (!local && !login.ativo()) {
+        if (rota === 'GET /') return responder(res, 403, '<!doctype html><meta charset="utf-8"><body style="font-family:system-ui;padding:40px;max-width:560px"><h2>Painel bloqueado pela rede</h2><p>Para abrir o painel em outro computador, primeiro crie as senhas dos atendentes no computador do bot, em <b>Configurações › Atendentes</b>.</p></body>', 'text/html; charset=utf-8');
+        return responder(res, 403, { erro: 'crie as senhas no computador do bot para liberar o acesso pela rede' });
       }
       if (login.ativo() && !eu && rota !== 'GET /api/logo') {
         if (rota === 'GET /') return responder(res, 200, htmlLogin(), 'text/html; charset=utf-8');
         return responder(res, 401, { erro: 'faça login no painel', login: true });
       }
+      // Ações que mexem na segurança e na configuração do bot: só no computador do bot
+      if (!local && ['POST /api/senha', 'POST /api/config', 'GET /api/config', 'POST /api/reiniciar'].includes(rota)) return responder(res, 403, { erro: 'isso só pode ser feito no computador do bot' });
       if (rota === 'GET /api/eu') return responder(res, 200, { login: login.ativo(), nome: eu || '', comSenha: login.comSenha() });
       if (rota === 'POST /api/senha') {
         const { nome, senha } = await corpo(req);
@@ -420,6 +463,10 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       }
       if (rota === 'GET /api/eventos') {
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+        // Até 6 conexões ao vivo por computador
+        if ((sseAbertas.get(ip) || 0) >= 6) { res.writeHead(429); return res.end(); }
+        sseAbertas.set(ip, (sseAbertas.get(ip) || 0) + 1);
+        req.on('close', () => sseAbertas.set(ip, Math.max(0, (sseAbertas.get(ip) || 1) - 1)));
         res.write('retry: 3000\n\n');
         clientes.add(res);
         const pulso = setInterval(() => res.write(': ok\n\n'), 25000);
@@ -717,9 +764,28 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       }
       return responder(res, 404, { erro: 'não encontrado' });
     } catch (e) {
+      if (res.headersSent) return res.end();
       return responder(res, 500, { erro: e.message });
     }
-  });
+  }
+  // Tempo máximo para mandar o pedido (contra conexões lentas que prendem o servidor)
+  const endurecer = (s) => { s.headersTimeout = 15000; s.requestTimeout = 120000; s.keepAliveTimeout = 5000; s.maxHeadersCount = 60; s.maxConnections = 300; return s; };
+  const servidor = endurecer(http.createServer(tratar));
+  // Painel na rede interna: servidor HTTPS separado, com certificado gerado neste computador
+  if (rede.ativo) {
+    try {
+      const c = seg.certificado(registrar);
+      const servidorRede = endurecer(https.createServer({ key: c.key, cert: c.cert, minVersion: 'TLSv1.2' }, tratar));
+      servidorRede.on('error', (e) => registrar(`[painel] não abriu o acesso pela rede na porta ${rede.porta}: ${e.message}`));
+      servidorRede.on('tlsClientError', () => {});
+      servidorRede.listen(rede.porta, '0.0.0.0', () => {
+        const ends = c.ips.length ? c.ips.map((i) => `https://${i}:${rede.porta}`).join('  ') : `https://${c.nome}:${rede.porta}`;
+        console.log(`🔒 Painel na rede interna: ${ends}`);
+        registrar(`[painel] acesso pela rede interna ligado (HTTPS, porta ${rede.porta}${rede.ips.length ? `, IPs ${rede.ips.join(', ')}` : ', só IPs de rede privada'})`);
+        if (!login.ativo()) console.log('   ⚠️  Crie as senhas dos atendentes no painel deste computador para liberar o acesso dos outros.');
+      });
+    } catch (e) { registrar(`[painel] não consegui ligar o acesso pela rede: ${e.message}`); }
+  }
   let tentouLiberar = false;
   servidor.on('error', (e) => {
     if (e.code === 'EADDRINUSE' && !tentouLiberar) {
