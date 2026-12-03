@@ -6,6 +6,8 @@
 const http = require('http');
 const fs = require('fs');
 const u = require('./util');
+const ocr = require('./ocr');
+const { criarLogin } = require('./login');
 const { htmlFechamento } = require('./relatorio');
 const nomeBonito = (n) => require('./fluxo').nomeBonito(n);
 const path = require('path');
@@ -283,6 +285,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       etiquetas: atendimento.etiquetasDe(id),
       notas: atendimento.notasDe(id),
       chamadas: atendimento.chamadasDe(id),
+      comprovantes: atendimento.comprovantesDe(id),
       mensagens: msgs.filter((m) => m.type !== 'e2e_notification' && m.type !== 'notification_template').map((m) => ({
         id: m.id && m.id._serialized,
         apagada: m.type === 'revoked',
@@ -343,6 +346,19 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
     res.writeHead(codigo, { 'Content-Type': tipo, 'Cache-Control': 'no-store' });
     res.end(tipo.startsWith('application/json') ? JSON.stringify(dados) : dados);
   };
+  // ---------- Login (usuário e senha por atendente) ----------
+  const login = criarLogin();
+  const COOKIE = 'painel_sessao';
+  const tokenDe = (req) => (String(req.headers.cookie || '').split(';').map((c) => c.trim().split('=')).find(([k]) => k === COOKIE) || [])[1] || '';
+  function htmlLogin() {
+    const m = cfg.marca || {};
+    const logo = m.logo && fs.existsSync(path.resolve(__dirname, '..', m.logo));
+    return fs.readFileSync(path.join(__dirname, 'login.html'), 'utf-8')
+      .replace(/\{\{EMPRESA\}\}/g, String(cfg.empresa || 'Central de atendimento').replace(/[<>&"]/g, ''))
+      .replace('{{COR}}', m.cor || '#2563EB').replace('{{COR_ESCURA}}', m.corEscura || '#14294F')
+      .replace('{{LOGO}}', logo ? '<img src="/api/logo" alt="">' : String(cfg.empresa || 'C').slice(0, 1));
+  }
+
   const corpo = (req) => new Promise((ok, falha) => {
     let t = '';
     req.on('data', (c) => { t += c; if (t.length > 25e6) req.destroy(); }); // arquivos até ~16 MB
@@ -357,6 +373,36 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       const url = new URL(req.url, 'http://localhost');
       const rota = `${req.method} ${url.pathname}`;
       if (req.method === 'POST' && req.headers['x-painel'] !== '1') return responder(res, 403, { erro: 'pedido sem a marca do painel' });
+
+      // Login: com alguma senha cadastrada, só entra quem fez login (o nome do atendente vem da sessão)
+      const eu = login.quem(tokenDe(req));
+      if (rota === 'POST /api/login') {
+        const { nome, senha } = await corpo(req);
+        const r = login.entrar(nome, senha, req.socket.remoteAddress);
+        if (r.erro) { registrar(`[painel] login recusado para "${String(nome || '').slice(0, 30)}"`); return responder(res, 401, { erro: r.erro }); }
+        registrar(`[painel] ${r.nome} entrou no painel`);
+        res.setHeader('Set-Cookie', `${COOKIE}=${r.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${Math.round(r.duracao / 1000)}`);
+        return responder(res, 200, { ok: true, nome: r.nome });
+      }
+      if (rota === 'POST /api/sair') {
+        login.sair(tokenDe(req));
+        res.setHeader('Set-Cookie', `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`);
+        return responder(res, 200, { ok: true });
+      }
+      if (login.ativo() && !eu && rota !== 'GET /api/logo') {
+        if (rota === 'GET /') return responder(res, 200, htmlLogin(), 'text/html; charset=utf-8');
+        return responder(res, 401, { erro: 'faça login no painel', login: true });
+      }
+      if (rota === 'GET /api/eu') return responder(res, 200, { login: login.ativo(), nome: eu || '', comSenha: login.comSenha() });
+      if (rota === 'POST /api/senha') {
+        const { nome, senha } = await corpo(req);
+        if (!atendimento.atendentes().some((a) => a.toLowerCase() === String(nome || '').trim().toLowerCase())) return responder(res, 400, { erro: 'cadastre o atendente antes de criar a senha' });
+        try { login.definirSenha(nome, senha); } catch (e) { return responder(res, 400, { erro: e.message }); }
+        registrar(`[painel] senha ${senha ? 'definida' : 'removida'} para ${String(nome).trim()}${eu ? ` por ${eu}` : ''}`);
+        return responder(res, 200, { ok: true, comSenha: login.comSenha() });
+      }
+      // Logado: tudo que o painel faz fica no nome de quem entrou (não dá para agir como outro atendente)
+      const corpoDe = async (r) => { const b = await corpo(r); if (eu && b && typeof b === 'object' && !Array.isArray(b)) b.atendente = eu; return b; };
 
       if (rota === 'GET /') return responder(res, 200, htmlComMarca(), 'text/html; charset=utf-8');
       if (rota === 'GET /api/logo') {
@@ -387,7 +433,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       }
       if (rota === 'GET /api/conversa') return responder(res, 200, await mensagensDe(url.searchParams.get('id')));
       if (rota === 'POST /api/enviar') {
-        const pedido = await corpo(req);
+        const pedido = await corpoDe(req);
         // Mesmo pedido chegando duas vezes (clique duplo, rede lenta): manda uma vez só
         const repetido = `${pedido.id}|${pedido.texto || ''}|${pedido.arquivo ? pedido.arquivo.nome : ''}`;
         if ((pedido.chave && enviosFeitos.has(pedido.chave)) || Date.now() - (ultimosEnvios.get(repetido) || 0) < 10000) return responder(res, 200, { ok: true, repetido: true });
@@ -420,7 +466,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         return responder(res, 200, { ok: true });
       }
       if (rota === 'POST /api/pausar' || rota === 'POST /api/assumir') {
-        const { id, atendente } = await corpo(req);
+        const { id, atendente } = await corpoDe(req);
         fluxo.pausar(id);
         atendimento.assumir(id, { numero: await Promise.resolve(numeroDeChat(id)).catch(() => ''), nome: nomes.get(id) || '', atendente });
         registrar(`[painel] ${atendente ? String(atendente).trim() : 'atendente'} assumiu uma conversa pelo painel`);
@@ -428,13 +474,15 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         return responder(res, 200, { ok: true });
       }
       if (rota === 'POST /api/religar' || rota === 'POST /api/encerrar') {
-        const { id, avisar, atendente } = await corpo(req);
+        const { id, avisar, atendente } = await corpoDe(req);
         const t = atendimento.ticket(id);
         if (avisar && t) {
           await enviarComoBot(id, atendimento.textoEncerramento().replace(/\{protocolo\}/g, t.protocolo)).catch(() => {});
         }
         fluxo.retomar(id);
-        atendimento.encerrar(id, rota.endsWith('encerrar') ? 'encerrado no painel' : 'bot religado no painel', atendente);
+        const fim = atendimento.encerrar(id, rota.endsWith('encerrar') ? 'encerrado no painel' : 'bot religado no painel', atendente);
+        // Pesquisa de satisfação só quando o atendente encerrou avisando o cliente e chegou a responder
+        if (fim && avisar && rota.endsWith('encerrar') && fim.primeiraRespostaEm && fluxo.pesquisar) setTimeout(() => fluxo.pesquisar(id).catch(() => {}), 4000);
         registrar(`[painel] atendimento ${t ? t.protocolo : ''} encerrado pelo painel${atendente ? ` por ${String(atendente).trim()}` : ''}, bot religado`);
         emitir('mensagem', { chat: id });
         return responder(res, 200, { ok: true });
@@ -453,12 +501,12 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         return res.end(foto.dados);
       }
       if (rota === 'POST /api/etiquetas') {
-        const { id, etiquetas } = await corpo(req);
+        const { id, etiquetas } = await corpoDe(req);
         atendimento.etiquetar(id, etiquetas || []);
         return responder(res, 200, { ok: true });
       }
       if (rota === 'POST /api/nota') {
-        const { id, texto, apagar, atendente } = await corpo(req);
+        const { id, texto, apagar, atendente } = await corpoDe(req);
         if (apagar) atendimento.apagarNota(id, apagar);
         else if (String(texto || '').trim()) atendimento.anotar(id, texto.trim(), atendente);
         return responder(res, 200, { notas: atendimento.notasDe(id) });
@@ -472,7 +520,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       // Fotos, vídeos, áudios e documentos são baixados e enviados de novo (o "encaminhar" do WhatsApp Web
       // falha com mídia); texto vai pelo encaminhar normal e, se falhar, como mensagem nova.
       if (rota === 'POST /api/encaminhar') {
-        const { msgIds, para, atendente } = await corpo(req);
+        const { msgIds, para, atendente } = await corpoDe(req);
         const ids = [].concat(msgIds || []).filter(Boolean).slice(0, 30);
         const destinos = [].concat(para || []).filter(Boolean).slice(0, 20);
         if (!ids.length || !destinos.length) return responder(res, 400, { erro: 'escolha as mensagens e para quem encaminhar' });
@@ -505,7 +553,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       }
       // ---------- Ações nas mensagens (iguais às do WhatsApp) ----------
       if (rota === 'POST /api/mensagem') {
-        const { msgId, acao, texto, para, atendente } = await corpo(req);
+        const { msgId, acao, texto, para, atendente } = await corpoDe(req);
         const msg = msgId ? await client.getMessageById(msgId).catch(() => null) : null;
         if (!msg) return responder(res, 404, { erro: 'mensagem não encontrada (pode ser antiga demais)' });
         const quem = atendente ? ` por ${String(atendente).trim()}` : '';
@@ -533,7 +581,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         return responder(res, 400, { erro: 'ação desconhecida' });
       }
       if (rota === 'POST /api/enviar-boleto') {
-        const { id, fatura, atendente } = await corpo(req);
+        const { id, fatura, atendente } = await corpoDe(req);
         if (!id || !fatura) return responder(res, 400, { erro: 'faltou a conversa ou o boleto' });
         const moeda = (v) => Number(String(v ?? 0).replace(',', '.')).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
         const data = (d) => { const m = String(d || '').match(/(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(d || ''); };
@@ -567,7 +615,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         return responder(res, 200, { caixa: caixa.nome, usuarios: caixa.usuarios, data, compartilhado, pagamentos: lista });
       }
       if (rota === 'POST /api/caixa/fechamento') {
-        const { caixa: ci, data, pagamentos, atendente } = await corpo(req);
+        const { caixa: ci, data, pagamentos, atendente } = await corpoDe(req);
         const caixa = cfg.caixas[Number(ci)];
         if (!caixa || !Array.isArray(pagamentos)) return responder(res, 400, { erro: 'faltou o caixa ou os pagamentos' });
         const agrupar = (campo, vazio) => {
@@ -588,14 +636,14 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         return responder(res, 200, { html });
       }
       if (rota === 'POST /api/liberar') {
-        const { contrato, atendente } = await corpo(req);
+        const { contrato, atendente } = await corpoDe(req);
         if (!contrato) return responder(res, 400, { erro: 'faltou o contrato' });
         const r = await sgp.liberarPromessa(contrato);
         registrar(`[painel] liberação de confiança do contrato ${contrato} pedida${atendente ? ` por ${String(atendente).trim()}` : ''}: ${r.ok ? 'liberada' : `negada ${r.mensagem || ''}`}`);
         return responder(res, 200, r);
       }
       if (rota === 'POST /api/chamado') {
-        const { id, contrato, texto, atendente } = await corpo(req);
+        const { id, contrato, texto, atendente } = await corpoDe(req);
         if (!contrato || !String(texto || '').trim()) return responder(res, 400, { erro: 'faltou o contrato ou a descrição' });
         const numero = await Promise.resolve(numeroDeChat(id)).catch(() => '');
         const conteudo = `${String(texto).trim()}\n\nAberto pelo painel${atendente ? ` por ${String(atendente).trim()}` : ''}.`;
@@ -619,7 +667,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         return responder(res, 200, lista.map((c) => ({ ...c, nome: nomes.get(c.chatId) || atendimento.nomeSgp(c.chatId) || '', numero: numeros.get(c.chatId) || '' })));
       }
       if (rota === 'POST /api/chamada/retornar') {
-        const { id, atendente } = await corpo(req);
+        const { id, atendente } = await corpoDe(req);
         atendimento.retornarChamadas(id, atendente);
         registrar(`[painel] ${atendente || 'atendente'} retornou a ligação`);
         return responder(res, 200, { ok: true });
@@ -629,7 +677,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       }
       if (rota === 'GET /api/agendadas') return responder(res, 200, atendimento.agendadas().map((a) => ({ ...a, nome: a.nome || nomes.get(a.chatId) || '' })));
       if (rota === 'POST /api/agendadas') {
-        const { id, texto, quando, cancelar } = await corpo(req);
+        const { id, texto, quando, cancelar } = await corpoDe(req);
         if (cancelar) { atendimento.cancelarAgendada(cancelar); return responder(res, 200, { ok: true }); }
         if (!id || !String(texto || '').trim() || !(Number(quando) > Date.now())) return responder(res, 400, { erro: 'escolha a conversa, o texto e uma data no futuro' });
         return responder(res, 200, atendimento.agendar({ chatId: id, nome: nomes.get(id) || '', texto: texto.trim(), quando }));
@@ -638,12 +686,12 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         return responder(res, 200, { respostas: atendimento.respostas(), etiquetas: atendimento.etiquetas(), textoEncerramento: atendimento.textoEncerramento(), atendentes: atendimento.atendentes(), assinar: atendimento.assinar() });
       }
       if (rota === 'POST /api/atendimento-config') {
-        atendimento.configurar(await corpo(req));
+        atendimento.configurar(await corpoDe(req));
         return responder(res, 200, { ok: true });
       }
       if (rota === 'GET /api/textos') return responder(res, 200, require('./fluxo').listarTextos());
       if (rota === 'POST /api/textos') {
-        require('./fluxo').salvarTextos(await corpo(req));
+        require('./fluxo').salvarTextos(await corpoDe(req));
         registrar('[painel] textos do bot alterados pelo painel');
         return responder(res, 200, { ok: true });
       }
@@ -652,7 +700,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         return responder(res, 200, CAMPOS.map((c) => ({ ...c, valor: valorEnv(texto, c.chave) })));
       }
       if (rota === 'POST /api/config') {
-        gravarEnv(await corpo(req));
+        gravarEnv(await corpoDe(req));
         registrar('[painel] configurações alteradas pelo painel (valem depois de reiniciar)');
         return responder(res, 200, { ok: true });
       }
@@ -688,7 +736,44 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
     }
   });
   servidor.listen(porta, '127.0.0.1', () => console.log(`🖥️  Painel do bot: http://localhost:${porta}`));
-  return { emitir };
+  // ---------- Comprovante: lê a imagem e confere com as faturas em aberto do cliente ----------
+  // Não dá baixa sozinho: mostra para o atendente se o valor bate, para ele conferir e baixar no SGP.
+  const normalizar = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  async function conferirComprovante(chatId, { lerImagem, msgId, doc }) {
+    const texto = await lerImagem();
+    if (!texto) return;
+    const c = ocr.dadosComprovante(texto);
+    const r = { msgId, valor: c.valor, data: c.data, status: 'nao_lido' };
+    if (!c.valor) {
+      atendimento.registrarComprovante(chatId, r);
+      registrar('[comprovante] não achei o valor na imagem');
+      return emitir('mensagem', { chat: chatId });
+    }
+    // Recebedor: o nome da empresa (ou os nomes em COMPROVANTE_RECEBEDOR) aparece no comprovante?
+    const nomesRecebedor = [cfg.empresa, ...String(process.env.COMPROVANTE_RECEBEDOR || '').split('|')].map(normalizar).filter((n) => n.length >= 4);
+    const textoN = normalizar(c.texto);
+    r.recebedor = nomesRecebedor.length ? nomesRecebedor.some((n) => textoN.includes(n)) : null;
+    const f = await ficha(chatId, doc || '').catch(() => null);
+    const faturas = (f && f.encontrado && f.faturas) || [];
+    const valorDe = (x) => Number(String(x ?? 0).replace(',', '.'));
+    const exata = faturas.find((x) => Math.abs(valorDe(x.valor) - c.valor) < 0.01);
+    // Pago com juros/multa: até 15% acima de uma fatura vencida
+    const comJuros = !exata && faturas.find((x) => c.valor > valorDe(x.valor) && c.valor <= valorDe(x.valor) * 1.15);
+    // Pagou mais de uma fatura junto
+    const soma = faturas.reduce((a, x) => a + valorDe(x.valor), 0);
+    if (!f || !f.encontrado) r.status = 'sem_cadastro';
+    else if (!faturas.length) r.status = 'sem_fatura';
+    else if (exata) { r.status = 'confere'; r.fatura = { vencimento: exata.vencimento, valor: valorDe(exata.valor) }; }
+    else if (faturas.length > 1 && Math.abs(soma - c.valor) < 0.01) { r.status = 'confere'; r.varias = faturas.length; }
+    else if (comJuros) { r.status = 'proximo'; r.fatura = { vencimento: comJuros.vencimento, valor: valorDe(comJuros.valor) }; }
+    else r.status = 'diferente';
+    if (f && f.contrato) r.contrato = f.contrato.id;
+    atendimento.registrarComprovante(chatId, r);
+    registrar(`[comprovante] valor ${c.valor.toFixed(2)} lido · ${({ confere: 'confere com a fatura', proximo: 'próximo de uma fatura (juros?)', diferente: 'não bate com nenhuma fatura', sem_fatura: 'cliente sem fatura em aberto', sem_cadastro: 'cliente não achado no SGP' })[r.status]}${r.recebedor === false ? ' · recebedor não reconhecido' : ''}`);
+    emitir('mensagem', { chat: chatId });
+  }
+
+  return { emitir, conferirComprovante };
 }
 
 module.exports = { iniciarPainel, painelDoDia, CAMPOS };
