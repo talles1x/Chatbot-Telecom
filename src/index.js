@@ -664,6 +664,13 @@ client.on('message_create', async (msg) => {
   if (Date.now() - (encerradoEm.get(chatId) || 0) < JANELA_DESPEDIDA_MS && u.ehDespedida(msg.body)) return;
   encerradoEm.delete(chatId);
 
+  // Disparo em massa (cobrança, aviso): não é um atendente conversando, então o bot continua
+  // atendendo esse cliente (se ele responder pedindo o Pix ou mandando o comprovante, o bot resolve)
+  if (u.ehDisparo(msg.body)) {
+    registrar(`[disparo] ${numeroDe(chatId)} - mensagem em massa da empresa, bot continua atendendo (${resumo(msg.body.replace(/[\u200B-\u200F\u2060-\u2064\uFEFF]/g, ''), 50)})`);
+    return;
+  }
+
   // Atendente respondeu manualmente: o bot sai de cena nessa conversa
   atendimento.respondeu(chatId, { numero: await numeroReal(chatId).catch(() => '') });
   if (!fluxo.estaPausado(chatId)) {
