@@ -8,11 +8,12 @@ const crypto = require('crypto');
 
 const ARQ = path.join(__dirname, '..', 'dados', 'acessos.json');
 const DURACAO_SESSAO = 12 * 3600000; // um turno de trabalho
+const INATIVIDADE = 2 * 3600000; // sem usar o painel por 2h: pede login de novo
 
 const chave = (nome) => String(nome || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const hashToken = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 
-function criarLogin() {
+function criarLogin({ senhaForte = () => false } = {}) {
   let dados = { usuarios: {}, sessoes: {} };
   try { if (fs.existsSync(ARQ)) dados = { ...dados, ...JSON.parse(fs.readFileSync(ARQ, 'utf-8')) }; } catch {}
   const salvar = () => {
@@ -35,33 +36,50 @@ function criarLogin() {
       for (const [t, s] of Object.entries(dados.sessoes)) if (chave(s.nome) === k) delete dados.sessoes[t];
     } else {
       if (String(senha).length < 6) throw new Error('a senha precisa ter pelo menos 6 caracteres');
+      // Painel aberto na rede: senha mais forte (8+ caracteres, com letras e números)
+      if (senhaForte() && !(String(senha).length >= 8 && /[a-z]/i.test(senha) && /\d/.test(senha))) throw new Error('com o painel na rede, a senha precisa ter 8 caracteres ou mais, com letras e números');
+      // Trocou a senha: derruba as sessões abertas dessa pessoa
+      for (const [t, s] of Object.entries(dados.sessoes)) if (chave(s.nome) === k) delete dados.sessoes[t];
       const sal = crypto.randomBytes(16).toString('hex');
       dados.usuarios[k] = { nome: String(nome).trim().slice(0, 40), sal, hash: embaralhar(senha, sal), em: Date.now() };
     }
     salvar();
   }
 
-  // Tentativas erradas: depois de 5 em 10 minutos, espera
+  // Tentativas erradas: 5 em 10 minutos pelo mesmo IP, ou 10 no mesmo usuário (de qualquer IP), espera
   const erros = new Map();
+  const errosUsuario = new Map();
   function entrar(nome, senha, ip = '') {
     const agora = Date.now();
     const e = (erros.get(ip) || []).filter((t) => agora - t < 10 * 60000);
-    if (e.length >= 5) return { erro: 'Muitas tentativas. Espere alguns minutos e tente de novo.' };
-    const u = dados.usuarios[chave(nome)];
-    const certo = u && crypto.timingSafeEqual(Buffer.from(u.hash, 'hex'), Buffer.from(embaralhar(senha || '', u.sal), 'hex'));
-    if (!certo) { erros.set(ip, [...e, agora]); return { erro: 'Usuário ou senha incorretos.' }; }
+    const k = chave(nome);
+    const eu = (errosUsuario.get(k) || []).filter((t) => agora - t < 15 * 60000);
+    if (e.length >= 5 || eu.length >= 10) return { erro: 'Muitas tentativas. Espere alguns minutos e tente de novo.', bloqueado: true };
+    const u = dados.usuarios[k];
+    // Mesmo com usuário que não existe, faz a conta (a resposta demora igual, não entrega quem existe)
+    const calculado = Buffer.from(embaralhar(senha || '', u ? u.sal : 'x'.repeat(32)), 'hex');
+    const certo = u && crypto.timingSafeEqual(Buffer.from(u.hash, 'hex'), calculado);
+    if (!certo) { erros.set(ip, [...e, agora]); errosUsuario.set(k, [...eu, agora]); return { erro: 'Usuário ou senha incorretos.', tentativas: e.length + 1 }; }
     erros.delete(ip);
+    errosUsuario.delete(k);
     const token = crypto.randomBytes(32).toString('hex');
     for (const [t, s] of Object.entries(dados.sessoes)) if (s.ate < agora) delete dados.sessoes[t];
-    dados.sessoes[hashToken(token)] = { nome: u.nome, ate: agora + DURACAO_SESSAO };
+    dados.sessoes[hashToken(token)] = { nome: u.nome, ate: agora + DURACAO_SESSAO, ip, uso: agora };
     salvar();
     return { token, nome: u.nome, duracao: DURACAO_SESSAO };
   }
 
-  function quem(token) {
+  // Sessão só vale no mesmo IP em que foi feito o login (cookie copiado para outro PC não entra)
+  // e cai depois de 2h sem uso
+  let gravarUso = null;
+  function quem(token, ip = '') {
     if (!token) return null;
     const s = dados.sessoes[hashToken(token)];
-    if (!s || s.ate < Date.now() || !dados.usuarios[chave(s.nome)]) return null;
+    const agora = Date.now();
+    if (!s || s.ate < agora || !dados.usuarios[chave(s.nome)]) return null;
+    if (s.ip && ip && s.ip !== ip) return null;
+    if (s.uso && agora - s.uso > INATIVIDADE) { delete dados.sessoes[hashToken(token)]; salvar(); return null; }
+    if (agora - (s.uso || 0) > 60000) { s.uso = agora; clearTimeout(gravarUso); gravarUso = setTimeout(salvar, 5000); }
     return dados.usuarios[chave(s.nome)].nome;
   }
 
