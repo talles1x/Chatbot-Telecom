@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar · Central de atendimento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --cor: {{COR}}; --marca: {{COR_ESCURA}}; --texto: #0F172A; --texto-2: #475569; --borda: #E2E8F0; --erro: #C02A2A; --fundo: #F4F7FB; --sup: #fff;
+    --fonte: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; --display: "Montserrat", var(--fonte); }
+  @media (prefers-color-scheme: dark) { :root:not([data-tema="claro"]) { --texto: #E5EAF2; --texto-2: #94A3B8; --borda: #243047; --fundo: #0B1220; --sup: #111A2C; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; grid-template-columns: 1.05fr 1fr; font-family: var(--fonte); color: var(--texto); background: var(--fundo); }
+  .lado { position: relative; overflow: hidden; background: linear-gradient(135deg, var(--marca) 0%, var(--marca) 55%, var(--cor) 140%); color: #fff; padding: 48px; display: flex; flex-direction: column; justify-content: space-between; }
+  .lado::after { content: ""; position: absolute; inset: 0; pointer-events: none; background:
+    repeating-linear-gradient(115deg, transparent 0 46px, rgba(255,255,255,.05) 46px 47px),
+    radial-gradient(circle at 85% 15%, rgba(255,255,255,.16), transparent 45%); }
+  .logo { width: 72px; height: 72px; border-radius: 50%; background: #fff; color: var(--marca); display: grid; place-items: center; font: 900 28px var(--display); overflow: hidden; position: relative; z-index: 1; box-shadow: 0 0 0 4px rgba(255,255,255,.15); }
+  .logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .lado h1 { position: relative; z-index: 1; font: 900 44px/1.05 var(--display); margin: 0; letter-spacing: -.02em; }
+  .lado p { position: relative; z-index: 1; color: rgba(255,255,255,.72); font-size: 16px; max-width: 380px; line-height: 1.5; }
+  .form-lado { display: grid; place-items: center; padding: 32px 20px; }
+  form { width: 100%; max-width: 360px; }
+  form h2 { font: 800 26px var(--display); margin: 0 0 6px; }
+  form .sub { color: var(--texto-2); margin: 0 0 28px; font-size: 14px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px; }
+  input { width: 100%; height: 46px; border: 1.5px solid var(--borda); border-radius: 12px; padding: 0 14px; font: inherit; font-size: 15px; background: var(--sup); color: var(--texto); outline: none; margin-bottom: 16px; }
+  input:focus { border-color: var(--cor); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor) 22%, transparent); }
+  button { width: 100%; height: 48px; border: 0; border-radius: 12px; background: var(--marca); color: #fff; font: 700 15px var(--fonte); cursor: pointer; margin-top: 6px; transition: filter .15s; }
+  button:hover { filter: brightness(1.15); }
+  button:disabled { opacity: .6; cursor: wait; }
+  .erro { min-height: 20px; color: var(--erro); font-size: 13.5px; font-weight: 600; margin-top: 12px; }
+  .rodape { color: var(--texto-2); font-size: 12px; margin-top: 28px; }
+  @media (max-width: 760px) { body { grid-template-columns: 1fr; } .lado { padding: 28px 20px; min-height: 220px; } .lado h1 { font-size: 30px; } }
+</style>
+</head>
+<body>
+  <div class="lado">
+    <div class="logo">{{LOGO}}</div>
+    <div>
+      <h1>Central de atendimento<br>{{EMPRESA}}</h1>
+      <p>WhatsApp, bot e SGP no mesmo lugar. Entre com o seu usuário para atender.</p>
+    </div>
+  </div>
+  <div class="form-lado">
+    <form id="form" autocomplete="on">
+      <h2>Entrar</h2>
+      <p class="sub">Use o seu nome de atendente e a sua senha.</p>
+      <label for="nome">Usuário</label>
+      <input id="nome" name="username" autocomplete="username" required autofocus>
+      <label for="senha">Senha</label>
+      <input id="senha" name="password" type="password" autocomplete="current-password" required>
+      <button id="entrar">Entrar</button>
+      <div class="erro" id="erro" role="alert"></div>
+      <div class="rodape">Esqueceu a senha? Peça a quem já tem acesso para criar uma nova em Configurações › Atendentes.</div>
+    </form>
+  </div>
+<script>
+  try { const n = localStorage.getItem('ultimo-login'); if (n) { document.getElementById('nome').value = n; document.getElementById('senha').focus(); } } catch {}
+  document.getElementById('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = document.getElementById('entrar'), erro = document.getElementById('erro');
+    const nome = document.getElementById('nome').value.trim(), senha = document.getElementById('senha').value;
+    b.disabled = true; erro.textContent = '';
+    try {
+      const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Painel': '1' }, body: JSON.stringify({ nome, senha }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.erro || 'Não consegui entrar.');
+      try { localStorage.setItem('ultimo-login', nome); localStorage.setItem('atendente', j.nome); } catch {}
+      location.reload();
+    } catch (err) {
+      erro.textContent = err.message;
+      document.getElementById('senha').select();
+      b.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
