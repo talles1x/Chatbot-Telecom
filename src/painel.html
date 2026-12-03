@@ -543,6 +543,19 @@
       radial-gradient(circle at 92% 20%, rgba(255,255,255,.16), transparent 40%); }
   .faixa-marca h2 { font-size: 28px; font-weight: 900; color: #fff; }
   .faixa-marca p { color: rgba(255,255,255,.72); }
+
+  /* Equipe (técnicos e caixa) com destaque no topo da lista */
+  .grupo-lista.equipe i { background: var(--c-teal); }
+  .item.da-equipe { background: color-mix(in srgb, var(--c-teal) 7%, transparent); }
+  .item.da-equipe:hover { background: color-mix(in srgb, var(--c-teal) 12%, transparent); }
+  .item.da-equipe.ativo { background: var(--hover); }
+  .item .l3 .papel-equipe { font-weight: 650; color: var(--c-teal); }
+  .seg-lista .n.equipe { background: var(--c-teal); color: #fff; }
+
+  .linha-busca { display: flex; gap: 8px; align-items: center; }
+  .linha-busca .busca { flex: 1; min-width: 0; }
+  .linha-busca .mais-filtros { height: 40px; }
+  .seg-lista button { padding: 0 4px; gap: 4px; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -616,7 +629,7 @@
     <section class="aba" id="aba-conversas">
       <div class="lista">
         <div class="topo-lista">
-          <div class="busca"><svg class="ic" data-i="busca"></svg><input class="campo" id="busca" placeholder="Buscar nome, número ou mensagem" autocomplete="off"></div>
+          <div class="linha-busca"><div class="busca"><svg class="ic" data-i="busca"></svg><input class="campo" id="busca" placeholder="Buscar nome, número ou mensagem" autocomplete="off"></div><span id="mais-filtros"></span></div>
           <div class="abas-lista" id="filtros"></div>
         </div>
         <div class="itens" id="itens"></div>
@@ -1187,7 +1200,7 @@ function passaFiltro(c, f) {
   if (f === 'bot') return !c.pausado && !c.equipe;
   if (f === 'encerradas') return !c.ticket && c.deMim && !c.equipe; // última mensagem foi nossa e não há atendimento aberto
   if (f === 'equipe') return c.equipe;
-  if (f === 'clientes') return !c.equipe;
+  if (f === 'clientes') return true; // equipe aparece no topo, em grupo próprio
   if (f === 'meus') return c.ticket && c.ticket.status === 'atendimento' && atendenteAtual && c.ticket.atendente === atendenteAtual;
   if (f.startsWith('etq:')) return (c.etiquetas || []).includes(f.slice(4));
   return true;
@@ -1195,14 +1208,15 @@ function passaFiltro(c, f) {
 function desenharFiltros() {
   const n = (f) => conversas.filter((c) => passaFiltro(c, f)).length;
   const nf = n('aguardando'), na = n('atendimento');
-  const abas = [['aguardando', 'Fila', nf, 'alerta'], ['atendimento', 'Atendendo', na, 'info'], ['clientes', 'Todas', 0, '']];
+  const ne = conversas.filter((c) => c.equipe && c.naoLidas > 0).length;
+  const abas = [['aguardando', 'Fila', nf, 'alerta'], ['atendimento', 'Atendendo', na, 'info'], ['equipe', 'Equipe', ne, 'equipe'], ['clientes', 'Todas', 0, '']];
   // O resto fica guardado no "⋯": não polui a tela, mas está a um clique
-  const mais = [['meus', 'Meus atendimentos'], ['bot', 'Com o bot'], ['encerradas', 'Encerradas'], ['equipe', 'Equipe'], ...config.etiquetas.map((e) => [`etq:${e.nome}`, `🏷 ${e.nome}`])];
+  const mais = [['meus', 'Meus atendimentos'], ['bot', 'Com o bot'], ['encerradas', 'Encerradas'], ...config.etiquetas.map((e) => [`etq:${e.nome}`, `🏷 ${e.nome}`])];
   const noMais = mais.some(([v]) => v === filtro);
-  $('#filtros').innerHTML = `<div class="seg-lista">${abas.map(([v, t, q, cor]) => `<button data-f="${v}" class="${filtro === v ? 'ativo' : ''}">${t}${q ? `<span class="n ${cor}">${q}</span>` : ''}</button>`).join('')}</div>` +
-    `<select class="mais-filtros${noMais ? ' ativo' : ''}" title="Mais filtros"><option value="">${noMais ? '' : '⋯'}</option>${mais.map(([v, t]) => `<option value="${esc(v)}"${filtro === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  $('#filtros').innerHTML = `<div class="seg-lista">${abas.map(([v, t, q, cor]) => `<button data-f="${v}" class="${filtro === v ? 'ativo' : ''}">${t}${q ? `<span class="n ${cor}">${q}</span>` : ''}</button>`).join('')}</div>`;
+  $('#mais-filtros').innerHTML = `<select class="mais-filtros${noMais ? ' ativo' : ''}" title="Mais filtros"><option value="">${noMais ? '' : '⋯'}</option>${mais.map(([v, t]) => `<option value="${esc(v)}"${filtro === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   $$('#filtros button').forEach((b) => b.addEventListener('click', () => { filtro = b.dataset.f; desenharFiltros(); desenharLista(); }));
-  const sel = $('#filtros select');
+  const sel = $('#mais-filtros select');
   sel.addEventListener('change', () => { filtro = sel.value || 'clientes'; desenharFiltros(); desenharLista(); });
 }
 async function carregarConversas() {
@@ -1220,15 +1234,17 @@ function desenharLista() {
   const qn = q.replace(/\D/g, '');
   let lista = conversas.filter((c) => passaFiltro(c, filtro))
     .filter((c) => !q || (c.nome || '').toLowerCase().includes(q) || (c.nomeSgp || '').toLowerCase().includes(q) || (qn && String(c.numero).includes(qn)));
+  // Prioridade: técnicos e caixa no topo, depois quem espera atendente, em atendimento e o resto
+  const prio = (c) => (c.equipe ? (c.papel ? c.papel.prioridade : 2) - 10 : c.ticket ? (c.ticket.status === 'aguardando' ? 0 : 1) : 2);
   lista = lista.sort((a, b) => {
-    const pa = a.ticket ? (a.ticket.status === 'aguardando' ? 0 : 1) : 2;
-    const pb = b.ticket ? (b.ticket.status === 'aguardando' ? 0 : 1) : 2;
+    const pa = prio(a), pb = prio(b);
     if (pa !== pb) return pa - pb;
+    if (pa < 0 && (a.naoLidas > 0) !== (b.naoLidas > 0)) return a.naoLidas > 0 ? -1 : 1; // equipe com mensagem nova primeiro
     if (pa === 0) return a.ticket.abertoEm - b.ticket.abertoEm;
     return (b.hora || 0) - (a.hora || 0);
   });
-  const grupoDe = (c) => (c.ticket ? c.ticket.status : 'outras');
-  const NOME_GRUPO = { aguardando: 'Aguardando atendente', atendimento: 'Em atendimento', outras: 'Recentes' };
+  const grupoDe = (c) => (c.equipe ? 'equipe' : c.ticket ? c.ticket.status : 'outras');
+  const NOME_GRUPO = { equipe: 'Equipe · técnicos e caixa', aguardando: 'Aguardando atendente', atendimento: 'Em atendimento', outras: 'Recentes' };
   const agrupar = filtro === 'clientes' && !q;
   let grupoAnterior = '';
   $('#itens').innerHTML = lista.length ? lista.map((c) => {
@@ -1239,12 +1255,13 @@ function desenharLista() {
     const atrasado = espera > 600000;
     // Uma linha só, em texto: quanto tempo esperando OU com quem está + a primeira etiqueta
     const partes = [];
+    if (c.equipe) partes.push(`<span class="papel-equipe">${c.papel && c.papel.papel === 'Técnico' ? '🔧' : c.papel && c.papel.papel === 'Caixa' ? '💵' : '👥'} ${esc(c.papel ? c.papel.papel : 'Equipe')}${c.papel && c.papel.nome ? ` · ${esc(c.papel.nome)}` : ''}</span>`);
     if (c.ticket && c.ticket.status === 'aguardando') partes.push(`<span class="espera${atrasado ? ' atrasado' : ''}">Esperando há ${duracao(espera)}</span>`);
     else if (c.ticket) partes.push(`<span class="quem-atende">${c.ticket.atendente ? `Com ${esc(c.ticket.atendente)}` : 'Em atendimento'}</span>`);
     const etqs = c.etiquetas || [];
     if (etqs.length) partes.push(`<span class="etq-p ${corEtq(etqs[0])}" style="color:var(--c-${corEtq(etqs[0])})">${esc(etqs[0])}${etqs.length > 1 ? ` +${etqs.length - 1}` : ''}</span>`);
     const sit = c.ticket ? `<span class="sit ${c.ticket.status}${atrasado ? ' atrasado' : ''}"></span>` : '';
-    return `${cab}<div class="item${aberta === c.id ? ' ativo' : ''}" data-id="${esc(c.id)}">
+    return `${cab}<div class="item${aberta === c.id ? ' ativo' : ''}${c.equipe ? ' da-equipe' : ''}" data-id="${esc(c.id)}">
       ${avatarHtml(c.id, c.nome || c.nomeSgp || c.numero, 'peq').replace(/<\/div>$/, `${sit}</div>`)}
       <div class="l1"><span class="nome">${esc(c.nome || c.nomeSgp || fone(c.numero) || c.id)}${c.nome && c.nomeSgp && c.nomeSgp.toLowerCase() !== c.nome.toLowerCase() ? `<span class="sgp">· ${esc(c.nomeSgp)}</span>` : ''}</span><span class="hora">${hora(c.hora)}</span></div>
       <div class="l2"><span class="ultima">${c.deMim ? '↪ ' : ''}${esc(c.ultima)}</span>${c.naoLidas ? `<span class="naolidas">${c.naoLidas}</span>` : c.marcadaNaoLida ? '<span class="marcada" title="Marcada como não lida"></span>' : ''}</div>
