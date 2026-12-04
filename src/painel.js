@@ -9,6 +9,7 @@ const u = require('./util');
 const ocr = require('./ocr');
 const { criarLogin } = require('./login');
 const seg = require('./seguranca');
+const analise = require('./analise');
 const https = require('https');
 const { htmlFechamento } = require('./relatorio');
 const nomeBonito = (n) => require('./fluxo').nomeBonito(n);
@@ -770,7 +771,24 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         return responder(res, 200, { ok: true });
       }
       if (rota === 'GET /api/relatorio') {
-        return responder(res, 200, atendimento.relatorio(Math.min(365, Math.max(1, Number(url.searchParams.get('dias')) || 7)), url.searchParams.get('atendente') || ''));
+        const dias = Math.min(365, Math.max(1, Number(url.searchParams.get('dias')) || 7));
+        const quemRel = url.searchParams.get('atendente') || '';
+        const r = atendimento.relatorio(dias, quemRel);
+        // O que melhorar (análise local, nada sai do computador). Usa pelo menos 30 dias para ter base.
+        r.melhorias = analise.analisar(atendimento.avaliacoesDetalhadas(Math.max(dias, 30), quemRel === '-' ? '' : quemRel));
+        r.melhorias.diasBase = Math.max(dias, 30);
+        r.melhorias.iaDisponivel = Boolean(process.env.ANTHROPIC_API_KEY);
+        return responder(res, 200, r);
+      }
+      if (rota === 'POST /api/analise-ia') {
+        const { dias, atendente: quemRel } = await corpoDe(req);
+        const quem = eu || (local ? 'computador do bot' : ip);
+        if (!limitadorConsultas.permitir(`ia:${quem}`, 10)) return responder(res, 429, { erro: 'espere um pouco antes de pedir outra análise' });
+        try {
+          const r = await analise.analisarComIA(atendimento.avaliacoesDetalhadas(Math.min(365, Math.max(30, Number(dias) || 30)), quemRel && quemRel !== '-' ? String(quemRel) : ''));
+          registrar(`[painel] análise de satisfação com IA pedida por ${quem}${r.doCache ? ' (resultado guardado)' : ''}`);
+          return responder(res, 200, r);
+        } catch (e) { return responder(res, 400, { erro: e.message }); }
       }
       if (rota === 'GET /api/agendadas') return responder(res, 200, atendimento.agendadas().map((a) => ({ ...a, nome: a.nome || nomes.get(a.chatId) || '' })));
       if (rota === 'POST /api/agendadas') {

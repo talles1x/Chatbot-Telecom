@@ -699,6 +699,24 @@
   .janela-oc textarea { width: 100%; resize: vertical; }
   .janela-oc .acoes { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
   @media (max-width: 560px) { .janela-oc .grade-oc { grid-template-columns: 1fr; } }
+
+  /* O que melhorar */
+  .melhorias { display: grid; gap: 10px; }
+  .melhoria { display: flex; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--superficie-2); border-left: 4px solid var(--texto-3); }
+  .melhoria.alerta { border-left-color: var(--erro); } .melhoria.atencao { border-left-color: #F5A524; } .melhoria.ok { border-left-color: var(--ok); } .melhoria.info { border-left-color: var(--azul); }
+  .melhoria .mi { font-size: 16px; line-height: 1.4; }
+  .melhoria b { display: block; font-size: 14px; margin-bottom: 2px; }
+  .melhoria p { margin: 0; font-size: 13.5px; color: var(--texto-2); line-height: 1.5; }
+  .temas { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 14px; }
+  .rot-temas { font-size: 12px; font-weight: 650; color: var(--texto-2); margin-right: 4px; }
+  .tema { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--superficie-2); cursor: help; }
+  .tema.neg { background: var(--erro-fundo); color: var(--erro); } .tema.pos { background: var(--ok-fundo); color: var(--ok); }
+  .ia-linha { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--borda); }
+  .ia-linha .msg { margin: 0; font-size: 12.5px; }
+  .ia-texto { margin-top: 14px; padding: 16px 18px; border-radius: 12px; background: var(--azul-mclaro); font-size: 14px; line-height: 1.6; }
+  .ia-texto h5 { margin: 10px 0 4px; font-size: 14px; font-family: var(--display); }
+  .ia-texto ul { margin: 4px 0 8px; padding-left: 20px; }
+  .ia-texto small { display: block; margin-top: 10px; font-size: 11.5px; }
 </style>
 </head>
 <body>
@@ -808,6 +826,7 @@
         </div>
         <div class="kpis" id="rel-kpis"></div>
         <div class="bloco"><div class="cab"><h3>Atendimentos por dia</h3></div><div class="corpo"><div class="grafico" id="rel-grafico"></div></div></div>
+        <div class="bloco bloco-melhorias"><div class="cab"><h3>O que melhorar</h3><span class="msg acao" id="melh-base"></span></div><div class="corpo" id="rel-melhorias"></div></div>
         <div class="grade-2">
           <div class="bloco"><div class="cab"><h3>Satisfação dos clientes</h3><span class="msg acao">nota de 1 a 5 depois do atendimento</span></div><div class="corpo" id="rel-satisfacao"></div></div>
           <div class="bloco"><div class="cab"><h3>Quem avaliou</h3><div class="seg-mini" id="aval-filtro"><button data-f="baixas" class="ativo">Notas 1 a 3</button><button data-f="altas">4 e 5</button><button data-f="todas">Todas</button></div></div><div class="corpo comentarios" id="rel-comentarios"></div></div>
@@ -2210,6 +2229,35 @@ async function carregarRelatorio() {
   $('#rel-motivos').innerHTML = barras(r.porMotivo);
   $('#rel-atendentes').innerHTML = barras(r.porAtendente || []);
   desenharSatisfacao(r.satisfacao || { respostas: 0, notas: [0, 0, 0, 0, 0], porAtendente: [], comentarios: [] });
+  desenharMelhorias(r.melhorias);
+}
+// ---------- O que melhorar (análise das avaliações) ----------
+function desenharMelhorias(m) {
+  const box = $('#rel-melhorias');
+  if (!box) return;
+  if (!m || !m.suficiente) {
+    $('#melh-base').textContent = '';
+    box.innerHTML = `<p class="msg" style="margin:0">Ainda há poucas avaliações para analisar (${m ? m.total : 0} nos últimos 30 dias). Com pelo menos 3, aparecem aqui as sugestões do que melhorar.</p>`;
+    return;
+  }
+  $('#melh-base').textContent = `com base em ${m.total} avaliações dos últimos ${m.diasBase} dias`;
+  const ICO = { alerta: '🔴', atencao: '🟡', info: '💡', ok: '🟢' };
+  box.innerHTML = `<div class="melhorias">${m.sugestoes.map((x) => `<div class="melhoria ${x.tipo}"><span class="mi">${ICO[x.tipo] || '💡'}</span><div><b>${esc(x.titulo)}</b><p>${esc(x.texto)}</p></div></div>`).join('')}</div>
+    ${m.temas.length ? `<div class="temas"><span class="rot-temas">Assuntos nos comentários:</span>${m.temas.map((t) => `<span class="tema ${t.negativo ? 'neg' : 'pos'}" title="${esc(t.exemplos.map((e) => `“${e}”`).join('\n'))}">${esc(t.nome)} · ${t.total}</span>`).join('')}</div>` : ''}
+    <div class="ia-linha">${m.iaDisponivel ? `<button class="botao" id="btn-ia">✨ Analisar com IA</button><span class="msg">Manda para a IA só as notas, os tempos e os comentários, sem nomes, telefones ou CPF.</span>` : '<span class="msg">Análise automática feita no próprio computador. Para uma análise escrita por IA, coloque a chave ANTHROPIC_API_KEY no .env.</span>'}</div>
+    <div id="ia-resultado"></div>`;
+  $('#btn-ia')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    b.disabled = true; b.textContent = '✨ Analisando…';
+    try {
+      const r = await api('/api/analise-ia', { dias: diasRel, atendente: $('#rel-atendente')?.value || '' });
+      // Troca as letras (Atendente A) pelos nomes de volta, só aqui na tela
+      let txt = esc(r.texto);
+      for (const [letra, nome] of Object.entries(r.atendentes || {})) txt = txt.split(esc(letra)).join(`<b>${esc(nome)}</b>`);
+      txt = txt.replace(/^#{1,4}\s*(.+)$/gm, '<h5>$1</h5>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^\s*[-•]\s+(.+)$/gm, '<li>$1</li>').replace(/(<li>[\s\S]*?<\/li>)(?!\s*<li>)/g, '<ul>$1</ul>').replace(/\n{2,}/g, '<br>');
+      $('#ia-resultado').innerHTML = `<div class="ia-texto">${txt}<small class="sec">Análise feita por IA a partir de ${r.total} avaliações${r.doCache ? ' (resultado guardado da última hora)' : ''}. Confira com as conversas antes de tomar decisões.</small></div>`;
+    } catch (err) { toast(err.message, 'erro'); } finally { b.disabled = false; b.textContent = '✨ Analisar com IA'; }
+  });
 }
 let ultimaSatisfacao = null;
 let filtroAval = 'baixas';
