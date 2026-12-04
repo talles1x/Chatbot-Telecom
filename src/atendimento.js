@@ -240,6 +240,18 @@ function criarAtendimento({ aoMudar = () => {} } = {}) {
   }
 
   // ---------- Relatórios ----------
+  // Avaliações com os tempos do atendimento (para a análise do que melhorar)
+  function avaliacoesDetalhadas(dias = 30, atendente = '') {
+    const desde = Date.now() - dias * 86400000;
+    return dados.encerrados
+      .filter((t) => t.nota && t.atendente && t.encerradoEm >= desde && (!atendente || t.atendente === atendente))
+      .map((t) => ({
+        nota: t.nota, comentario: t.comentario || '', atendente: t.atendente, categoria: t.categoria || '', motivo: t.motivo || '',
+        esperaMin: t.primeiraRespostaEm ? Math.round((t.primeiraRespostaEm - t.abertoEm) / 60000) : null,
+        duracaoMin: Math.round((t.encerradoEm - t.abertoEm) / 60000), abertoEm: t.abertoEm,
+      }));
+  }
+
   function relatorio(dias = 7, atendente = '') {
     const fuso = { timeZone: 'America/Fortaleza' };
     const diaDe = (ms) => new Date(ms).toLocaleDateString('sv-SE', fuso);
@@ -338,7 +350,7 @@ function criarAtendimento({ aoMudar = () => {} } = {}) {
   const chamadasDe = (chatId) => dados.chamadas.filter((c) => c.chatId === chatId).slice(-20).reverse();
 
   return {
-    registrarChamada, retornarChamadas, chamadas, chamadasDe, avaliar, registrarComprovante, comprovantesDe,
+    registrarChamada, retornarChamadas, chamadas, chamadasDe, avaliar, avaliacoesDetalhadas, registrarComprovante, comprovantesDe,
     abrir, respondeu, assumir, clienteFalou, encerrar, ticket, ultimoEncerrado, fila,
     etiquetar, anotar, apagarNota, configurar, agendar, cancelarAgendada, processarAgendadas,
     registrarMensagem, buscar, relatorio,
