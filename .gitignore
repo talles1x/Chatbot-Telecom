@@ -7,6 +7,7 @@ dados/
 modelos/
 logs/
 backups/
+instalar-certificado.bat
 midia/
 _to_delete/
 *.log

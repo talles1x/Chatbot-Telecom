@@ -350,6 +350,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
   };
   // ---------- Login (usuário e senha por atendente) ----------
   const rede = cfg.painelRede || { ativo: false };
+  let certRede = null;
   const login = criarLogin({ senhaForte: () => rede.ativo });
   const limitador = seg.criarLimitador({ porMinuto: rede.limite || 600, log: registrar });
   const COOKIE = 'painel_sessao';
@@ -424,6 +425,13 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         login.sair(tokenDe(req));
         res.setHeader('Set-Cookie', cookie('', 0));
         return responder(res, 200, { ok: true });
+      }
+      // Instalador do certificado (para o navegador confiar no painel): público, só tem a parte pública da CA
+      if (rota === 'GET /instalar-certificado.bat' || rota === 'GET /certificado-painel.cer') {
+        if (!certRede) return responder(res, 404, { erro: 'o acesso pela rede não está ligado' });
+        if (rota.endsWith('.cer')) { res.writeHead(200, { 'Content-Type': 'application/x-x509-ca-cert', 'Content-Disposition': 'attachment; filename="certificado-painel.cer"' }); return res.end(certRede.ca); }
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="instalar-certificado.bat"' });
+        return res.end(seg.instaladorCA(certRede.ca));
       }
       // Pela rede, o login é obrigatório: sem nenhuma senha criada, só o computador do bot abre o painel
       if (!local && !login.ativo()) {
@@ -775,12 +783,17 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
   if (rede.ativo) {
     try {
       const c = seg.certificado(registrar);
+      certRede = c;
+      // Instalador do certificado também na pasta do bot (para rodar neste computador)
+      try { fs.writeFileSync(path.join(__dirname, '..', 'instalar-certificado.bat'), seg.instaladorCA(c.ca)); } catch {}
       const servidorRede = endurecer(https.createServer({ key: c.key, cert: c.cert, minVersion: 'TLSv1.2' }, tratar));
       servidorRede.on('error', (e) => registrar(`[painel] não abriu o acesso pela rede na porta ${rede.porta}: ${e.message}`));
       servidorRede.on('tlsClientError', () => {});
       servidorRede.listen(rede.porta, '0.0.0.0', () => {
-        const ends = c.ips.length ? c.ips.map((i) => `https://${i}:${rede.porta}`).join('  ') : `https://${c.nome}:${rede.porta}`;
+        const principais = (seg.enderecosDaMaquina().principais || c.ips);
+        const ends = principais.length ? principais.map((i) => `https://${i}:${rede.porta}`).join('  ') : `https://localhost:${rede.porta}`;
         console.log(`🔒 Painel na rede interna: ${ends}`);
+        console.log('   Em cada computador, abra o endereço acima e baixe "instalar-certificado.bat" na tela de login (uma vez só).');
         registrar(`[painel] acesso pela rede interna ligado (HTTPS, porta ${rede.porta}${rede.ips.length ? `, IPs ${rede.ips.join(', ')}` : ', só IPs de rede privada'})`);
         if (!login.ativo()) console.log('   ⚠️  Crie as senhas dos atendentes no painel deste computador para liberar o acesso dos outros.');
       });

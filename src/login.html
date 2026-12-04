@@ -32,6 +32,8 @@
   button:disabled { opacity: .6; cursor: wait; }
   .erro { min-height: 20px; color: var(--erro); font-size: 13.5px; font-weight: 600; margin-top: 12px; }
   .rodape { color: var(--texto-2); font-size: 12px; margin-top: 28px; }
+  .cert { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--cor) 10%, transparent); font-size: 12.5px; line-height: 1.5; color: var(--texto); }
+  .cert a { color: var(--cor); font-weight: 700; }
   @media (max-width: 760px) { body { grid-template-columns: 1fr; } .lado { padding: 28px 20px; min-height: 220px; } .lado h1 { font-size: 30px; } }
 </style>
 </head>
@@ -54,9 +56,12 @@
       <button id="entrar">Entrar</button>
       <div class="erro" id="erro" role="alert"></div>
       <div class="rodape">Esqueceu a senha? Peça a quem já tem acesso para criar uma nova em Configurações › Atendentes.</div>
+      <div class="cert" id="cert" hidden>🔒 O navegador mostra "Não seguro"? Instale o certificado do painel neste computador (uma vez só):
+        <a href="/instalar-certificado.bat" download>baixar o instalador</a>, abra o arquivo, aceite o pedido de administrador e reabra o navegador.</div>
     </form>
   </div>
 <script>
+  if (location.protocol === 'https:') document.getElementById('cert').hidden = false;
   try { const n = localStorage.getItem('ultimo-login'); if (n) { document.getElementById('nome').value = n; document.getElementById('senha').focus(); } } catch {}
   document.getElementById('form').addEventListener('submit', async (e) => {
     e.preventDefault();
