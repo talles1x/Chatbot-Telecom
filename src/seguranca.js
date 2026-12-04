@@ -56,7 +56,8 @@ function enderecosDaMaquina() {
   for (const [placa, lista] of Object.entries(os.networkInterfaces())) {
     // Placas virtuais (WSL, Hyper-V, VirtualBox, VMware, Docker) não são a rede do escritório: ficam por último
     const virtual = /vethernet|wsl|hyper-v|virtualbox|vmware|docker|vbox|loopback/i.test(placa);
-    for (const i of lista || []) if (i.family === 'IPv4' && !i.internal && ipPermitido(i.address)) (virtual ? virtuais : ips).push(i.address);
+    // Também os IPs do próprio computador na rede interna do provedor (100.64.x a 100.127.x)
+    for (const i of lista || []) if (i.family === 'IPv4' && !i.internal && (ipPermitido(i.address) || casaFaixa(i.address, '100.64.0.0/10'))) (virtual ? virtuais : ips).push(i.address);
   }
   return { ips: [...new Set([...ips, ...virtuais])], principais: [...new Set(ips)], nome: os.hostname().toLowerCase() };
 }
@@ -116,6 +117,7 @@ function assinar({ assunto, emissor, spki, extensoes, chaveEmissor, dias }) {
 // escritório, faz o navegador confiar no painel (cadeado normal, sem "Não seguro").
 // Por segurança ela só vale para IPs de rede privada e "localhost" (restrição de nomes): mesmo que alguém
 // copiasse a chave, não serviria para imitar sites da internet.
+const VERSAO_CA = '2'; // 2: inclui a faixa 100.64.0.0/10
 function gerarCA(nomeMaquina) {
   const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
   const spki = publicKey.export({ type: 'spki', format: 'der' });
@@ -123,6 +125,7 @@ function gerarCA(nomeMaquina) {
   const permitidos = der.tlv(0xa0, Buffer.concat([
     faixa([10, 0, 0, 0], [255, 0, 0, 0]), faixa([172, 16, 0, 0], [255, 240, 0, 0]),
     faixa([192, 168, 0, 0], [255, 255, 0, 0]), faixa([127, 0, 0, 0], [255, 0, 0, 0]),
+    faixa([100, 64, 0, 0], [255, 192, 0, 0]), // rede interna de provedor (CGNAT), também não existe na internet
     der.seq(der.tlv(0x82, Buffer.from('localhost'))),
   ]));
   const nome = nomeCN(`Painel do bot - certificado local (${nomeMaquina})`);
@@ -167,7 +170,8 @@ function certificado(log = console.log) {
   const { ips, nome } = enderecosDaMaquina();
   let ca = null;
   try {
-    if (fs.existsSync(arq('painel-ca.pem')) && fs.existsSync(arq('painel-ca-chave.pem'))) {
+    const versaoOk = (() => { try { return fs.readFileSync(arq('painel-ca.versao'), 'utf8').trim() === VERSAO_CA; } catch { return false; } })();
+    if (versaoOk && fs.existsSync(arq('painel-ca.pem')) && fs.existsSync(arq('painel-ca-chave.pem'))) {
       ca = { cert: fs.readFileSync(arq('painel-ca.pem'), 'utf8'), key: fs.readFileSync(arq('painel-ca-chave.pem'), 'utf8') };
       if (new Date(new crypto.X509Certificate(ca.cert).validTo).getTime() < Date.now() + 30 * 86400000) ca = null;
     }
@@ -176,6 +180,7 @@ function certificado(log = console.log) {
     ca = gerarCA(nome);
     fs.writeFileSync(arq('painel-ca-chave.pem'), ca.key, { mode: 0o600 });
     fs.writeFileSync(arq('painel-ca.pem'), ca.cert);
+    fs.writeFileSync(arq('painel-ca.versao'), VERSAO_CA);
     try { fs.unlinkSync(arq('painel-cert.pem')); } catch {}
     log('[segurança] certificado local do painel (CA) criado: instale em cada computador para o navegador confiar');
   }
