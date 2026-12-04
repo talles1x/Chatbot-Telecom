@@ -269,8 +269,11 @@ async function criarChamado(contrato, conteudo, { contatoNome, contatoTelefone, 
   const dados = { contrato: Number(contrato) || contrato, conteudo, conteudolimpo: 1 };
   // Data de agendamento no horário local (o SGP guarda sem fuso). Vai nos nomes de campo que o SGP usa
   // na ocorrência e na O.S.; os que ele não conhecer são ignorados.
-  const local = new Date(agendamento.getTime() - 3 * 3600000).toISOString().slice(0, 19).replace('T', ' ');
-  for (const campo of ['data_agendamento', 'dataagendamento', 'agendamento', 'os_data_agendamento', 'data_agendamento_os']) dados[campo] = local;
+  // Formato da tela do SGP: DD/MM/AAAA HH:mm:ss
+  const [d, h] = new Date(agendamento.getTime() - 3 * 3600000).toISOString().slice(0, 19).split('T');
+  const local = `${d.split('-').reverse().join('/')} ${h}`;
+  for (const campo of ['data_agendamento', 'dataagendamento', 'agendamento', 'os_data_agendamento', 'data_agendamento_os', 'os_agendamento', 'ocorrencia_data_agendamento', 'dataAgendamento']) dados[campo] = local;
+  dados.alterar_data_agendamento_oc = 1;
   if (contatoNome) dados.contato_nome = contatoNome;
   if (contatoTelefone) dados.contato_telefone = contatoTelefone;
   if (responsavel) {
@@ -291,7 +294,11 @@ async function criarChamado(contrato, conteudo, { contatoNome, contatoTelefone, 
       const l = await post('/api/ura/ocorrencia/list/', { contrato: Number(contrato) || contrato, limit: 5 });
       const lista = primeiro(l, ['ocorrencias', 'dados']) || [];
       const nova = (Array.isArray(lista) ? lista : [lista]).find((o) => !resultado.protocolo || String(o.numero) === String(resultado.protocolo)) || (Array.isArray(lista) ? lista[0] : null);
-      if (nova && !nova.data_agendamento) resultado.semAgendamento = true;
+      if (nova && !nova.data_agendamento) {
+        resultado.semAgendamento = true;
+        // Para descobrir o campo certo: o que o SGP respondeu (sem dados do cliente)
+        console.log(`[sgp] chamado sem agendamento · resposta do SGP: ${JSON.stringify(r).replace(/\d{6,}/g, '…').slice(0, 300)}`);
+      }
     } catch {}
   }
   return resultado;
