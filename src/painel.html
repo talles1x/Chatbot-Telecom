@@ -359,7 +359,7 @@
   .cab-conversa .quem > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cab-conversa .quem > span { font-size: 12px; color: var(--texto-2); }
   /* Nome encolhe com "…"; as etiquetas de situação e nota ficam sempre inteiras */
-  .cab-conversa .quem b .nome-cab { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 15px; color: var(--texto); }
+  .cab-conversa .quem b .nome-cab { display: block; min-width: 70px; overflow: hidden; text-overflow: ellipsis; font-size: 15px; color: var(--texto); }
   .cab-conversa .quem b .badge { flex: none; font-family: var(--fonte); font-size: 11.5px; letter-spacing: 0; }
   .cab-conversa .acoes { display: flex; gap: 6px; align-items: center; position: relative; }
   .menu-suspenso { position: absolute; top: 42px; right: 0; background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--r); box-shadow: var(--sombra-3); z-index: 6; display: none; min-width: 270px; padding: 6px; }
@@ -679,6 +679,26 @@
   .sat-notas > div.clicavel:hover { background: var(--hover); }
   .aval-filtro-nota { font-size: 12.5px; font-weight: 650; display: flex; gap: 8px; align-items: center; }
   .aval-filtro-nota .link { border: 0; background: none; color: var(--azul); cursor: pointer; font-weight: 650; padding: 0; }
+
+  /* Troca de contrato na ficha */
+  .troca-contrato { display: grid; gap: 6px; margin: 4px 0 12px; }
+  .troca-contrato .rotulo { font-size: 12px; font-weight: 650; color: var(--texto-2); }
+  .contrato-op { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; text-align: left; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--borda); background: var(--superficie); cursor: pointer; font: inherit; color: var(--texto); }
+  .contrato-op b { grid-row: span 2; font-family: var(--display); font-size: 14px; align-self: center; }
+  .contrato-op span { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .contrato-op small { font-size: 11px; color: var(--texto-3); }
+  .contrato-op:hover { border-color: var(--azul-2); }
+  .contrato-op.ativo { border-color: var(--azul); background: var(--azul-mclaro); cursor: default; }
+  /* Janela de ocorrência */
+  .janela-oc { width: min(520px, calc(100vw - 32px)); padding: 0; }
+  .janela-oc .corpo-oc { padding: 22px 24px 4px; }
+  .janela-oc .corpo-oc .campo { width: 100%; }
+  .janela-oc h3 { display: flex; gap: 8px; align-items: center; margin: 0 0 6px; }
+  .janela-oc label { display: block; font-size: 12.5px; font-weight: 650; margin: 12px 0 6px; }
+  .janela-oc .grade-oc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .janela-oc textarea { width: 100%; resize: vertical; }
+  .janela-oc .acoes { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  @media (max-width: 560px) { .janela-oc .grade-oc { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -1911,7 +1931,7 @@ async function enviar() {
 }
 
 // ================= Lado: ficha, etiquetas, notas =================
-async function desenharLado(c, doc) {
+async function desenharLado(c, doc, contrato) {
   const lado = $('#lado');
   lado.dataset.id = c.id;
   lado.innerHTML = `<section id="lado-ficha"><h4>${ic('usuario')}Cliente no SGP</h4><p class="msg">Buscando…</p></section>
@@ -1931,7 +1951,7 @@ async function desenharLado(c, doc) {
       toast('Nota adicionada.', 'ok');
     } catch (e) { toast(e.message, 'erro'); }
   });
-  const f = await api(`/api/ficha?id=${encodeURIComponent(c.id)}${doc ? `&doc=${encodeURIComponent(doc)}` : ''}`).catch((e) => ({ encontrado: false, erro: e.message }));
+  const f = await api(`/api/ficha?id=${encodeURIComponent(c.id)}${doc ? `&doc=${encodeURIComponent(doc)}` : ''}${contrato ? `&contrato=${encodeURIComponent(contrato)}` : ''}`).catch((e) => ({ encontrado: false, erro: e.message }));
   if ($('#lado').dataset.id !== c.id) return;
   const box = $('#lado-ficha');
   const formBusca = `<div style="display:flex;gap:6px;margin-top:12px"><input class="campo" id="ficha-doc" placeholder="CPF/CNPJ ou ID do SGP" style="height:34px"><button class="botao peq" id="ficha-buscar" style="height:34px">${ic('busca')}</button></div>`;
@@ -1942,6 +1962,7 @@ async function desenharLado(c, doc) {
     box.innerHTML = `<h4>${ic('usuario')}Cliente no SGP</h4>
       <div style="font-weight:700;margin-bottom:6px">${esc(k.nome || '')}</div>
       ${f.peloTelefone ? '<p class="msg" style="margin:-2px 0 8px;font-size:12px">Achado pelo telefone do WhatsApp</p>' : ''}
+      ${f.outros.length ? `<div class="troca-contrato"><div class="rotulo">${f.outros.length + 1} contratos deste cliente · escolha:</div>${[k, ...f.outros].sort((a, b) => Number(a.id) - Number(b.id)).map((o) => `<button class="contrato-op${String(o.id) === String(k.id) ? ' ativo' : ''}" data-contrato="${esc(o.id)}" title="${esc(o.referencia ? `Referência: ${o.referencia}` : '')}"><b>${esc(o.id)}</b><span>${esc(o.endereco || 'sem endereço')}</span><small>${esc(o.status || '')}</small></button>`).join('')}</div>` : ''}
       <div class="linha"><span>ID / contrato</span><span>${esc(k.id)}</span></div>
       ${k.ip ? `<div class="linha"><span>IP</span><span><a href="http://${esc(k.ip)}" target="_blank" rel="noopener" title="Abrir http://${esc(k.ip)}">${esc(k.ip)} ↗</a></span></div>` : ''}
       <div class="linha"><span>Situação</span><span>${esc(k.status || '–')}</span></div>
@@ -1956,10 +1977,11 @@ async function desenharLado(c, doc) {
         <button class="botao peq" id="acao-liberar">${ic('check')}Liberação de confiança</button>
         <button class="botao peq" id="acao-chamado">${ic('ferramenta')}Abrir ocorrência</button>
       </div>
-      ${f.outros.length ? `<p class="msg" style="margin:10px 0 0">Outros contratos: ${f.outros.map((o) => `${esc(o.id)} (${esc(o.status)})`).join(', ')}</p>` : ''}
       ${formBusca}`;
   }
   if (f.encontrado) ligarAcoesFicha(c, f);
+  // Trocar de contrato (cliente com mais de um): recarrega a ficha no contrato escolhido
+  $$('#lado-ficha [data-contrato]').forEach((b) => b.addEventListener('click', () => { if (!b.classList.contains('ativo')) desenharLado(c, f.doc || doc, b.dataset.contrato); }));
   $('#ficha-buscar').addEventListener('click', () => desenharLado(c, $('#ficha-doc').value));
   $('#ficha-doc').addEventListener('keydown', (e) => { if (e.key === 'Enter') desenharLado(c, $('#ficha-doc').value); });
 }
@@ -1971,6 +1993,44 @@ function colocarNaCaixa(texto) {
   t.dispatchEvent(new Event('input'));
   t.focus();
   toast('Mensagem pronta na caixa de texto. Confira e clique em Enviar.', 'info');
+}
+// Janela de abrir ocorrência: descrição, técnico responsável, auxiliar e data/hora do agendamento
+let tecnicosSgp = null;
+async function janelaOcorrencia(k) {
+  if (!tecnicosSgp) tecnicosSgp = await api('/api/tecnicos').catch(() => []);
+  const agora = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const opcoes = (vazio) => `<option value="">${vazio}</option>${tecnicosSgp.map((t) => `<option value="${esc(t.username)}">${esc(t.nome)}${t.nome !== t.username ? ` (${esc(t.username)})` : ''}</option>`).join('')}`;
+  return new Promise((ok) => {
+    const fundo = document.createElement('div');
+    fundo.className = 'modal-fundo aberto';
+    fundo.innerHTML = `<div class="modal janela-oc" role="dialog" aria-modal="true"><div class="corpo-oc">
+      <h3>${ic('ferramenta')}Abrir ocorrência no SGP</h3>
+      <p class="msg" style="margin:0 0 12px">Contrato <b>${esc(k.id)}</b> · ${esc(k.nome || 'cliente')}${k.endereco ? ` · ${esc(k.endereco)}` : ''}</p>
+      <label>O que está acontecendo</label>
+      <textarea class="campo" id="oc-texto" rows="3" placeholder="Ex.: cliente sem internet desde ontem, luz vermelha no aparelho"></textarea>
+      <div class="grade-oc">
+        <div><label>Técnico responsável</label><select class="campo" id="oc-tec">${opcoes('Escolher depois no SGP')}</select></div>
+        <div><label>Técnico auxiliar</label><select class="campo" id="oc-aux">${opcoes('Sem auxiliar')}</select></div>
+      </div>
+      <label>Agendamento</label>
+      <input type="datetime-local" class="campo" id="oc-quando" value="${agora}">
+      <p class="msg" style="margin:6px 0 0;font-size:12px">Já vem com a data e hora de agora: é o que faz a ocorrência aparecer na caixa dos técnicos.</p>
+      ${tecnicosSgp.length ? '' : '<p class="msg" style="color:var(--alerta)">Não consegui carregar a lista de técnicos do SGP agora.</p>'}
+      </div><div class="acoes"><button class="botao" data-x>Cancelar</button><button class="botao primario" data-ok>${ic('ferramenta')}Abrir ocorrência</button></div>
+    </div>`;
+    document.body.appendChild(fundo);
+    const fechar = (v) => { fundo.remove(); ok(v); };
+    $('#oc-tec', fundo).addEventListener('change', () => { const a = $('#oc-aux', fundo); if (a.value && a.value === $('#oc-tec', fundo).value) a.value = ''; });
+    fundo.querySelector('[data-x]').addEventListener('click', () => fechar(null));
+    fundo.addEventListener('click', (e) => { if (e.target === fundo) fechar(null); });
+    fundo.querySelector('[data-ok]').addEventListener('click', () => {
+      const texto = $('#oc-texto', fundo).value.trim();
+      if (!texto) { $('#oc-texto', fundo).focus(); toast('Descreva o problema.', 'alerta'); return; }
+      const aux = $('#oc-aux', fundo).value;
+      fechar({ texto, responsavel: $('#oc-tec', fundo).value, auxiliares: aux ? [aux] : [], agendamento: $('#oc-quando', fundo).value || agora });
+    });
+    setTimeout(() => $('#oc-texto', fundo).focus(), 50);
+  });
 }
 function ligarAcoesFicha(c, f) {
   const k = f.contrato;
@@ -2002,12 +2062,13 @@ function ligarAcoesFicha(c, f) {
     } catch (e) { toast(e.message, 'erro'); }
   });
   $('#acao-chamado').addEventListener('click', async () => {
-    const texto = await confirmar('Abrir ocorrência no SGP', `Contrato ${k.id} (${k.nome || 'cliente'}). Descreva o problema:`, { botao: 'Abrir ocorrência', campo: 'Ex.: cliente sem internet desde ontem, luz vermelha no aparelho' });
-    if (!texto) return;
+    const dados = await janelaOcorrencia(k);
+    if (!dados) return;
     try {
-      const r = await api('/api/chamado', { id: c.id, contrato: k.id, texto, atendente: atendenteAtual });
+      const r = await api('/api/chamado', { id: c.id, contrato: k.id, ...dados, atendente: atendenteAtual });
       if (r.ok) {
         toast(`Ocorrência aberta${r.protocolo ? ` · protocolo ${r.protocolo}` : ''}. Ficou registrada nas notas.`, 'ok');
+        if (r.semAgendamento) toast('Atenção: o SGP não gravou a data de agendamento. Confira a ocorrência no SGP.', 'alerta');
         const atual = await api(`/api/conversa?id=${encodeURIComponent(c.id)}`).catch(() => null);
         if (atual) { c.notas = atual.notas; desenharEtiquetasENotas(c); }
       } else toast(`O SGP não abriu a ocorrência${r.mensagem ? `: ${r.mensagem}` : '.'}`, 'erro');
