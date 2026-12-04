@@ -356,8 +356,11 @@
   .item > :not(.avatar) { grid-column: 2; min-width: 0; }
   .cab-conversa .quem { min-width: 0; flex: 1; }
   .cab-conversa .quem b { display: flex; gap: 8px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; }
-  .cab-conversa .quem span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .cab-conversa .quem span { font-size: 12px; color: var(--texto-2); }
+  .cab-conversa .quem > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cab-conversa .quem > span { font-size: 12px; color: var(--texto-2); }
+  /* Nome encolhe com "…"; as etiquetas de situação e nota ficam sempre inteiras */
+  .cab-conversa .quem b .nome-cab { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 15px; color: var(--texto); }
+  .cab-conversa .quem b .badge { flex: none; font-family: var(--fonte); font-size: 11.5px; letter-spacing: 0; }
   .cab-conversa .acoes { display: flex; gap: 6px; align-items: center; position: relative; }
   .menu-suspenso { position: absolute; top: 42px; right: 0; background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--r); box-shadow: var(--sombra-3); z-index: 6; display: none; min-width: 270px; padding: 6px; }
   .menu-suspenso.aberto { display: block; }
@@ -664,6 +667,18 @@
     .grafico .barra .dica { white-space: normal; width: max-content; max-width: 220px; }
     .titulo-pag { flex-wrap: wrap; }
   }
+
+  .comentario { border-left: 3px solid transparent; }
+  .comentario.nota-baixa { border-left-color: var(--erro); }
+  .comentario.nota-media { border-left-color: #F5A524; }
+  .comentario.nota-alta { border-left-color: var(--ok); }
+  .comentario .abrir { margin-left: auto; font-size: 12px; font-weight: 650; color: var(--azul); opacity: 0; transition: opacity .12s; }
+  .comentario:hover .abrir { opacity: 1; }
+  .comentario .sem-com { font-size: 12.5px; }
+  .sat-notas > div.clicavel { cursor: pointer; border-radius: 8px; padding: 2px 4px; margin-left: -4px; margin-right: -4px; }
+  .sat-notas > div.clicavel:hover { background: var(--hover); }
+  .aval-filtro-nota { font-size: 12.5px; font-weight: 650; display: flex; gap: 8px; align-items: center; }
+  .aval-filtro-nota .link { border: 0; background: none; color: var(--azul); cursor: pointer; font-weight: 650; padding: 0; }
 </style>
 </head>
 <body>
@@ -775,7 +790,7 @@
         <div class="bloco"><div class="cab"><h3>Atendimentos por dia</h3></div><div class="corpo"><div class="grafico" id="rel-grafico"></div></div></div>
         <div class="grade-2">
           <div class="bloco"><div class="cab"><h3>Satisfação dos clientes</h3><span class="msg acao">nota de 1 a 5 depois do atendimento</span></div><div class="corpo" id="rel-satisfacao"></div></div>
-          <div class="bloco"><div class="cab"><h3>O que os clientes disseram</h3><span class="msg acao">comentários de quem deu nota até 3</span></div><div class="corpo comentarios" id="rel-comentarios"></div></div>
+          <div class="bloco"><div class="cab"><h3>Quem avaliou</h3><div class="seg-mini" id="aval-filtro"><button data-f="baixas" class="ativo">Notas 1 a 3</button><button data-f="altas">4 e 5</button><button data-f="todas">Todas</button></div></div><div class="corpo comentarios" id="rel-comentarios"></div></div>
         </div>
         <div class="grade-2">
           <div class="bloco"><div class="cab"><h3>Por atendente</h3><span class="msg acao">quem assumiu ou respondeu pelo painel</span></div><div class="corpo"><div class="barras-h" id="rel-atendentes"></div></div></div>
@@ -1507,7 +1522,8 @@ async function abrirConversa(id, manter) {
   const t = c.ticket;
   const nome = c.nome || c.nomeSgp || fone(c.numero);
   const voltaEm = c.pausaAte ? c.pausaAte - Date.now() : 0;
-  const situacao = t ? `<span class="badge ${t.status}">${NOME_SIT[t.status]}</span>` : `<span class="badge ${c.pausado ? 'neutro' : 'bot'}">${c.pausado ? 'Bot pausado' : 'Com o bot'}</span>`;
+  const situacao = (t ? `<span class="badge ${t.status}">${NOME_SIT[t.status]}</span>` : `<span class="badge ${c.pausado ? 'neutro' : 'bot'}">${c.pausado ? 'Bot pausado' : 'Com o bot'}</span>`)
+    + (c.avaliacao ? `<span class="badge ${c.avaliacao.nota <= 2 ? 'atrasado' : c.avaliacao.nota === 3 ? 'aguardando' : 'bot'}" title="${esc(`Nota ${c.avaliacao.nota} de 5${c.avaliacao.atendente ? ` · atendido por ${c.avaliacao.atendente}` : ''}${c.avaliacao.comentario ? ` · “${c.avaliacao.comentario}”` : ''}`)}">Avaliou ${c.avaliacao.nota} ★</span>` : '');
   // Áudios que já foram tocados continuam os mesmos depois de atualizar a conversa (não duplica nem reinicia)
   const audiosEmUso = new Map();
   if (manter) $$('#conversa .balao[data-msg] audio').forEach((a) => { if (!a.paused || a.currentTime > 0) audiosEmUso.set(a.closest('.balao').dataset.msg, a); });
@@ -1515,7 +1531,7 @@ async function abrirConversa(id, manter) {
     <div class="cab-conversa">
       <button class="botao icone fantasma" id="voltar" style="display:none" title="Voltar">${ic('voltar')}</button>
       ${avatarHtml(c.id, nome)}
-      <div class="quem"><b>${esc(nome)} ${situacao}</b><span>${esc(fone(c.numero))}${t ? ` · Protocolo ${t.protocolo} · há ${duracao(Date.now() - t.abertoEm)}` : ''}${t && t.atendente ? ` · <span class="por-quem">com ${esc(t.atendente)}</span>` : ''}</span>${t && t.motivo ? `<span style="display:block">Motivo: ${esc(t.motivo)}</span>` : ''}</div>
+      <div class="quem"><b><span class="nome-cab">${esc(nome)}</span>${situacao}</b><span>${esc(fone(c.numero))}${t ? ` · Protocolo ${t.protocolo} · há ${duracao(Date.now() - t.abertoEm)}` : ''}${t && t.atendente ? ` · <span class="por-quem">com ${esc(t.atendente)}</span>` : ''}</span>${t && t.motivo ? `<span style="display:block">Motivo: ${esc(t.motivo)}</span>` : ''}</div>
       <div class="acoes">
         ${c.numero ? `<div class="ligar-menu"><button class="botao icone" id="ligar" title="Ligar para o cliente">${ic('telefone')}${(c.chamadas || []).some((x) => !x.retornadaEm) ? '<i class="ponto-ligacao"></i>' : ''}</button></div>` : ''}
         ${!t || t.status === 'aguardando' ? `<button class="botao primario" id="assumir">${ic('usuario')}Assumir</button>` : ''}
@@ -2134,19 +2150,38 @@ async function carregarRelatorio() {
   $('#rel-atendentes').innerHTML = barras(r.porAtendente || []);
   desenharSatisfacao(r.satisfacao || { respostas: 0, notas: [0, 0, 0, 0, 0], porAtendente: [], comentarios: [] });
 }
+let ultimaSatisfacao = null;
+let filtroAval = 'baixas';
+function desenharAvaliacoes() {
+  const sat = ultimaSatisfacao;
+  if (!sat) return;
+  $$('#aval-filtro button').forEach((b) => b.classList.toggle('ativo', b.dataset.f === filtroAval));
+  const todas = sat.avaliacoes || [];
+  const lista = todas.filter((a) => (filtroAval === 'baixas' ? a.nota <= 3 : filtroAval === 'altas' ? a.nota >= 4 : filtroAval.startsWith('nota') ? a.nota === Number(filtroAval.slice(4)) : true));
+  const titulo = filtroAval.startsWith('nota') ? `<div class="aval-filtro-nota">Mostrando nota ${filtroAval.slice(4)} ★ <button class="link" data-limpar>ver todas</button></div>` : '';
+  $('#rel-comentarios').innerHTML = titulo + (lista.length ? lista.map((c) => `<div class="comentario clicavel nota-${c.nota <= 2 ? 'baixa' : c.nota === 3 ? 'media' : 'alta'}" data-id="${esc(c.chatId)}" title="Abrir a conversa">
+      <div class="cab-com">${estrelas(c.nota)}<b>${esc(c.nome || fone(c.numero) || 'Cliente')}</b><span class="sec">${c.numero ? `${esc(fone(c.numero))} · ` : ''}${c.atendente ? `com ${esc(c.atendente)} · ` : ''}${c.em ? `há ${duracao(Date.now() - c.em)}` : ''}</span><span class="abrir">Abrir conversa ›</span></div>
+      ${c.comentario ? `<p>“${esc(c.comentario)}”</p>` : `<p class="sec sem-com">Não deixou comentário${c.motivo ? ` · atendimento: ${esc(c.motivo)}` : ''}</p>`}
+    </div>`).join('') : `<p class="msg" style="margin:0">${filtroAval === 'baixas' ? 'Nenhuma nota de 1 a 3 no período. 🎉' : 'Nenhuma avaliação neste filtro.'}</p>`);
+  $$('#rel-comentarios [data-id]').forEach((el) => el.addEventListener('click', () => { abrirAba('conversas'); abrirConversa(el.dataset.id); }));
+  $('#rel-comentarios [data-limpar]')?.addEventListener('click', () => { filtroAval = 'todas'; desenharAvaliacoes(); });
+}
+$$('#aval-filtro button').forEach((b) => b.addEventListener('click', () => { filtroAval = b.dataset.f; desenharAvaliacoes(); }));
 const estrelas = (n) => `<span class="estrelas" title="${n} de 5">${'★'.repeat(Math.round(n))}<i>${'★'.repeat(5 - Math.round(n))}</i></span>`;
 function desenharSatisfacao(sat) {
   if (!sat.respostas) {
     $('#rel-satisfacao').innerHTML = '<p class="msg" style="margin:0">Ainda sem avaliações no período. A pesquisa vai para o cliente quando o atendente encerra a conversa.</p>';
-    $('#rel-comentarios').innerHTML = '<p class="msg" style="margin:0">Nenhum comentário ainda.</p>';
+    $('#rel-comentarios').innerHTML = '<p class="msg" style="margin:0">Ninguém avaliou no período ainda.</p>';
     return;
   }
   const m = Math.max(1, ...sat.notas);
   $('#rel-satisfacao').innerHTML = `<div class="sat-topo"><div class="sat-media">${String(sat.media).replace('.', ',')}</div><div>${estrelas(sat.media)}<div class="sec">${sat.respostas} avaliaç${sat.respostas > 1 ? 'ões' : 'ão'}</div></div></div>
     <div class="sat-notas">${[5, 4, 3, 2, 1].map((n) => `<div><span>${n} ★</span><div class="trilho"><i class="n${n}" style="width:${(sat.notas[n - 1] / m) * 100}%"></i></div><b>${sat.notas[n - 1]}</b></div>`).join('')}</div>
     ${sat.porAtendente.length ? `<div class="sat-atend">${sat.porAtendente.map((a) => `<div><span>${esc(a.nome)}</span>${estrelas(a.media)}<b>${String(a.media).replace('.', ',')}</b><small class="sec">${a.respostas}</small></div>`).join('')}</div>` : ''}`;
-  $('#rel-comentarios').innerHTML = sat.comentarios.length ? sat.comentarios.map((c) => `<div class="comentario clicavel" data-id="${esc(c.chatId)}"><div class="cab-com">${estrelas(c.nota)}<b>${esc(c.nome || 'Cliente')}</b><span class="sec">${c.atendente ? `com ${esc(c.atendente)} · ` : ''}${c.em ? `há ${duracao(Date.now() - c.em)}` : ''}</span></div><p>${esc(c.comentario)}</p></div>`).join('') : '<p class="msg" style="margin:0">Nenhum comentário no período.</p>';
-  $$('#rel-comentarios [data-id]').forEach((el) => el.addEventListener('click', () => { abrirAba('conversas'); abrirConversa(el.dataset.id); }));
+  ultimaSatisfacao = sat;
+  desenharAvaliacoes();
+  // Clicar numa barra de nota mostra só quem deu aquela nota
+  $$('#rel-satisfacao .sat-notas > div').forEach((el, i) => { el.classList.add('clicavel'); el.title = 'Ver quem deu essa nota'; el.addEventListener('click', () => { filtroAval = `nota${5 - i}`; desenharAvaliacoes(); }); });
 }
 
 // ================= Fechamento de caixa =================

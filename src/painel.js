@@ -288,6 +288,8 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       notas: atendimento.notasDe(id),
       chamadas: atendimento.chamadasDe(id),
       comprovantes: atendimento.comprovantesDe(id),
+      // Última nota que o cliente deu ao atendimento (aparece no topo da conversa)
+      avaliacao: (() => { const t = atendimento.ultimoEncerrado(id); return t && t.nota ? { nota: t.nota, comentario: t.comentario || '', em: t.avaliadoEm, atendente: t.atendente || '' } : null; })(),
       mensagens: msgs.filter((m) => m.type !== 'e2e_notification' && m.type !== 'notification_template').map((m) => ({
         id: m.id && m.id._serialized,
         apagada: m.type === 'revoked',
