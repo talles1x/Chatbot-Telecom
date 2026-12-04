@@ -310,13 +310,21 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
 
   // ---------- Ficha do cliente no SGP ----------
   const ipAvisado = new Set();
-  async function ficha(id, docInformado) {
+  async function ficha(id, docInformado, contratoPedido) {
     const lembrado = estado.cliente(id) || {};
     const busca = String(docInformado || '').replace(/\D/g, '');
     let contratos = [];
     let peloTelefone = false;
-    if (busca && busca.length <= 7) contratos = await sgp.consultarContrato(busca);
-    else if (busca || lembrado.doc) contratos = await sgp.consultarCliente(busca || lembrado.doc);
+    let escolhaId = String(contratoPedido || '').replace(/\D/g, '');
+    if (busca && busca.length <= 7) {
+      // Busca pelo ID do SGP: traz também os outros contratos do mesmo titular, para poder trocar
+      contratos = await sgp.consultarContrato(busca);
+      if (contratos[0] && contratos[0].doc) {
+        const doTitular = await sgp.consultarCliente(contratos[0].doc).catch(() => []);
+        if (doTitular.length > contratos.length) contratos = doTitular;
+      }
+      if (!escolhaId) escolhaId = busca;
+    } else if (busca || lembrado.doc) contratos = await sgp.consultarCliente(busca || lembrado.doc);
     // Sem CPF: tenta achar pelo número do WhatsApp (só aceita se o telefone estiver no cadastro)
     if (!contratos.length && !busca) {
       const numero = await Promise.resolve(numeroDeChat(id)).catch(() => '');
@@ -324,9 +332,11 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       peloTelefone = contratos.length > 0;
     }
     if (!contratos.length) return { encontrado: false, doc: busca || lembrado.doc || '', tentouTelefone: !busca };
-    const escolhido = contratos.find((c) => String(c.id) === String(lembrado.contrato)) || contratos[0];
+    const escolhido = contratos.find((c) => String(c.id) === escolhaId) || contratos.find((c) => String(c.id) === String(lembrado.contrato)) || contratos[0];
+    // Lembra o contrato escolhido nessa conversa (abre direto nele da próxima vez)
+    if (escolhaId && String(escolhido.id) === escolhaId && estado.lembrar) estado.lembrar(id, { contrato: escolhido.id, doc: escolhido.doc || lembrado.doc || '' });
     const [faturas, online, ip] = await Promise.all([
-      sgp.titulosAbertos(busca.length > 7 ? busca : (lembrado.doc || ''), escolhido.id).catch(() => []),
+      sgp.titulosAbertos(busca.length > 7 ? busca : (escolhido.doc || lembrado.doc || ''), escolhido.id).catch(() => []),
       sgp.verificarAcesso(escolhido.id).catch(() => null),
       escolhido.ip ? escolhido.ip : Promise.race([sgp.ipDoContrato(escolhido.id), new Promise((r) => setTimeout(() => r(''), 8000))]).catch((e) => { registrar(`[painel] não consegui buscar o IP do contrato ${escolhido.id} no SGP: ${e.message}`); return ''; }),
     ]);
@@ -338,7 +348,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       peloTelefone,
       doc: busca || lembrado.doc || '',
       contrato: escolhido,
-      outros: contratos.filter((c) => c !== escolhido).map((c) => ({ id: c.id, status: c.status, endereco: c.endereco })),
+      outros: contratos.filter((c) => c !== escolhido).map((c) => ({ id: c.id, status: c.status, endereco: c.endereco, referencia: c.referencia })),
       faturas: faturas.slice(0, 100).map((f) => ({ vencimento: f.vencimento, valor: f.valor, link: f.link, pix: f.pix, linha: f.linha, acordo: Boolean(f.acordo) })),
       hoje: u.agoraLocal().hojeISO,
       online,
@@ -546,7 +556,9 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         fluxo.retomar(id);
         const fim = atendimento.encerrar(id, rota.endsWith('encerrar') ? 'encerrado no painel' : 'bot religado no painel', atendente);
         // Pesquisa de satisfação só quando o atendente encerrou avisando o cliente e chegou a responder
-        if (fim && avisar && rota.endsWith('encerrar') && fim.primeiraRespostaEm && fluxo.pesquisar) setTimeout(() => fluxo.pesquisar(id).catch(() => {}), 4000);
+        // e um atendente identificado assumiu a conversa (a nota é do atendente, não do bot)
+        const quemAtendeu = fim && (fim.atendente || atendente);
+        if (fim && avisar && rota.endsWith('encerrar') && fim.primeiraRespostaEm && quemAtendeu && fluxo.pesquisar) setTimeout(() => fluxo.pesquisar(id, quemAtendeu).catch(() => {}), 4000);
         registrar(`[painel] atendimento ${t ? t.protocolo : ''} encerrado pelo painel${atendente ? ` por ${String(atendente).trim()}` : ''}, bot religado`);
         emitir('mensagem', { chat: id });
         return responder(res, 200, { ok: true });
@@ -583,7 +595,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
           if (!limitadorConsultas.permitir(`ficha:${quem}`)) return responder(res, 429, { erro: 'muitas consultas seguidas no SGP, espere um minuto' });
           registrar(`[auditoria] ${quem} consultou um CPF/CNPJ no SGP (…${String(docBusca).replace(/\D/g, '').slice(-3)})`);
         }
-        return responder(res, 200, await ficha(url.searchParams.get('id'), url.searchParams.get('doc')).catch((e) => ({ encontrado: false, erro: e.message })));
+        return responder(res, 200, await ficha(url.searchParams.get('id'), url.searchParams.get('doc'), url.searchParams.get('contrato')).catch((e) => ({ encontrado: false, erro: e.message })));
       }
       // Ações do atendente na ficha (cliente já identificado)
       // Boleto do cliente: igual o bot manda (texto + PIX copia e cola + código de barras, cada um sozinho para copiar)
@@ -713,14 +725,26 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         registrar(`[painel] liberação de confiança do contrato ${contrato} pedida${atendente ? ` por ${String(atendente).trim()}` : ''}: ${r.ok ? 'liberada' : `negada ${r.mensagem || ''}`}`);
         return responder(res, 200, r);
       }
+      if (rota === 'GET /api/tecnicos') {
+        // Técnicos do SGP (para escolher responsável e auxiliar da ocorrência)
+        const lista = await sgp.listarTecnicos().catch(() => []);
+        return responder(res, 200, lista.map((t) => ({ username: t.username, nome: t.nome || t.username })));
+      }
       if (rota === 'POST /api/chamado') {
-        const { id, contrato, texto, atendente } = await corpoDe(req);
+        const { id, contrato, texto, atendente, responsavel, auxiliares, agendamento } = await corpoDe(req);
         if (!contrato || !String(texto || '').trim()) return responder(res, 400, { erro: 'faltou o contrato ou a descrição' });
+        // Técnicos só da lista do SGP (nada inventado)
+        const tecnicos = await sgp.listarTecnicos().catch(() => []);
+        const valido = (u) => tecnicos.some((t) => t.username === u);
+        const resp = responsavel && valido(responsavel) ? responsavel : '';
+        const aux = [].concat(auxiliares || []).filter((u) => valido(u) && u !== resp).slice(0, 5);
+        const quando = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(agendamento || '')) ? new Date(`${agendamento}:00-03:00`) : new Date();
         const numero = await Promise.resolve(numeroDeChat(id)).catch(() => '');
         const conteudo = `${String(texto).trim()}\n\nAberto pelo painel${atendente ? ` por ${String(atendente).trim()}` : ''}.`;
-        const r = await sgp.criarChamado(contrato, conteudo, { contatoNome: atendimento.nomeSgp(id) || nomes.get(id) || '', contatoTelefone: numero });
-        registrar(`[painel] ocorrência no contrato ${contrato}${atendente ? ` por ${String(atendente).trim()}` : ''}: ${r.ok ? `aberta ${r.protocolo || ''}` : `não abriu ${r.mensagem || ''}`}`);
-        if (r.ok) atendimento.anotar(id, `Ocorrência aberta no SGP${r.protocolo ? ` (protocolo ${r.protocolo})` : ''}: ${String(texto).trim()}`, atendente);
+        const r = await sgp.criarChamado(contrato, conteudo, { contatoNome: atendimento.nomeSgp(id) || nomes.get(id) || '', contatoTelefone: numero, responsavel: resp, auxiliares: aux, agendamento: quando });
+        registrar(`[painel] ocorrência no contrato ${contrato}${atendente ? ` por ${String(atendente).trim()}` : ''}${resp ? ` · técnico ${resp}` : ''}${aux.length ? ` · auxiliar ${aux.join(', ')}` : ''}: ${r.ok ? `aberta ${r.protocolo || ''}` : `não abriu ${r.mensagem || ''}`}${r.semAgendamento ? ' (o SGP não gravou a data de agendamento)' : ''}`);
+        const nomeTec = (u) => (tecnicos.find((t) => t.username === u) || {}).nome || u;
+        if (r.ok) atendimento.anotar(id, `Ocorrência aberta no SGP${r.protocolo ? ` (protocolo ${r.protocolo})` : ''}${resp ? ` · técnico ${nomeTec(resp)}` : ''}${aux.length ? ` · auxiliar ${aux.map(nomeTec).join(', ')}` : ''} · agendada para ${quando.toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', dateStyle: 'short', timeStyle: 'short' })}: ${String(texto).trim()}`, atendente);
         return responder(res, 200, r);
       }
       if (rota === 'GET /api/busca') {
