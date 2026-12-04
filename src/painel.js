@@ -403,7 +403,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       const emHttps = Boolean(req.socket.encrypted);
       seg.cabecalhos(res, emHttps);
       // 1) Só rede privada (e só as faixas configuradas); internet nunca
-      if (!local && (!rede.ativo || !seg.ipPermitido(ip, rede.ips))) { avisarIp(ip, 'IP fora da rede permitida'); res.writeHead(403); return res.end(); }
+      if (!local && (!rede.ativo || !seg.ipPermitido(ip, rede.ips, rede.ipsExtras || []))) { avisarIp(ip, 'IP fora da rede permitida'); res.writeHead(403); return res.end(); }
       // 2) Pela rede, só com HTTPS (tudo criptografado)
       if (!local && !emHttps) { res.writeHead(403); return res.end(); }
       // 3) Limite de pedidos por computador (excesso / ataque): segura e, se insistir, bloqueia o IP por um tempo

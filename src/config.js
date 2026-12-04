@@ -123,6 +123,8 @@ module.exports = {
     porta: num(process.env.PAINEL_REDE_PORTA, 3443),
     // Faixas de IP que podem abrir o painel (vazio = qualquer IP de rede privada). Ex.: 192.168.0.0/24,192.168.0.50
     ips: lista(process.env.PAINEL_IPS),
+    // IPs/faixas a mais, liberados um a um (ex.: computador na rede interna do provedor, 100.64.x a 100.127.x)
+    ipsExtras: lista(process.env.PAINEL_IPS_EXTRAS),
     // Pedidos por minuto por computador antes de segurar (contra excesso de acessos / ataque)
     limite: num(process.env.PAINEL_LIMITE, 600),
   },

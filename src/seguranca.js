@@ -37,8 +37,13 @@ function casaFaixa(ip, faixa) {
 }
 // Só redes privadas (nunca internet): 10.x, 172.16-31.x, 192.168.x e o próprio computador
 const REDES_PRIVADAS = ['127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'];
-function ipPermitido(ip, lista) {
+// Faixa compartilhada de provedor (CGNAT, 100.64.0.0/10): não existe na internet, mas também não é
+// "rede de escritório". Só entra quando o IP/faixa for liberado um a um em PAINEL_IPS_EXTRAS.
+const REDE_PROVEDOR = '100.64.0.0/10';
+function ipPermitido(ip, lista, extras = []) {
   if (ehLocal(ip)) return true;
+  // Liberados um a um (rede interna do provedor): nunca IP público
+  if (extras.length && extras.some((f) => casaFaixa(ip, f)) && [...REDES_PRIVADAS, REDE_PROVEDOR].some((r) => casaFaixa(ip, r))) return true;
   const faixas = lista && lista.length ? lista : REDES_PRIVADAS;
   // Mesmo configurando faixas, IP público nunca entra
   return REDES_PRIVADAS.some((r) => casaFaixa(ip, r)) && faixas.some((f) => casaFaixa(ip, f));
