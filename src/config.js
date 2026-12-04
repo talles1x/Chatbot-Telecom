@@ -127,6 +127,8 @@ module.exports = {
     ips: listaIps(process.env.PAINEL_IPS),
     // IPs/faixas a mais, liberados um a um (ex.: computador na rede interna do provedor, 100.64.x a 100.127.x)
     ipsExtras: listaIps(process.env.PAINEL_IPS_EXTRAS),
+    // Endereços que abrem o painel e não são deste computador (ex.: IP do roteador que redireciona a porta)
+    enderecos: listaIps(process.env.PAINEL_ENDERECOS),
     // Pedidos por minuto por computador antes de segurar (contra excesso de acessos / ataque)
     limite: num(process.env.PAINEL_LIMITE, 600),
   },

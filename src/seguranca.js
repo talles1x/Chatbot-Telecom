@@ -164,7 +164,9 @@ function gerarCertificado(ca, ips) {
 }
 
 // CA salva (ou nova); certificado do servidor refeito se não existir, vencer, mudar o IP ou não for da CA
-function certificado(log = console.log) {
+// enderecosExtras: IPs pelos quais o painel é aberto que não são do próprio computador
+// (ex.: IP do roteador com a porta redirecionada para este PC)
+function certificado(log = console.log, enderecosExtras = []) {
   const arq = (n) => path.join(PASTA, n);
   fs.mkdirSync(PASTA, { recursive: true });
   const { ips, nome } = enderecosDaMaquina();
@@ -184,7 +186,8 @@ function certificado(log = console.log) {
     try { fs.unlinkSync(arq('painel-cert.pem')); } catch {}
     log('[segurança] certificado local do painel (CA) criado: instale em cada computador para o navegador confiar');
   }
-  const todosIps = ['127.0.0.1', ...ips];
+  const extras = enderecosExtras.filter((ip) => ipParaNumero(ip) !== null && (ipPermitido(ip) || casaFaixa(ip, '100.64.0.0/10')));
+  const todosIps = [...new Set(['127.0.0.1', ...ips, ...extras])];
   const caX = new crypto.X509Certificate(ca.cert);
   try {
     if (fs.existsSync(arq('painel-cert.pem')) && fs.existsSync(arq('painel-chave.pem'))) {

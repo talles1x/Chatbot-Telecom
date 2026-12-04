@@ -391,7 +391,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
   // Endereços aceitos no cabeçalho Host (evita "DNS rebinding": site de fora apontando para o painel)
   let enderecos = seg.enderecosDaMaquina();
   setInterval(() => { enderecos = seg.enderecosDaMaquina(); }, 5 * 60000).unref();
-  const hostAceito = (host, local) => ['localhost', '127.0.0.1'].includes(host) || (!local && rede.ativo && (enderecos.ips.includes(host) || host === enderecos.nome || host === `${enderecos.nome}.local`));
+  const hostAceito = (host, local) => ['localhost', '127.0.0.1'].includes(host) || (!local && rede.ativo && (enderecos.ips.includes(host) || (rede.enderecos || []).includes(host) || host === enderecos.nome || host === `${enderecos.nome}.local`));
   const sseAbertas = new Map(); // ip -> quantas conexões ao vivo
   const avisosIp = new Map();
   const avisarIp = (ip, motivo) => { if (Date.now() - (avisosIp.get(ip + motivo) || 0) > 600000) { avisosIp.set(ip + motivo, Date.now()); registrar(`[segurança] acesso recusado de ${ip}: ${motivo}`); } };
@@ -846,7 +846,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
   // Painel na rede interna: servidor HTTPS separado, com certificado gerado neste computador
   if (rede.ativo) {
     try {
-      const c = seg.certificado(registrar);
+      const c = seg.certificado(registrar, rede.enderecos || []);
       certRede = c;
       // Instalador do certificado também na pasta do bot (para rodar neste computador)
       try { fs.writeFileSync(path.join(__dirname, '..', 'instalar-certificado.bat'), seg.instaladorCA(c.ca)); } catch {}
