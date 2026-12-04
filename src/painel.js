@@ -351,6 +351,8 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
   // ---------- Login (usuário e senha por atendente) ----------
   const rede = cfg.painelRede || { ativo: false };
   let certRede = null;
+  // Consultas a dados de clientes (SGP e busca no histórico): até 40 por minuto por atendente (impede "varrer" a base)
+  const limitadorConsultas = seg.criarLimitador({ porMinuto: 40, bloqueioMin: 5, log: registrar });
   const login = criarLogin({ senhaForte: () => rede.ativo });
   const limitador = seg.criarLimitador({ porMinuto: rede.limite || 600, log: registrar });
   const COOKIE = 'painel_sessao';
@@ -370,7 +372,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
     const maximo = ROTAS_GRANDES.has(String(req.url || '').split('?')[0]) ? 25e6 : 2e6;
     let t = '';
     req.on('data', (c) => { t += c; if (t.length > maximo) { falha(new Error('pedido grande demais')); req.destroy(); } });
-    req.on('end', () => { try { ok(t ? JSON.parse(t) : {}); } catch (e) { falha(e); } });
+    req.on('end', () => { try { ok(t ? seg.jsonSeguro(t) : {}); } catch (e) { falha(e); } });
   });
 
   // Endereços aceitos no cabeçalho Host (evita "DNS rebinding": site de fora apontando para o painel)
@@ -398,7 +400,12 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       if (!hostAceito(host, local)) return responder(res, 403, { erro: 'endereço não reconhecido' });
       const url = new URL(req.url, 'http://localhost');
       const rota = `${req.method} ${url.pathname}`;
-      // 5) Pedidos que mudam algo: só da própria página do painel (contra sites de fora mandando comandos)
+      // 5) Parâmetros do endereço conferidos (formato e tamanho): nada de código, caminho de arquivo ou texto gigante
+      const invalido = seg.parametroInvalido(url.searchParams);
+      if (invalido) { avisarIp(ip, `parâmetro inválido (${invalido})`); return responder(res, 400, { erro: 'pedido inválido' }); }
+      // Dados de clientes não ficam guardados no cache do navegador (computador compartilhado)
+      if (url.pathname.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
+      // 6) Pedidos que mudam algo: só da própria página do painel (contra sites de fora mandando comandos)
       if (req.method === 'POST') {
         if (req.headers['x-painel'] !== '1') return responder(res, 403, { erro: 'pedido sem a marca do painel' });
         const origem = String(req.headers.origin || '');
@@ -567,6 +574,13 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         return responder(res, 200, { notas: atendimento.notasDe(id) });
       }
       if (rota === 'GET /api/ficha') {
+        // Consulta manual por CPF/CNPJ no SGP: fica registrada (quem consultou) e tem limite por atendente
+        const docBusca = url.searchParams.get('doc');
+        if (docBusca) {
+          const quem = eu || (local ? 'computador do bot' : ip);
+          if (!limitadorConsultas.permitir(`ficha:${quem}`)) return responder(res, 429, { erro: 'muitas consultas seguidas no SGP, espere um minuto' });
+          registrar(`[auditoria] ${quem} consultou um CPF/CNPJ no SGP (…${String(docBusca).replace(/\D/g, '').slice(-3)})`);
+        }
         return responder(res, 200, await ficha(url.searchParams.get('id'), url.searchParams.get('doc')).catch((e) => ({ encontrado: false, erro: e.message })));
       }
       // Ações do atendente na ficha (cliente já identificado)
@@ -708,6 +722,8 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         return responder(res, 200, r);
       }
       if (rota === 'GET /api/busca') {
+        const quem = eu || (local ? 'computador do bot' : ip);
+        if (!limitadorConsultas.permitir(`busca:${quem}`)) return responder(res, 429, { erro: 'muitas buscas seguidas, espere um minuto' });
         const achados = atendimento.buscar(url.searchParams.get('q') || '');
         return responder(res, 200, achados.map((a) => ({ ...a, nome: nomes.get(a.chatId) || '' })));
       }
