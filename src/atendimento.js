@@ -275,6 +275,8 @@ function criarAtendimento({ aoMudar = () => {} } = {}) {
         notas: [1, 2, 3, 4, 5].map((n) => avaliados.filter((t) => t.nota === n).length),
         porAtendente: Object.entries(notaPorAtendente).map(([nome, ts]) => ({ nome, media: mediaNota(ts), respostas: ts.length })).sort((a, b) => b.media - a.media),
         comentarios: avaliados.filter((t) => t.comentario).slice(-30).reverse().map((t) => ({ nota: t.nota, comentario: t.comentario, nome: t.nome || (dados.nomesSgp || {})[t.chatId] || '', atendente: t.atendente || '', em: t.avaliadoEm, chatId: t.chatId })),
+        // Todas as avaliações do período (mais recentes primeiro), para abrir a conversa de quem avaliou
+        avaliacoes: avaliados.slice(-300).reverse().map((t) => ({ nota: t.nota, comentario: t.comentario || '', nome: t.nome || (dados.nomesSgp || {})[t.chatId] || '', numero: t.numero || '', atendente: t.atendente || '', em: t.avaliadoEm || t.encerradoEm, chatId: t.chatId, protocolo: t.protocolo, motivo: t.motivo || '' })),
       },
       dias,
       total: lista.length,
