@@ -477,9 +477,9 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         });
       }
       if (rota === 'GET /api/eventos') {
-        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
-        // Até 6 conexões ao vivo por computador
+        // Até 6 conexões ao vivo por computador (conferido antes de abrir)
         if ((sseAbertas.get(ip) || 0) >= 6) { res.writeHead(429); return res.end(); }
+        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
         sseAbertas.set(ip, (sseAbertas.get(ip) || 0) + 1);
         req.on('close', () => sseAbertas.set(ip, Math.max(0, (sseAbertas.get(ip) || 1) - 1)));
         res.write('retry: 3000\n\n');
@@ -789,12 +789,16 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       return responder(res, 404, { erro: 'não encontrado' });
     } catch (e) {
       if (res.headersSent) return res.end();
+      // Pedido malformado (JSON quebrado, grande ou aninhado demais): 400 sem detalhes internos
+      if (e instanceof SyntaxError || /pedido (inválido|grande demais)/.test(e.message)) return responder(res, 400, { erro: 'pedido inválido' });
       return responder(res, 500, { erro: e.message });
     }
   }
   // Tempo máximo para mandar o pedido (contra conexões lentas que prendem o servidor)
   const endurecer = (s) => { s.headersTimeout = 15000; s.requestTimeout = 120000; s.keepAliveTimeout = 5000; s.maxHeadersCount = 60; s.maxConnections = 300; return s; };
-  const servidor = endurecer(http.createServer(tratar));
+  // Confere a cada 2 s as conexões que estouraram o tempo (o padrão do Node é 30 s): conexão lenta cai rápido
+  const OPC_SERVIDOR = { connectionsCheckingInterval: 2000 };
+  const servidor = endurecer(http.createServer(OPC_SERVIDOR, tratar));
   // Painel na rede interna: servidor HTTPS separado, com certificado gerado neste computador
   if (rede.ativo) {
     try {
@@ -802,7 +806,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       certRede = c;
       // Instalador do certificado também na pasta do bot (para rodar neste computador)
       try { fs.writeFileSync(path.join(__dirname, '..', 'instalar-certificado.bat'), seg.instaladorCA(c.ca)); } catch {}
-      const servidorRede = endurecer(https.createServer({ key: c.key, cert: c.cert, minVersion: 'TLSv1.2' }, tratar));
+      const servidorRede = endurecer(https.createServer({ ...OPC_SERVIDOR, key: c.key, cert: c.cert, minVersion: 'TLSv1.2', handshakeTimeout: 10000 }, tratar));
       servidorRede.on('error', (e) => registrar(`[painel] não abriu o acesso pela rede na porta ${rede.porta}: ${e.message}`));
       servidorRede.on('tlsClientError', () => {});
       servidorRede.listen(rede.porta, '0.0.0.0', () => {
