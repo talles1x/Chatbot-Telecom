@@ -650,7 +650,8 @@ client.on('message_create', async (msg) => {
     const fim = atendimento.encerrar(chatId, 'atendente encerrou');
     encerradoEm.set(chatId, Date.now());
     // Atendente de verdade respondeu: pergunta a nota do atendimento
-    if (fim && fim.primeiraRespostaEm) setTimeout(() => naFila(chatId, () => fluxo.pesquisar(chatId)), 5000);
+    // (só quando um atendente identificado assumiu: a nota é dele, não do bot)
+    if (fim && fim.primeiraRespostaEm && fim.atendente) setTimeout(() => naFila(chatId, () => fluxo.pesquisar(chatId, fim.atendente)), 5000);
     if (comando.startsWith('#')) await msg.delete(true).catch(() => {});
     registrar(`[atendimento encerrado] ${numeroDe(chatId)} - bot religado para esse cliente (mensagem: "${resumo(ocultarDocs(msg.body), 80)}")`);
     return;

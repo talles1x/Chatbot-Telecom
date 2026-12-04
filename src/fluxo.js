@@ -455,15 +455,17 @@ function criarFluxo({
   }
 
   // ---------- Pesquisa de satisfação ----------
-  async function pesquisar(chatId) {
-    if (!cfg.pesquisa || estaPausado(chatId)) return;
+  // A nota é do ATENDENTE (pessoa), não do bot: só vai quando um atendente assumiu e conversou
+  async function pesquisar(chatId, nomeAtendente = '') {
+    if (!cfg.pesquisa || estaPausado(chatId) || !String(nomeAtendente).trim()) return;
     if ((await ehTecnico(chatId)) || (await ehEquipe(chatId))) return;
     const s = novaSessao(chatId);
     s.etapa = 'pesquisa';
     s.pesquisaEm = Date.now();
     salvarSessoes();
     registrar(`[pesquisa] ${chatId}: pesquisa de satisfação enviada`);
-    await perguntar(chatId, '⭐ *Como foi seu atendimento hoje?*\nResponda com uma nota de *1 a 5*. Leva só um segundo e ajuda a gente a melhorar! 💙', OP.pesquisa);
+    const quem = String(nomeAtendente).trim().split(/\s+/)[0];
+    await perguntar(chatId, `⭐ *Como foi o seu atendimento com ${quem}?*\nResponda com uma nota de *1 a 5* para o atendimento que ${quem} fez agora. Leva só um segundo e ajuda a gente a melhorar! 💙`, OP.pesquisa);
   }
   function notaDe(texto) {
     const bruto = String(texto || '');

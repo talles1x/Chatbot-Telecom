@@ -265,7 +265,8 @@ function criarAtendimento({ aoMudar = () => {} } = {}) {
     for (const t of lista) { const m = t.motivo || 'outro'; porMotivo[m] = (porMotivo[m] || 0) + 1; }
     const primeiras = lista.filter((t) => t.primeiraRespostaEm).map((t) => t.primeiraRespostaEm - t.abertoEm);
     // Satisfação (pesquisa de 1 a 5 depois do atendimento)
-    const avaliados = lista.filter((t) => t.nota);
+    // Só conta nota de atendimento feito por um atendente (nunca nota do bot)
+    const avaliados = lista.filter((t) => t.nota && t.atendente);
     const mediaNota = (ts) => (ts.length ? Math.round((ts.reduce((a, t) => a + t.nota, 0) / ts.length) * 10) / 10 : null);
     const notaPorAtendente = {};
     for (const t of avaliados) { const a = t.atendente || 'Sem atendente definido'; (notaPorAtendente[a] = notaPorAtendente[a] || []).push(t); }
