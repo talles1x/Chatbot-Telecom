@@ -259,6 +259,32 @@ function criarLimitador({ porMinuto = 600, bloqueioMin = 10, log = console.log }
   };
 }
 
+// ---------- Entrada segura ----------
+// JSON sem chaves que alteram objetos internos do JavaScript (__proto__, constructor, prototype)
+// e sem aninhamento exagerado.
+function jsonSeguro(texto) {
+  const obj = JSON.parse(texto, (k, v) => (k === '__proto__' || k === 'constructor' || k === 'prototype' ? undefined : v));
+  const fundo = (o, n) => { if (n > 12) throw new Error('pedido inválido'); if (o && typeof o === 'object') for (const v of Object.values(o)) fundo(v, n + 1); };
+  fundo(obj, 0);
+  return obj;
+}
+// Parâmetros do endereço: tamanho máximo, sem caracteres de controle, e formato certo nos conhecidos.
+// O painel não usa banco SQL (os dados ficam em arquivos), e o SGP recebe os valores como dados,
+// nunca como comando; mesmo assim, recusa o que não tem cara do esperado.
+const FORMATOS = {
+  id: /^[\w.@:+-]{1,120}$/, // conversa ou mensagem do WhatsApp (5583...@c.us, ...@lid, true_..._ABC)
+  doc: /^[\d.\-/ ]{0,20}$/, // CPF/CNPJ
+  dias: /^\d{1,3}$/, caixa: /^\d{1,2}$/, data: /^\d{4}-\d{2}-\d{2}$/,
+  atendente: /^[\p{L}\p{N} .'-]{0,40}$/u,
+};
+function parametroInvalido(params) {
+  for (const [k, v] of params) {
+    if (v.length > 300 || /[\u0000-\u001f\u007f]/.test(v)) return k;
+    if (FORMATOS[k] && v !== '' && !FORMATOS[k].test(v)) return k;
+  }
+  return null;
+}
+
 // ---------- Cabeçalhos de proteção do navegador ----------
 function cabecalhos(res, https) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -275,4 +301,4 @@ function cabecalhos(res, https) {
   if (https) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
 }
 
-module.exports = { limparIp, ehLocal, ipPermitido, casaFaixa, enderecosDaMaquina, certificado, instaladorCA, criarLimitador, cabecalhos, REDES_PRIVADAS };
+module.exports = { jsonSeguro, parametroInvalido, limparIp, ehLocal, ipPermitido, casaFaixa, enderecosDaMaquina, certificado, instaladorCA, criarLimitador, cabecalhos, REDES_PRIVADAS };
