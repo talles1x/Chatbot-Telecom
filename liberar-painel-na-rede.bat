@@ -10,15 +10,20 @@ if errorlevel 1 (
 )
 set PORTA=3443
 for /f "tokens=2 delims==" %%a in ('findstr /b /c:"PAINEL_REDE_PORTA=" "%~dp0.env" 2^>nul') do set PORTA=%%a
+set EXTRAS=
+for /f "tokens=2 delims==" %%a in ('findstr /b /c:"PAINEL_IPS_EXTRAS=" "%~dp0.env" 2^>nul') do set EXTRAS=%%a
+set REMOTOS=localsubnet
+if not "%EXTRAS%"=="" set REMOTOS=localsubnet,%EXTRAS%
 netsh advfirewall firewall delete rule name="Chatbot Painel (rede interna)" >nul 2>&1
 netsh advfirewall firewall delete rule name="Chatbot Painel (bloqueio fora da rede)" >nul 2>&1
 netsh advfirewall firewall delete rule name="Chatbot Painel (somente este PC)" >nul 2>&1
-netsh advfirewall firewall add rule name="Chatbot Painel (rede interna)" dir=in action=allow protocol=TCP localport=%PORTA% remoteip=localsubnet profile=private,domain >nul
+netsh advfirewall firewall add rule name="Chatbot Painel (rede interna)" dir=in action=allow protocol=TCP localport=%PORTA% remoteip=%REMOTOS% profile=private,domain >nul
 netsh advfirewall firewall add rule name="Chatbot Painel (bloqueio fora da rede)" dir=in action=block protocol=TCP localport=%PORTA% profile=public >nul
 netsh advfirewall firewall add rule name="Chatbot Painel (somente este PC)" dir=in action=block protocol=TCP localport=3210 >nul
 echo.
 echo Pronto! Firewall configurado:
 echo  - Porta %PORTA% (HTTPS) liberada so para a rede interna do escritorio
+if not "%EXTRAS%"=="" echo  - Tambem liberado: %EXTRAS%
 echo  - Bloqueada em redes publicas e para a internet
 echo  - Porta 3210 so funciona neste computador
 echo.
