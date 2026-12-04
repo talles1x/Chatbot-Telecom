@@ -465,45 +465,62 @@ function criarFluxo({
     salvarSessoes();
     registrar(`[pesquisa] ${chatId}: pesquisa de satisfação enviada`);
     const quem = String(nomeAtendente).trim().split(/\s+/)[0];
-    await perguntar(chatId, `⭐ *Como foi o seu atendimento com ${quem}?*\nResponda com uma nota de *1 a 5* para o atendimento que ${quem} fez agora. Leva só um segundo e ajuda a gente a melhorar! 💙`, OP.pesquisa);
+    await perguntar(chatId, `⭐ *Como foi o seu atendimento com ${quem}?*\nResponda com uma nota de *1 a 5*. Leva só um segundo e ajuda a gente a melhorar! 💙\n\n✍️ Se quiser, escreva junto o que achou. Ex.: *5 resolveu rápido* ou *3 demorou pra responder*`, OP.pesquisa);
   }
+  // Lê a nota e, se veio junto, o comentário ("5 muito rápido", "3, demorou pra responder", "⭐⭐⭐⭐ bom")
   function notaDe(texto) {
-    const bruto = String(texto || '');
+    const bruto = String(texto || '').trim();
     const v = bruto.match(/^nota([1-5])$/);
-    if (v) return Number(v[1]);
+    if (v) return { nota: Number(v[1]), resto: '' };
     const estrelas = (bruto.match(/⭐/g) || []).length;
-    if (estrelas >= 1 && estrelas <= 5 && !/\d/.test(bruto)) return estrelas;
+    if (estrelas >= 1 && estrelas <= 5 && !/\d/.test(bruto)) return { nota: estrelas, resto: bruto.replace(/⭐/g, '').trim() };
     const t = u.normalizar(bruto);
-    const n = t.match(/^(?:nota\s*)?([1-5])(?:\s*(?:estrelas?|de 5|\/5))?\b/) || t.match(/^(?:dou|daria|vale|e)\s*(?:um|uma|nota)?\s*([1-5])\b/);
-    if (n && t.split(' ').length <= 6) return Number(n[1]);
-    if (/^(otimo|excelente|perfeito|maravilhoso|nota (dez|10)|10|top|muito bom|show)\b/.test(t)) return 5;
-    if (/^(bom|boa|gostei|legal)\b/.test(t)) return 4;
-    if (/^(regular|mais ou menos|razoavel|ok)\b/.test(t)) return 3;
-    if (/^(ruim|demorado|demorou)\b/.test(t)) return 2;
-    if (/^(pessimo|horrivel|muito ruim)\b/.test(t)) return 1;
+    // Número no começo: "5", "nota 4", "4 estrelas", "dou 5", e o que vier depois é comentário
+    const n = bruto.match(/^\s*(?:nota\s*|dou\s*(?:um|uma|nota)?\s*|daria\s*(?:um|uma)?\s*)?([1-5])(?![\d,.]\d)(?:\s*(?:estrelas?|de\s*5|\/\s*5))?\s*[-–—,.:!;)]*\s*([\s\S]*)$/i);
+    if (n) return { nota: Number(n[1]), resto: n[2].trim() };
+    const palavras = [
+      [5, /^(otimo|excelente|perfeito|maravilhoso|nota (dez|10)|10|top|muito bom|show)\b/],
+      [4, /^(bom|boa|gostei|legal)\b/], [3, /^(regular|mais ou menos|razoavel|ok)\b/],
+      [2, /^(ruim|demorado|demorou)\b/], [1, /^(pessimo|horrivel|muito ruim)\b/],
+    ];
+    for (const [nota, re] of palavras) if (re.test(t)) return { nota, resto: t.split(' ').length > 2 ? bruto : '' };
     return null;
   }
+  const comentarioValido = (t) => String(t || '').replace(/[^\p{L}\p{N}]/gu, '').length >= 4;
   async function etapaPesquisa(chatId, s, texto, { naoTexto, audioFalhou }) {
     if (s.etapa === 'pesquisa_coment') {
       sessoes.delete(chatId);
-      if (naoTexto || audioFalhou || !String(texto || '').trim()) return 'nao_era_nota';
-      aoAvaliar(chatId, { nota: s.nota, comentario: String(texto).trim().slice(0, 500) });
+      const t = String(texto || '').trim();
+      if (naoTexto || audioFalhou || !t) return 'nao_era_nota';
+      // Comentário opcional (nota 4 ou 5): pedido, agradecimento ou outro assunto não vira comentário
+      if (s.comentOpcional && (ent.detectarIntencao(t) || ent.querAtendente(t) || ent.ehAgradecimento(t) || ent.ehCumprimento(t) || !comentarioValido(t))) {
+        if (ent.ehAgradecimento(t)) return undefined; // "obrigado": encerra sem mandar mais nada
+        return 'nao_era_nota';
+      }
+      aoAvaliar(chatId, { nota: s.nota, comentario: t.slice(0, 500) });
       registrar(`[pesquisa] ${chatId}: comentário recebido`);
-      return enviar(chatId, 'Muito obrigado por contar pra gente 🙏 Sua mensagem vai direto para a equipe.');
+      await enviar(chatId, 'Recebido! 🙏 Obrigado por contar pra gente: seu comentário vai direto para a equipe.');
+      // Nota baixa e já pedindo algo ("quero falar com alguém"): segue o atendimento normal
+      if (!s.comentOpcional && (ent.querAtendente(t) || ent.detectarIntencao(t))) return 'nao_era_nota';
+      return undefined;
     }
-    const nota = naoTexto || audioFalhou ? null : notaDe(texto);
-    if (!nota) return 'nao_era_nota';
-    aoAvaliar(chatId, { nota });
-    registrar(`[pesquisa] ${chatId}: nota ${nota}`);
-    if (nota <= 3) {
-      s.etapa = 'pesquisa_coment';
-      s.nota = nota;
-      s.visto = Date.now();
-      salvarSessoes();
-      return enviar(chatId, 'Obrigado pela sinceridade. 🙏 O que a gente pode melhorar? Pode escrever ou mandar um áudio.');
+    const lido = naoTexto || audioFalhou ? null : notaDe(texto);
+    if (!lido) return 'nao_era_nota';
+    const { nota } = lido;
+    const comentario = comentarioValido(lido.resto) ? lido.resto.slice(0, 500) : '';
+    aoAvaliar(chatId, { nota, comentario });
+    registrar(`[pesquisa] ${chatId}: nota ${nota}${comentario ? ' com comentário' : ''}`);
+    if (comentario) {
+      sessoes.delete(chatId);
+      return enviar(chatId, nota >= 4 ? `Obrigado pela nota ${nota} e pelo comentário! 💙 Conte sempre com a gente.` : 'Obrigado pela nota e por explicar o que aconteceu. 🙏 Sua mensagem vai direto para a equipe.');
     }
-    sessoes.delete(chatId);
-    return enviar(chatId, nota === 5 ? 'Que bom! Obrigado pela nota 5 ⭐ Conte sempre com a gente! 💙' : 'Obrigado pela avaliação! 😊 Conte sempre com a gente.');
+    s.etapa = 'pesquisa_coment';
+    s.nota = nota;
+    s.comentOpcional = nota >= 4;
+    s.visto = Date.now();
+    salvarSessoes();
+    if (nota <= 3) return enviar(chatId, 'Obrigado pela sinceridade. 🙏\n\n✍️ *Conta pra gente o que não foi bom?* É só escrever aqui embaixo ou mandar um áudio. Sua resposta vai direto para a equipe.');
+    return enviar(chatId, `${nota === 5 ? 'Que bom! Obrigado pela nota 5 ⭐' : 'Obrigado pela avaliação! 😊'}\n\n✍️ Quer deixar um comentário? É só escrever aqui embaixo o que achou _(opcional)_.`);
   }
 
   function novaSessao(chatId) {
