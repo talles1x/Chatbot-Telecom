@@ -84,6 +84,7 @@ function lerContratos(r) {
     id: primeiro(c, ['contratoId', 'contrato', 'id', 'contrato_id']),
     clienteId: primeiro(c, ['clienteId', 'cliente_id', 'idCliente', 'cliente.id']),
     nome: primeiro(c, ['razaoSocial', 'nome', 'cliente.nome', 'clienteNome']) || '',
+    doc: u.soDigitos(primeiro(c, ['cpfCnpj', 'cpfcnpj', 'clienteCpfcnpj', 'cpf_cnpj']) || ''), // para achar os outros contratos do titular
     status: primeiro(c, ['contratoStatusDisplay', 'status_display', 'statusDisplay', 'status']) || '',
     endereco: extrairEndereco(c),
     referencia: extrairReferencia(c),
@@ -262,23 +263,38 @@ async function titulosPagos(dataISO) {
 // ---------- Abrir chamado (ocorrência + ordem de serviço) ----------
 // Retorna { ok, protocolo, mensagem }
 // responsavel = usuário (username) do técnico no SGP que fica como responsável da O.S. e da ocorrência
-async function criarChamado(contrato, conteudo, { contatoNome, contatoTelefone, responsavel, auxiliares = [] } = {}) {
+// agendamento = data/hora da visita (padrão: agora). Sem ela a ocorrência não aparece na caixa dos técnicos.
+async function criarChamado(contrato, conteudo, { contatoNome, contatoTelefone, responsavel, auxiliares = [], agendamento = new Date() } = {}) {
   if (cfg.sgp.mock) return { ok: true, protocolo: '2026110300001', mensagem: '' };
   const dados = { contrato: Number(contrato) || contrato, conteudo, conteudolimpo: 1 };
+  // Data de agendamento no horário local (o SGP guarda sem fuso). Vai nos nomes de campo que o SGP usa
+  // na ocorrência e na O.S.; os que ele não conhecer são ignorados.
+  const local = new Date(agendamento.getTime() - 3 * 3600000).toISOString().slice(0, 19).replace('T', ' ');
+  for (const campo of ['data_agendamento', 'dataagendamento', 'agendamento', 'os_data_agendamento', 'data_agendamento_os']) dados[campo] = local;
   if (contatoNome) dados.contato_nome = contatoNome;
   if (contatoTelefone) dados.contato_telefone = contatoTelefone;
   if (responsavel) {
     dados.responsavel = responsavel; // técnico responsável da ordem de serviço
     dados.responsaveloc = responsavel; // responsável da ocorrência
   }
-  if (auxiliares.length) dados.tecnicos = auxiliares; // técnicos auxiliares da O.S. (usuários do SGP)
+  if (auxiliares.length) { dados.tecnicos = auxiliares; dados.tecnicos_auxiliares = auxiliares; } // técnicos auxiliares da O.S.
   const r = await post('/api/ura/chamado/', dados);
   const status = primeiro(r, ['status', 'sucesso', 'success']);
-  return {
+  const resultado = {
     ok: status === 1 || status === '1' || status === true,
     protocolo: primeiro(r, ['protocolo', 'protocolo_id', 'ocorrencia']),
     mensagem: primeiro(r, ['msg', 'mensagem', 'message']) || '',
   };
+  // Confere se a data de agendamento ficou gravada na ocorrência (sem ela, não aparece para os técnicos)
+  if (resultado.ok) {
+    try {
+      const l = await post('/api/ura/ocorrencia/list/', { contrato: Number(contrato) || contrato, limit: 5 });
+      const lista = primeiro(l, ['ocorrencias', 'dados']) || [];
+      const nova = (Array.isArray(lista) ? lista : [lista]).find((o) => !resultado.protocolo || String(o.numero) === String(resultado.protocolo)) || (Array.isArray(lista) ? lista[0] : null);
+      if (nova && !nova.data_agendamento) resultado.semAgendamento = true;
+    } catch {}
+  }
+  return resultado;
 }
 
 // Ocorrências ainda abertas de um contrato (para avisar antes de abrir outra igual)
