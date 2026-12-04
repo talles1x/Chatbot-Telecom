@@ -47,10 +47,13 @@ function ipPermitido(ip, lista) {
 // IPs e nome deste computador na rede (vão no certificado e na lista de endereços aceitos)
 function enderecosDaMaquina() {
   const ips = [];
-  for (const lista of Object.values(os.networkInterfaces())) {
-    for (const i of lista || []) if (i.family === 'IPv4' && !i.internal && ipPermitido(i.address)) ips.push(i.address);
+  const virtuais = [];
+  for (const [placa, lista] of Object.entries(os.networkInterfaces())) {
+    // Placas virtuais (WSL, Hyper-V, VirtualBox, VMware, Docker) não são a rede do escritório: ficam por último
+    const virtual = /vethernet|wsl|hyper-v|virtualbox|vmware|docker|vbox|loopback/i.test(placa);
+    for (const i of lista || []) if (i.family === 'IPv4' && !i.internal && ipPermitido(i.address)) (virtual ? virtuais : ips).push(i.address);
   }
-  return { ips: [...new Set(ips)], nome: os.hostname().toLowerCase() };
+  return { ips: [...new Set([...ips, ...virtuais])], principais: [...new Set(ips)], nome: os.hostname().toLowerCase() };
 }
 
 // ---------- Certificado HTTPS próprio (autoassinado), gerado no próprio computador ----------
@@ -87,54 +90,134 @@ const der = {
   octeto(buf) { return der.tlv(0x04, buf); },
   explicito(n, buf) { return der.tlv(0xa0 + n, buf); },
 };
-function gerarCertificado(nomes, ips) {
-  const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
-  const algoritmo = der.seq(der.oid('1.2.840.113549.1.1.11'), Buffer.from([0x05, 0x00])); // sha256WithRSA
-  const nome = der.seq(der.set(der.seq(der.oid('2.5.4.3'), der.utf8('Painel do bot'))));
-  const agora = new Date(Date.now() - 86400000);
-  const fim = new Date(Date.now() + 825 * 86400000);
-  const san = Buffer.concat([
-    ...nomes.map((n) => der.tlv(0x82, Buffer.from(n))),
-    ...ips.map((ip) => der.tlv(0x87, Buffer.from(ip.split('.').map(Number)))),
-  ]);
-  const extensoes = der.explicito(3, der.seq(
-    der.seq(der.oid('2.5.29.17'), der.octeto(der.seq(san))), // nomes e IPs aceitos
-    der.seq(der.oid('2.5.29.19'), der.octeto(der.seq())), // não é autoridade certificadora
-    der.seq(der.oid('2.5.29.37'), der.octeto(der.seq(der.oid('1.3.6.1.5.5.7.3.1')))), // servidor web
-  ));
+const pemDe = (derBuf) => `-----BEGIN CERTIFICATE-----\n${derBuf.toString('base64').match(/.{1,64}/g).join('\n')}\n-----END CERTIFICATE-----\n`;
+const ALGORITMO = der.seq(der.oid('1.2.840.113549.1.1.11'), Buffer.from([0x05, 0x00])); // sha256WithRSA
+const nomeCN = (cn) => der.seq(der.set(der.seq(der.oid('2.5.4.3'), der.utf8(cn))));
+const extensao = (oid, valor, critica = false) => der.seq(der.oid(oid), ...(critica ? [Buffer.from([0x01, 0x01, 0xff])] : []), der.octeto(valor));
+const bitsUso = (byte, sobra) => der.tlv(0x03, Buffer.from([sobra, byte]));
+const idChave = (spki) => crypto.createHash('sha1').update(spki).digest();
+
+function assinar({ assunto, emissor, spki, extensoes, chaveEmissor, dias }) {
   const tbs = der.seq(
     der.explicito(0, der.int(Buffer.from([2]))),
     der.int(crypto.randomBytes(16)),
-    algoritmo, nome, der.seq(der.tempo(agora), der.tempo(fim)), nome,
-    publicKey.export({ type: 'spki', format: 'der' }),
-    extensoes,
+    ALGORITMO, emissor, der.seq(der.tempo(new Date(Date.now() - 86400000)), der.tempo(new Date(Date.now() + dias * 86400000))), assunto,
+    spki, der.explicito(3, der.seq(...extensoes)),
   );
-  const assinatura = crypto.sign('sha256', tbs, privateKey);
-  const cert = der.seq(tbs, algoritmo, der.bits(assinatura));
-  const pem = `-----BEGIN CERTIFICATE-----\n${cert.toString('base64').match(/.{1,64}/g).join('\n')}\n-----END CERTIFICATE-----\n`;
-  return { cert: pem, key: privateKey.export({ type: 'pkcs8', format: 'pem' }) };
+  return der.seq(tbs, ALGORITMO, der.bits(crypto.sign('sha256', tbs, chaveEmissor)));
 }
-// Usa o certificado salvo; gera outro se não existir, se venceu ou se o IP do computador mudou
+
+// Autoridade certificadora própria do painel (fica só neste computador). Instalada uma vez em cada PC do
+// escritório, faz o navegador confiar no painel (cadeado normal, sem "Não seguro").
+// Por segurança ela só vale para IPs de rede privada e "localhost" (restrição de nomes): mesmo que alguém
+// copiasse a chave, não serviria para imitar sites da internet.
+function gerarCA(nomeMaquina) {
+  const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const spki = publicKey.export({ type: 'spki', format: 'der' });
+  const faixa = (ip, mascara) => der.seq(der.tlv(0x87, Buffer.from([...ip, ...mascara])));
+  const permitidos = der.tlv(0xa0, Buffer.concat([
+    faixa([10, 0, 0, 0], [255, 0, 0, 0]), faixa([172, 16, 0, 0], [255, 240, 0, 0]),
+    faixa([192, 168, 0, 0], [255, 255, 0, 0]), faixa([127, 0, 0, 0], [255, 0, 0, 0]),
+    der.seq(der.tlv(0x82, Buffer.from('localhost'))),
+  ]));
+  const nome = nomeCN(`Painel do bot - certificado local (${nomeMaquina})`);
+  const cert = assinar({
+    assunto: nome, emissor: nome, spki, chaveEmissor: privateKey, dias: 3650,
+    extensoes: [
+      extensao('2.5.29.19', der.seq(Buffer.from([0x01, 0x01, 0xff]), der.int(Buffer.from([0]))), true), // é CA, sem CAs abaixo
+      extensao('2.5.29.15', bitsUso(0x06, 1), true), // só assina certificados
+      extensao('2.5.29.14', der.octeto(idChave(spki))),
+      extensao('2.5.29.30', der.seq(permitidos), true), // só IPs privados e localhost
+    ],
+  });
+  return { cert: pemDe(cert), key: privateKey.export({ type: 'pkcs8', format: 'pem' }) };
+}
+
+// Certificado do servidor (dura 397 dias, o máximo que os navegadores aceitam), assinado pela CA
+function gerarCertificado(ca, ips) {
+  const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const spki = publicKey.export({ type: 'spki', format: 'der' });
+  const caX = new crypto.X509Certificate(ca.cert);
+  const caSpki = caX.publicKey.export({ type: 'spki', format: 'der' });
+  const san = Buffer.concat([der.tlv(0x82, Buffer.from('localhost')), ...ips.map((ip) => der.tlv(0x87, Buffer.from(ip.split('.').map(Number))))]);
+  const cert = assinar({
+    assunto: nomeCN('Painel do bot'), emissor: der.seq(der.set(der.seq(der.oid('2.5.4.3'), der.utf8(caX.subject.replace(/^CN=/, ''))))),
+    spki, chaveEmissor: crypto.createPrivateKey(ca.key), dias: 397,
+    extensoes: [
+      extensao('2.5.29.17', der.seq(san)), // nomes e IPs aceitos
+      extensao('2.5.29.19', der.seq(), true), // não é autoridade certificadora
+      extensao('2.5.29.15', bitsUso(0xa0, 5), true), // assinatura + troca de chave
+      extensao('2.5.29.37', der.seq(der.oid('1.3.6.1.5.5.7.3.1'))), // servidor web
+      extensao('2.5.29.14', der.octeto(idChave(spki))),
+      extensao('2.5.29.35', der.seq(der.tlv(0x80, idChave(caSpki)))), // quem assinou
+    ],
+  });
+  return { cert: pemDe(cert), key: privateKey.export({ type: 'pkcs8', format: 'pem' }) };
+}
+
+// CA salva (ou nova); certificado do servidor refeito se não existir, vencer, mudar o IP ou não for da CA
 function certificado(log = console.log) {
-  const arqCert = path.join(PASTA, 'painel-cert.pem');
-  const arqChave = path.join(PASTA, 'painel-chave.pem');
+  const arq = (n) => path.join(PASTA, n);
+  fs.mkdirSync(PASTA, { recursive: true });
   const { ips, nome } = enderecosDaMaquina();
-  const nomes = [...new Set(['localhost', nome])];
-  const todosIps = ['127.0.0.1', ...ips];
+  let ca = null;
   try {
-    if (fs.existsSync(arqCert) && fs.existsSync(arqChave)) {
-      const cert = fs.readFileSync(arqCert, 'utf8');
+    if (fs.existsSync(arq('painel-ca.pem')) && fs.existsSync(arq('painel-ca-chave.pem'))) {
+      ca = { cert: fs.readFileSync(arq('painel-ca.pem'), 'utf8'), key: fs.readFileSync(arq('painel-ca-chave.pem'), 'utf8') };
+      if (new Date(new crypto.X509Certificate(ca.cert).validTo).getTime() < Date.now() + 30 * 86400000) ca = null;
+    }
+  } catch { ca = null; }
+  if (!ca) {
+    ca = gerarCA(nome);
+    fs.writeFileSync(arq('painel-ca-chave.pem'), ca.key, { mode: 0o600 });
+    fs.writeFileSync(arq('painel-ca.pem'), ca.cert);
+    try { fs.unlinkSync(arq('painel-cert.pem')); } catch {}
+    log('[segurança] certificado local do painel (CA) criado: instale em cada computador para o navegador confiar');
+  }
+  const todosIps = ['127.0.0.1', ...ips];
+  const caX = new crypto.X509Certificate(ca.cert);
+  try {
+    if (fs.existsSync(arq('painel-cert.pem')) && fs.existsSync(arq('painel-chave.pem'))) {
+      const cert = fs.readFileSync(arq('painel-cert.pem'), 'utf8');
       const x = new crypto.X509Certificate(cert);
       const cobre = todosIps.every((ip) => (x.subjectAltName || '').includes(`IP Address:${ip}`));
-      if (cobre && new Date(x.validTo).getTime() > Date.now() + 7 * 86400000) return { cert, key: fs.readFileSync(arqChave, 'utf8'), ips, nome };
+      if (cobre && x.verify(caX.publicKey) && new Date(x.validTo).getTime() > Date.now() + 15 * 86400000) {
+        return { cert, key: fs.readFileSync(arq('painel-chave.pem'), 'utf8'), ca: ca.cert, ips, nome };
+      }
     }
   } catch {}
-  const novo = gerarCertificado(nomes, todosIps);
-  fs.mkdirSync(PASTA, { recursive: true });
-  fs.writeFileSync(arqChave, novo.key, { mode: 0o600 });
-  fs.writeFileSync(arqCert, novo.cert);
-  log(`[segurança] certificado HTTPS do painel gerado para ${[...nomes, ...todosIps].join(', ')}`);
-  return { ...novo, ips, nome };
+  const novo = gerarCertificado(ca, todosIps);
+  fs.writeFileSync(arq('painel-chave.pem'), novo.key, { mode: 0o600 });
+  fs.writeFileSync(arq('painel-cert.pem'), novo.cert);
+  log(`[segurança] certificado HTTPS do painel gerado para ${['localhost', ...todosIps].join(', ')}`);
+  return { ...novo, ca: ca.cert, ips, nome };
+}
+
+// Instalador para Windows (rodar em cada PC do escritório): coloca a CA do painel nas "Autoridades de
+// Certificação Raiz Confiáveis". Depois disso Chrome e Edge mostram o cadeado normal.
+function instaladorCA(caPem) {
+  const b64 = new crypto.X509Certificate(caPem).raw.toString('base64');
+  return [
+    '@echo off',
+    'rem Instala o certificado do painel do bot neste computador (Chrome e Edge passam a confiar no painel).',
+    'rem O certificado so vale para enderecos de rede interna (IPs privados), nunca para sites da internet.',
+    'net session >nul 2>&1',
+    'if errorlevel 1 (',
+    '  echo Pedindo permissao de administrador...',
+    `  powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs"`,
+    '  exit /b',
+    ')',
+    `powershell -NoProfile -Command "[IO.File]::WriteAllBytes($env:TEMP + '\\painel-bot-ca.cer', [Convert]::FromBase64String('${b64}'))"`,
+    'certutil -addstore -f Root "%TEMP%\\painel-bot-ca.cer"',
+    'if errorlevel 1 (',
+    '  echo Nao consegui instalar o certificado.',
+    ') else (',
+    '  echo.',
+    '  echo Pronto! Feche e abra o navegador de novo: o painel vai aparecer com o cadeado de conexao segura.',
+    ')',
+    'del "%TEMP%\\painel-bot-ca.cer" >nul 2>&1',
+    'pause',
+  ].join('\r\n') + '\r\n';
 }
 
 // ---------- Limite de pedidos por IP (contra excesso de acessos / ataques na rede) ----------
@@ -192,4 +275,4 @@ function cabecalhos(res, https) {
   if (https) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
 }
 
-module.exports = { limparIp, ehLocal, ipPermitido, casaFaixa, enderecosDaMaquina, certificado, criarLimitador, cabecalhos, REDES_PRIVADAS };
+module.exports = { limparIp, ehLocal, ipPermitido, casaFaixa, enderecosDaMaquina, certificado, instaladorCA, criarLimitador, cabecalhos, REDES_PRIVADAS };
