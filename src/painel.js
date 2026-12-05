@@ -396,6 +396,26 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
   const avisosIp = new Map();
   const avisarIp = (ip, motivo) => { if (Date.now() - (avisosIp.get(ip + motivo) || 0) > 600000) { avisosIp.set(ip + motivo, Date.now()); registrar(`[segurança] acesso recusado de ${ip}: ${motivo}`); } };
 
+  // Acesso remoto: IPs liberados à mão em Configurações › Acesso remoto (só no computador do bot)
+  const ipsLib = seg.criarIpsLiberados(registrar);
+  // Últimos IPs recusados (para achar o IP de quem está tentando entrar e liberar com um clique)
+  const recusados = new Map();
+  const anotarRecusado = (ip) => {
+    const r = recusados.get(ip) || { ip, vezes: 0 };
+    r.vezes += 1; r.ultimo = Date.now();
+    recusados.delete(ip); recusados.set(ip, r);
+    while (recusados.size > 30) recusados.delete(recusados.keys().next().value);
+  };
+  // Atualiza a regra do firewall do Windows com os IPs liberados (só funciona se o bot rodar como administrador;
+  // se não, o liberar-painel-na-rede.bat faz isso). IPs já conferidos no formato, sem passar por shell.
+  function atualizarFirewall() {
+    return new Promise((ok) => {
+      if (process.platform !== 'win32' || !rede.ativo) return ok(false);
+      const remotos = ['localsubnet', ...(rede.ipsExtras || []).filter(seg.ipValido), ...ipsLib.lista()].join(',');
+      require('child_process').execFile('netsh', ['advfirewall', 'firewall', 'set', 'rule', 'name=Chatbot Painel (rede interna)', 'new', `remoteip=${remotos}`], { windowsHide: true, timeout: 15000 }, (e) => ok(!e));
+    });
+  }
+
   async function tratar(req, res) {
     try {
       const ip = seg.limparIp(req.socket.remoteAddress);
@@ -403,7 +423,16 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       const emHttps = Boolean(req.socket.encrypted);
       seg.cabecalhos(res, emHttps);
       // 1) Só rede privada (e só as faixas configuradas); internet nunca
-      if (!local && (!rede.ativo || !seg.ipPermitido(ip, rede.ips, rede.ipsExtras || []))) { avisarIp(ip, 'IP fora da rede permitida'); res.writeHead(403); return res.end(); }
+      if (!local && (!rede.ativo || !seg.ipPermitido(ip, rede.ips, rede.ipsExtras || [], ipsLib.lista()))) {
+        avisarIp(ip, 'IP fora da rede permitida');
+        if (rede.ativo && seg.ipValido(ip)) anotarRecusado(ip);
+        // Mostra a quem tentou o próprio IP (para pedir a liberação); nada sobre o painel
+        if (rede.ativo && req.method === 'GET' && String(req.url || '').split('?')[0] === '/') {
+          res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' });
+          return res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font-family:system-ui;padding:40px 20px;max-width:520px;margin:auto;color:#0F172A"><h2>Acesso não liberado</h2><p>Este aparelho ainda não tem permissão.</p><p>Seu IP: <b style="font-size:20px">${ip}</b></p><p style="color:#475569">Passe esse número para o responsável liberar.</p></body>`);
+        }
+        res.writeHead(403); return res.end();
+      }
       // 2) Pela rede, só com HTTPS (tudo criptografado)
       if (!local && !emHttps) { res.writeHead(403); return res.end(); }
       // 3) Limite de pedidos por computador (excesso / ataque): segura e, se insistir, bloqueia o IP por um tempo
@@ -463,7 +492,23 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         return responder(res, 401, { erro: 'faça login no painel', login: true });
       }
       // Ações que mexem na segurança e na configuração do bot: só no computador do bot
-      if (!local && ['POST /api/senha', 'POST /api/config', 'GET /api/config', 'POST /api/reiniciar'].includes(rota)) return responder(res, 403, { erro: 'isso só pode ser feito no computador do bot' });
+      if (!local && ['POST /api/senha', 'POST /api/config', 'GET /api/config', 'POST /api/reiniciar', 'GET /api/acesso-remoto', 'POST /api/acesso-remoto'].includes(rota)) return responder(res, 403, { erro: 'isso só pode ser feito no computador do bot' });
+      if (rota === 'GET /api/acesso-remoto') {
+        return responder(res, 200, {
+          rede: rede.ativo, porta: rede.porta, liberados: ipsLib.itens(),
+          recusados: [...recusados.values()].filter((r) => !ipsLib.lista().includes(r.ip)).reverse().map((r) => ({ ...r, tipo: seg.tipoIp(r.ip) })),
+        });
+      }
+      if (rota === 'POST /api/acesso-remoto') {
+        const { acao, ip: alvo, nome } = await corpo(req);
+        try {
+          if (acao === 'adicionar') ipsLib.adicionar(alvo, nome, eu || 'computador do bot');
+          else if (acao === 'remover') ipsLib.remover(String(alvo || ''));
+          else return responder(res, 400, { erro: 'ação inválida' });
+        } catch (e) { return responder(res, 400, { erro: e.message }); }
+        const firewall = await atualizarFirewall();
+        return responder(res, 200, { ok: true, firewall, liberados: ipsLib.itens() });
+      }
       if (rota === 'GET /api/eu') return responder(res, 200, { login: login.ativo(), nome: eu || '', comSenha: login.comSenha() });
       if (rota === 'POST /api/senha') {
         const { nome, senha } = await corpo(req);

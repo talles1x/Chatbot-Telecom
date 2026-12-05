@@ -9,6 +9,16 @@ O painel guarda conversas e dados de clientes (nome, CPF, endereço, faturas). P
 3. Rode `liberar-painel-na-rede.bat` uma vez (pede permissão de administrador).
 4. Nos outros computadores, abra o endereço que aparece na janela do bot, por exemplo `https://192.168.0.10:3443`. Na primeira vez o navegador avisa que o certificado é próprio: confirme para continuar.
 
+## Liberar um aparelho de fora (acesso remoto)
+
+No computador do bot, em **Configurações › Acesso remoto**, digite o IP do aparelho e de quem ele é e clique em **Liberar**. Vale na hora, sem reiniciar.
+
+- Quem tentar entrar sem estar liberado vê o próprio IP na tela, para passar a quem libera. Esses IPs também aparecem em "Tentaram entrar e foram barrados", com o botão **Liberar**.
+- Só o IP exato entra (um a um), e o login continua obrigatório.
+- Os IPs ficam só em `dados/ips-liberados.json` neste computador (nunca no GitHub).
+- Se o bot não estiver rodando como administrador, rode `liberar-painel-na-rede.bat` de novo depois de liberar, para o firewall do Windows aceitar os IPs novos.
+- IP de internet doméstica ou de celular costuma mudar. O mais seguro para quem acessa de fora é uma VPN (por exemplo Tailscale).
+
 Para fechar de novo: `fechar-painel-na-rede.bat` e `PAINEL_REDE=false`.
 
 ## O que protege

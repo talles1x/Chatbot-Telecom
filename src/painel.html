@@ -648,6 +648,14 @@
 
   .aviso-login { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--alerta-fundo); color: var(--texto); font-size: 13px; }
   .aviso-login.ok { background: var(--ok-fundo); }
+  .ip-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto !important; }
+  .ip-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--borda); }
+  .ip-item:first-child { border-top: 0; }
+  .ip-item .ip { font-family: ui-monospace, Consolas, monospace; font-weight: 700; font-size: 14px; }
+  .ip-item .sub { color: var(--texto-2); font-size: 12.5px; margin-top: 2px; }
+  .ip-tipo { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: var(--ok-fundo); white-space: nowrap; }
+  .ip-tipo.internet { background: var(--alerta-fundo); }
+  @media (max-width: 640px) { .ip-add { grid-template-columns: 1fr !important; } }
   .aviso-login .ic { width: 18px; height: 18px; flex: none; margin-top: 1px; }
 
   .contador.atrasado { background: var(--erro) !important; animation: pulsar-equipe 1.6s ease-in-out infinite; }
@@ -883,6 +891,7 @@
           <button data-sec="respostas" class="ativo">Respostas rápidas</button>
           <button data-sec="etiquetas">Etiquetas e encerramento</button>
           <button data-sec="atendentes">Atendentes</button>
+          <button data-sec="remoto" class="so-pc">Acesso remoto</button>
           <button data-sec="textos">Textos do bot</button>
           <button data-sec="bot">Configurações do bot</button>
         </div>
@@ -913,6 +922,20 @@
               <label style="display:flex;gap:10px;align-items:flex-start;margin-top:16px;cursor:pointer"><input type="checkbox" id="assinar" style="margin-top:4px;width:16px;height:16px;accent-color:var(--azul)"><span><b>Assinar as mensagens com o nome</b><div class="ajuda">O cliente recebe, por exemplo: <b>*Talles:*</b> e a mensagem embaixo. Só nas mensagens enviadas pelo painel.</div></span></label>
             </div>
             <div class="barra-acoes"><button class="botao" id="add-atendente"><svg class="ic" data-i="mais"></svg>Novo atendente</button><button class="botao primario" id="salvar-atendentes">Salvar</button></div>
+          </div>
+        </div>
+        <div class="secao" id="sec-remoto">
+          <div class="bloco">
+            <div class="cab"><h3>IPs liberados</h3><span class="msg acao">só estes aparelhos de fora da rede do escritório conseguem abrir o painel · ainda precisam de usuário e senha</span></div>
+            <div class="corpo">
+              <div class="linha-edit ip-add"><input class="campo mono" id="ip-novo" placeholder="IP, ex.: 203.0.113.20" inputmode="decimal" spellcheck="false" maxlength="15"><input class="campo" id="ip-nome" placeholder="De quem é (ex.: Caixa Juarez)" maxlength="40"><button class="botao primario" id="ip-liberar"><svg class="ic" data-i="mais"></svg>Liberar</button></div>
+              <div id="ip-lista"></div>
+              <div class="aviso-login" id="ip-aviso" hidden></div>
+            </div>
+          </div>
+          <div class="bloco">
+            <div class="cab"><h3>Tentaram entrar e foram barrados</h3><span class="msg acao">desde que o bot ligou · quem tentar vê o próprio IP na tela e pode te passar</span></div>
+            <div class="corpo" id="ip-recusados"></div>
           </div>
         </div>
         <div class="secao" id="sec-textos">
@@ -2385,6 +2408,7 @@ async function carregarConfig() {
   $('#texto-encerramento').value = config.textoEncerramento || '';
   desenharAtendentesCfg(config.atendentes || []);
   $('#assinar').checked = !!config.assinar;
+  carregarAcessoRemoto();
   const textos = await api('/api/textos').catch(() => []);
   $('#lista-textos').innerHTML = textos.map((t) => `<div class="linha-form"><div><label class="rotulo">${esc(t.nome)}</label><div class="ajuda">Padrão: ${esc(t.padrao.slice(0, 120))}${t.padrao.length > 120 ? '…' : ''}</div></div><textarea class="campo" rows="3" data-chave="${t.chave}" placeholder="${esc(t.padrao)}">${esc(t.valor)}</textarea></div>`).join('');
   const campos = await api('/api/config').catch(() => []);
@@ -2394,6 +2418,45 @@ async function carregarConfig() {
     return `<div class="linha-form"><div><label class="rotulo">${esc(c.rotulo)}</label><div class="ajuda">${esc(c.ajuda)}${c.lista ? ' · um por linha' : ''}</div></div><div>${entrada}</div></div>`;
   }).join('');
 }
+// ---------- Acesso remoto (IPs liberados à mão) ----------
+const TIPO_IP = { interna: 'Rede interna', provedor: 'Rede do provedor', internet: 'Internet' };
+const quandoIp = (t) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+async function carregarAcessoRemoto() {
+  let d;
+  try { d = await api('/api/acesso-remoto'); } catch { $$('.so-pc').forEach((b) => (b.hidden = true)); return; }
+  desenharIps(d.liberados);
+  $('#ip-recusados').innerHTML = d.recusados.length ? d.recusados.map((r) => `<div class="ip-item"><div><div class="ip">${esc(r.ip)}</div><div class="sub">${r.vezes} tentativa${r.vezes > 1 ? 's' : ''} · última ${quandoIp(r.ultimo)}</div></div><span class="ip-tipo ${r.tipo}">${TIPO_IP[r.tipo]}</span><button class="botao peq" data-lib-rec="${esc(r.ip)}">Liberar</button></div>`).join('') : '<p class="msg" style="margin:0">Ninguém foi barrado.</p>';
+  $$('[data-lib-rec]').forEach((b) => b.addEventListener('click', () => { $('#ip-novo').value = b.dataset.libRec; $('#ip-nome').focus(); }));
+  if (!d.rede) { $('#ip-aviso').hidden = false; $('#ip-aviso').className = 'aviso-login'; $('#ip-aviso').innerHTML = `${ic('info')}<span><b>O acesso pela rede está desligado.</b> Ligue em Configurações do bot (painel na rede) e reinicie, senão nenhum IP de fora entra.</span>`; }
+}
+function desenharIps(lista) {
+  $('#ip-lista').innerHTML = lista.length ? lista.map((i) => `<div class="ip-item"><div><div class="ip">${esc(i.ip)}</div><div class="sub">${esc(i.nome || 'sem nome')} · liberado ${quandoIp(i.em)}${i.por ? ` por ${esc(i.por)}` : ''}</div></div><span class="ip-tipo ${i.tipo}">${TIPO_IP[i.tipo]}</span><button class="botao icone perigo" data-tirar-ip="${esc(i.ip)}" title="Tirar o acesso">${ic('x')}</button></div>`).join('') : '<p class="msg" style="margin:4px 0 0">Nenhum IP de fora liberado. A rede do escritório já entra sem precisar liberar.</p>';
+  $$('[data-tirar-ip]').forEach((b) => b.addEventListener('click', async () => {
+    if (!(await confirmar('Tirar o acesso?', `O aparelho ${b.dataset.tirarIp} não vai mais conseguir abrir o painel.`, { botao: 'Tirar acesso' }))) return;
+    try { const r = await api('/api/acesso-remoto', { acao: 'remover', ip: b.dataset.tirarIp }); avisoFirewall(r.firewall); toast('Acesso removido.', 'ok'); carregarAcessoRemoto(); } catch (e) { toast(e.message, 'erro'); }
+  }));
+}
+function avisoFirewall(ok) {
+  const a = $('#ip-aviso');
+  a.hidden = false;
+  a.className = `aviso-login${ok ? ' ok' : ''}`;
+  a.innerHTML = ok ? `${ic('cadeado')}<span><b>Firewall do Windows atualizado.</b> Já vale agora.</span>` : `${ic('info')}<span><b>Falta atualizar o firewall do Windows:</b> rode o <b>liberar-painel-na-rede.bat</b> na pasta do bot (pede administrador). O painel já aceita o IP; o firewall ainda pode barrar.</span>`;
+}
+$('#ip-liberar').addEventListener('click', async () => {
+  const ip = $('#ip-novo').value.trim(), nome = $('#ip-nome').value.trim();
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { toast('Digite o IP no formato 203.0.113.20', 'erro'); $('#ip-novo').focus(); return; }
+  const publico = !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(ip);
+  if (publico && !(await confirmar('Liberar IP da internet?', `${ip} é um IP da internet. Só libere se tiver certeza de que é o aparelho certo: IP de internet doméstica ou de celular costuma mudar, e quem estiver com ele chega na tela de login. A senha continua obrigatória.`, { botao: 'Liberar mesmo assim' }))) return;
+  try {
+    const r = await api('/api/acesso-remoto', { acao: 'adicionar', ip, nome });
+    $('#ip-novo').value = ''; $('#ip-nome').value = '';
+    avisoFirewall(r.firewall);
+    toast(`IP ${ip} liberado.`, 'ok');
+    carregarAcessoRemoto();
+  } catch (e) { toast(e.message, 'erro'); }
+});
+$('#ip-novo').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#ip-nome').focus(); });
+$('#ip-nome').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#ip-liberar').click(); });
 function desenharRespostas(lista) {
   $('#lista-respostas').innerHTML = (lista.length ? '' : '<p class="msg">Nenhuma resposta rápida ainda.</p>') + lista.map((r) => `<div class="linha-edit"><div class="prefixo"><span>/</span><input class="campo" data-a value="${esc(r.atalho)}" placeholder="atalho"></div><textarea class="campo" data-t rows="2" placeholder="Texto da resposta">${esc(r.texto)}</textarea><button class="botao icone perigo" data-tirar title="Tirar">${ic('x')}</button></div>`).join('');
   $$('#lista-respostas [data-tirar]').forEach((b) => b.addEventListener('click', () => b.parentElement.remove()));

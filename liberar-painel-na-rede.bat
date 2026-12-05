@@ -14,6 +14,10 @@ set EXTRAS=
 for /f "tokens=2 delims==" %%a in ('findstr /b /c:"PAINEL_IPS_EXTRAS=" "%~dp0.env" 2^>nul') do set EXTRAS=%%a
 set REMOTOS=localsubnet
 if not "%EXTRAS%"=="" set REMOTOS=localsubnet,%EXTRAS%
+rem IPs remotos liberados no painel (Configuracoes > Acesso remoto)
+set LIBERADOS=
+if exist "%~dp0dados\ips-liberados.txt" set /p LIBERADOS=<"%~dp0dados\ips-liberados.txt"
+if not "%LIBERADOS%"=="" set REMOTOS=%REMOTOS%,%LIBERADOS%
 netsh advfirewall firewall delete rule name="Chatbot Painel (rede interna)" >nul 2>&1
 netsh advfirewall firewall delete rule name="Chatbot Painel (bloqueio fora da rede)" >nul 2>&1
 netsh advfirewall firewall delete rule name="Chatbot Painel (somente este PC)" >nul 2>&1
@@ -24,6 +28,7 @@ echo.
 echo Pronto! Firewall configurado:
 echo  - Porta %PORTA% (HTTPS) liberada so para a rede interna do escritorio
 if not "%EXTRAS%"=="" echo  - Tambem liberado: %EXTRAS%
+if not "%LIBERADOS%"=="" echo  - IPs remotos liberados no painel: %LIBERADOS%
 echo  - Bloqueada em redes publicas e para a internet
 echo  - Porta 3210 so funciona neste computador
 echo.

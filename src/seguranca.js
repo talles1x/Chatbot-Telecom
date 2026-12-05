@@ -40,13 +40,60 @@ const REDES_PRIVADAS = ['127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0
 // Faixa compartilhada de provedor (CGNAT, 100.64.0.0/10): não existe na internet, mas também não é
 // "rede de escritório". Só entra quando o IP/faixa for liberado um a um em PAINEL_IPS_EXTRAS.
 const REDE_PROVEDOR = '100.64.0.0/10';
-function ipPermitido(ip, lista, extras = []) {
+function ipPermitido(ip, lista, extras = [], liberados = []) {
   if (ehLocal(ip)) return true;
+  // Liberados à mão no painel (Configurações › Acesso remoto): só o IP exato, um a um
+  if (liberados.length && liberados.includes(limparIp(ip))) return true;
   // Liberados um a um (rede interna do provedor): nunca IP público
   if (extras.length && extras.some((f) => casaFaixa(ip, f)) && [...REDES_PRIVADAS, REDE_PROVEDOR].some((r) => casaFaixa(ip, r))) return true;
   const faixas = lista && lista.length ? lista : REDES_PRIVADAS;
   // Mesmo configurando faixas, IP público nunca entra
   return REDES_PRIVADAS.some((r) => casaFaixa(ip, r)) && faixas.some((f) => casaFaixa(ip, f));
+}
+
+// ---------- IPs remotos liberados à mão (Configurações › Acesso remoto) ----------
+// Ficam só em dados/ips-liberados.json (nunca no GitHub). Vale na hora, sem reiniciar.
+const ipValido = (ip) => /^\d{1,3}(\.\d{1,3}){3}$/.test(String(ip || '')) && ipParaNumero(ip) !== null;
+function tipoIp(ip) {
+  if (REDES_PRIVADAS.some((r) => casaFaixa(ip, r))) return 'interna';
+  if (casaFaixa(ip, REDE_PROVEDOR)) return 'provedor';
+  return 'internet';
+}
+// Faixas que não são de ninguém (nem endereço de aparelho): não faz sentido liberar
+const IPS_INVALIDOS = ['0.0.0.0/8', '127.0.0.0/8', '169.254.0.0/16', '224.0.0.0/3', '255.255.255.255/32'];
+function criarIpsLiberados(log = () => {}) {
+  const ARQ = path.join(PASTA, 'ips-liberados.json');
+  const ARQ_FIREWALL = path.join(PASTA, 'ips-liberados.txt'); // lido pelo liberar-painel-na-rede.bat
+  let itens = [];
+  try { if (fs.existsSync(ARQ)) itens = JSON.parse(fs.readFileSync(ARQ, 'utf-8')).filter((i) => ipValido(i.ip)); } catch {}
+  let ips = itens.map((i) => i.ip);
+  const salvar = () => {
+    ips = itens.map((i) => i.ip);
+    try {
+      fs.mkdirSync(PASTA, { recursive: true });
+      fs.writeFileSync(`${ARQ}.tmp`, JSON.stringify(itens, null, 2));
+      fs.renameSync(`${ARQ}.tmp`, ARQ);
+      fs.writeFileSync(ARQ_FIREWALL, ips.join(','));
+    } catch (e) { log(`[segurança] erro ao salvar os IPs liberados: ${e.message}`); }
+  };
+  function adicionar(ip, nome, por) {
+    ip = limparIp(String(ip || '').trim());
+    if (!ipValido(ip)) throw new Error('IP inválido. Use o formato 203.0.113.20');
+    if (IPS_INVALIDOS.some((f) => casaFaixa(ip, f))) throw new Error('esse endereço não é de um aparelho');
+    if (ips.includes(ip)) throw new Error('esse IP já está liberado');
+    if (itens.length >= 50) throw new Error('limite de 50 IPs liberados');
+    itens.push({ ip, nome: String(nome || '').replace(/[<>]/g, '').trim().slice(0, 40), por: String(por || '').slice(0, 40), em: Date.now() });
+    salvar();
+    log(`[segurança] IP ${ip} liberado no painel${por ? ` por ${por}` : ''}`);
+  }
+  function remover(ip) {
+    const antes = itens.length;
+    itens = itens.filter((i) => i.ip !== ip);
+    if (itens.length === antes) throw new Error('esse IP não está na lista');
+    salvar();
+    log(`[segurança] IP ${ip} removido do acesso remoto`);
+  }
+  return { lista: () => ips, itens: () => itens.map((i) => ({ ...i, tipo: tipoIp(i.ip) })), adicionar, remover };
 }
 
 // IPs e nome deste computador na rede (vão no certificado e na lista de endereços aceitos)
@@ -314,4 +361,4 @@ function cabecalhos(res, https) {
   if (https) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
 }
 
-module.exports = { jsonSeguro, parametroInvalido, limparIp, ehLocal, ipPermitido, casaFaixa, enderecosDaMaquina, certificado, instaladorCA, criarLimitador, cabecalhos, REDES_PRIVADAS };
+module.exports = { criarIpsLiberados, ipValido, tipoIp, jsonSeguro, parametroInvalido, limparIp, ehLocal, ipPermitido, casaFaixa, enderecosDaMaquina, certificado, instaladorCA, criarLimitador, cabecalhos, REDES_PRIVADAS };
