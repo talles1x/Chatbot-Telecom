@@ -891,7 +891,7 @@
           <button data-sec="respostas" class="ativo">Respostas rápidas</button>
           <button data-sec="etiquetas">Etiquetas e encerramento</button>
           <button data-sec="atendentes">Atendentes</button>
-          <button data-sec="remoto" class="so-pc">Acesso remoto</button>
+          <button data-sec="remoto">Acesso remoto</button>
           <button data-sec="textos">Textos do bot</button>
           <button data-sec="bot">Configurações do bot</button>
         </div>
@@ -2423,7 +2423,14 @@ const TIPO_IP = { interna: 'Rede interna', provedor: 'Rede do provedor', interne
 const quandoIp = (t) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 async function carregarAcessoRemoto() {
   let d;
-  try { d = await api('/api/acesso-remoto'); } catch { $$('.so-pc').forEach((b) => (b.hidden = true)); return; }
+  try { d = await api('/api/acesso-remoto'); } catch (e) {
+    $('#ip-lista').innerHTML = ''; $('#ip-recusados').innerHTML = '<p class="msg" style="margin:0">—</p>';
+    $$('#sec-remoto input, #sec-remoto button').forEach((x) => (x.disabled = true));
+    const a = $('#ip-aviso'); a.hidden = false; a.className = 'aviso-login';
+    a.innerHTML = `${ic('cadeado')}<span><b>Só dá para liberar IPs no computador do bot.</b> Por segurança, quem está em outro computador não mexe nessa lista. ${esc(e.message)}</span>`;
+    return;
+  }
+  $$('#sec-remoto input, #sec-remoto button').forEach((x) => (x.disabled = false));
   desenharIps(d.liberados);
   $('#ip-recusados').innerHTML = d.recusados.length ? d.recusados.map((r) => `<div class="ip-item"><div><div class="ip">${esc(r.ip)}</div><div class="sub">${r.vezes} tentativa${r.vezes > 1 ? 's' : ''} · última ${quandoIp(r.ultimo)}</div></div><span class="ip-tipo ${r.tipo}">${TIPO_IP[r.tipo]}</span><button class="botao peq" data-lib-rec="${esc(r.ip)}">Liberar</button></div>`).join('') : '<p class="msg" style="margin:0">Ninguém foi barrado.</p>';
   $$('[data-lib-rec]').forEach((b) => b.addEventListener('click', () => { $('#ip-novo').value = b.dataset.libRec; $('#ip-nome').focus(); }));

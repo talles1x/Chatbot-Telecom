@@ -492,7 +492,10 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         return responder(res, 401, { erro: 'faça login no painel', login: true });
       }
       // Ações que mexem na segurança e na configuração do bot: só no computador do bot
-      if (!local && ['POST /api/senha', 'POST /api/config', 'GET /api/config', 'POST /api/reiniciar', 'GET /api/acesso-remoto', 'POST /api/acesso-remoto'].includes(rota)) return responder(res, 403, { erro: 'isso só pode ser feito no computador do bot' });
+      // "Computador do bot": aberto por localhost ou pelo endereço de rede do próprio PC (o IP de origem é dele mesmo;
+      // não dá para falsificar o IP de origem numa conexão TCP). O login continua valendo normalmente.
+      const noPc = local || enderecos.ips.includes(ip);
+      if (!noPc && ['POST /api/senha', 'POST /api/config', 'GET /api/config', 'POST /api/reiniciar', 'GET /api/acesso-remoto', 'POST /api/acesso-remoto'].includes(rota)) return responder(res, 403, { erro: 'isso só pode ser feito no computador do bot' });
       if (rota === 'GET /api/acesso-remoto') {
         return responder(res, 200, {
           rede: rede.ativo, porta: rede.porta, liberados: ipsLib.itens(),
