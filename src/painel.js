@@ -779,6 +779,13 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         const lista = await sgp.listarTecnicos().catch(() => []);
         return responder(res, 200, lista.map((t) => ({ username: t.username, nome: t.nome || t.username })));
       }
+      // O.S./ocorrências ainda abertas do contrato (aviso antes de abrir outra)
+      if (rota === 'GET /api/os-abertas') {
+        const contrato = url.searchParams.get('contrato') || '';
+        if (!contrato) return responder(res, 400, { erro: 'faltou o contrato' });
+        const abertas = await Promise.race([sgp.ocorrenciasAbertas(contrato), new Promise((r) => setTimeout(() => r(null), 8000))]).catch(() => null);
+        return responder(res, 200, { abertas: (abertas || []).slice(0, 5), consultou: abertas !== null });
+      }
       if (rota === 'POST /api/chamado') {
         const { id, contrato, texto, atendente, responsavel, auxiliares, agendamento, forcar } = await corpoDe(req);
         if (!contrato || !String(texto || '').trim()) return responder(res, 400, { erro: 'faltou o contrato ou a descrição' });

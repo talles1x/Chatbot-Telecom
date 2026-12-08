@@ -336,6 +336,7 @@ const FORMATOS = {
   doc: /^[\d.\-/ ]{0,20}$/, // CPF/CNPJ
   dias: /^\d{1,3}$/, caixa: /^\d{1,2}$/, data: /^\d{4}-\d{2}-\d{2}$/,
   atendente: /^[\p{L}\p{N} .'-]{0,40}$/u,
+  contrato: /^\d{1,12}$/,
 };
 function parametroInvalido(params) {
   for (const [k, v] of params) {

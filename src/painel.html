@@ -2104,10 +2104,21 @@ function ligarAcoesFicha(c, f) {
     } catch (e) { toast(e.message, 'erro'); }
   });
   $('#acao-chamado').addEventListener('click', async () => {
+    // Antes de abrir o formulário: já tem O.S. aberta nesse contrato?
+    const btn = $('#acao-chamado');
+    btn.disabled = true;
+    const os = await api(`/api/os-abertas?contrato=${encodeURIComponent(k.id)}`).catch(() => ({ abertas: [] }));
+    btn.disabled = false;
+    let forcar = false;
+    if ((os.abertas || []).length) {
+      const lista = os.abertas.map((o) => `• Nº ${o.numero}${o.status ? ` (${o.status})` : ''}${o.data ? ` - aberta em ${dataBR(o.data)}` : ''}${o.tipo ? ` - ${o.tipo}` : ''}${o.conteudo ? `\n   ${o.conteudo}` : ''}`).join('\n');
+      if (!(await confirmar('Esse cliente já tem O.S. aberta', `O contrato ${k.id} já tem ocorrência aberta no SGP:\n\n${lista}\n\nSó abra outra se for um problema diferente.`, { botao: 'Abrir outra mesmo assim' }))) return;
+      forcar = true;
+    }
     const dados = await janelaOcorrencia(k);
     if (!dados) return;
     try {
-      let r = await api('/api/chamado', { id: c.id, contrato: k.id, ...dados, atendente: atendenteAtual });
+      let r = await api('/api/chamado', { id: c.id, contrato: k.id, ...dados, atendente: atendenteAtual, forcar });
       if (r.jaAberta) {
         const lista = r.abertas.map((o) => `• Nº ${o.numero}${o.status ? ` (${o.status})` : ''}${o.data ? ` - aberta em ${dataBR(o.data)}` : ''}${o.tipo ? ` - ${o.tipo}` : ''}`).join('\n');
         if (!(await confirmar('Esse cliente já tem O.S. aberta', `O contrato ${k.id} já tem ocorrência aberta no SGP:\n\n${lista}\n\nAbrir outra mesmo assim?`, { botao: 'Abrir outra mesmo assim' }))) { toast('Nenhuma ocorrência nova aberta.', 'info'); return; }
