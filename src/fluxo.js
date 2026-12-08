@@ -257,6 +257,11 @@ const OP = {
     { valor: 's', texto: '✅ Voltou', chave: /^(sim|voltou|funcionou|resolveu|resolvido|deu certo|esta funcionando|funcionando|normalizou|ja voltou|ja esta|agora (sim|foi|voltou|funcionou|esta))\b/ },
     { valor: 'n', texto: '❌ Não voltou', chave: /^(nao|ainda nao|continua|nada|nem|mesma coisa|piorou)\b|\bnao (voltou|funcionou|resolveu|deu certo)\b|\bcontinua\b/, prioridade: -1 },
   ],
+  osAberta: [
+    { valor: 'a', texto: '📋 Quero falar sobre esse chamado', chave: /\b(esse|mesmo|acompanh|andamento|quando|previs|demora|vem|vai vir|vira|tecnico|ainda|continua|nada)\b/ },
+    { valor: 'o', texto: '🆕 É outro problema', chave: /\b(outro|outra|diferente|novo|nova)\b/, prioridade: 1 },
+    { valor: 'v', texto: '⬅️ Voltar' },
+  ],
   bloqueado: [
     { valor: 'p', texto: '🔓 Liberar minha internet (liberação de confiança)', chave: /\b(liber|confianca|promessa|desbloq)/ },
     { valor: 'b', texto: '📄 Receber o boleto', chave: /\b(boleto|fatura|pagar|pix|segunda via)\b/ },
@@ -438,6 +443,10 @@ function criarFluxo({
     log(`[atendente] conversa ${chatId} transferida para humano`);
     registrar(`[atendente] ${chatId} passou para o atendente (motivo: ${motivo})`);
     await aoTransferir(chatId, { motivo, categoria: info.categoria || categoriaDe(s) });
+    // Cliente que já tem O.S. aberta: a equipe vê nas notas qual é (para não abrir outra)
+    if (s && s.etapa === 'os_aberta' && (s.osAbertas || []).length) {
+      await aoPendencia(chatId, `Cliente já tem chamado aberto no SGP (não foi aberto outro):\n${s.osAbertas.map((o) => `Nº ${o.numero}${o.status ? ` (${o.status})` : ''}${o.data ? ` - aberto em ${u.dataBR(o.data)}` : ''}${o.conteudo ? ` - ${o.conteudo}` : ''}`).join('\n')}`, 'cliente com O.S. já aberta').catch(() => {});
+    }
   }
 
   // Conversa com atendente encerrada há pouco (ou que nunca foi encerrada, só venceu a pausa)?
@@ -725,6 +734,8 @@ function criarFluxo({
           return await etapaFinanceiro(chatId, s, t, texto);
         case 'acordo':
           return await etapaAcordo(chatId, s, t);
+        case 'os_aberta':
+          return await etapaOsAberta(chatId, s, t);
         case 'suporte_bloqueado':
           return await etapaSuporteBloqueado(chatId, s, t);
         case 'suporte_tipo':
@@ -1916,6 +1927,26 @@ function criarFluxo({
       return menuFin(chatId);
     }
     s.ocorrencia = {};
+    // Já tem O.S./chamado aberto nesse contrato? Não registra outro igual: avisa o cliente e pergunta
+    if (String(s.osVista) !== String(s.contrato.id)) {
+      s.osVista = s.contrato.id;
+      delete s.osOutroProblema;
+      const abertas = await Promise.race([sgp.ocorrenciasAbertas(s.contrato.id), new Promise((r) => setTimeout(() => r([]), 8000))]).catch(() => []);
+      if (abertas.length) {
+        s.osAbertas = abertas.slice(0, 3);
+        s.etapa = 'os_aberta';
+        registrar(`[suporte] ${chatId}: contrato ${s.contrato.id} já tem ${abertas.length} chamado(s) aberto(s) - não abriu outro`);
+        const o = abertas[0];
+        return perguntar(chatId,
+          `Vi aqui que você já tem um *chamado aberto* com a nossa equipe técnica 🛠️\n\n` +
+          `Protocolo: *${o.numero}*${o.data ? `\nAberto em: ${u.dataBR(o.data)}` : ''}${o.tipo ? `\nAssunto: ${o.tipo}` : ''}\n\n` +
+          'Ele já está na fila do técnico, não precisa abrir outro. 😊 O que você precisa? 👇', OP.osAberta);
+      }
+    }
+    return continuarSuporte(chatId, s);
+  }
+
+  async function continuarSuporte(chatId, s) {
     // Contrato bloqueado por falta de pagamento: oferece o financeiro antes
     if (/suspen|bloq|reduz/i.test(String(s.contrato.status))) {
       s.etapa = 'suporte_bloqueado';
@@ -1996,6 +2027,18 @@ function criarFluxo({
   }
 
   // ---------- Suporte técnico ----------
+  // Cliente que já tem O.S. aberta: fala sobre ela com a equipe (sem abrir outra) ou segue para um problema diferente
+  async function etapaOsAberta(chatId, s, t) {
+    const abertas = s.osAbertas || [];
+    if (t === 'o') { s.osOutroProblema = true; return continuarSuporte(chatId, s); }
+    if (t === 'v') { delete s.osVista; s.etapa = 'suporte_tipo'; return voltar(chatId, s); }
+    if (t !== 'a') return perguntar(chatId, 'Toque em uma das opções 👇', OP.osAberta);
+    await enviar(chatId, u.dentroDoHorario()
+      ? `Certo! Vou passar para a equipe, que vai te dar notícias do chamado *${abertas[0] ? abertas[0].numero : ''}* por aqui. 😊`
+      : `Certo! Estamos fora do horário (${cfg.horario.texto}), mas a equipe vai te dar notícias do chamado *${abertas[0] ? abertas[0].numero : ''}* assim que possível. 🙏`);
+    await transferir(chatId, false, { motivo: 'cliente com O.S. já aberta', categoria: 'suporte' });
+  }
+
   async function etapaSuporteBloqueado(chatId, s, t) {
     if (t === 'p') { s.etapa = 'financeiro'; return promessa(chatId, s); }
     if (t === 'b') { s.etapa = 'financeiro'; return segundaVia(chatId, s); }
@@ -2120,6 +2163,7 @@ function criarFluxo({
       `Contrato: ${c.id}${c.status ? ` (${c.status})` : ''}`,
       c.endereco ? `Endereço: ${c.endereco}` : null,
       c.referencia ? `Referência: ${c.referencia}` : null,
+      s.osOutroProblema && (s.osAbertas || []).length ? `⚠️ Já tem chamado aberto: ${s.osAbertas.map((x) => `nº ${x.numero}${x.tipo ? ` (${x.tipo})` : ''}`).join(', ')} - o cliente disse que é outro problema` : null,
       ...linhas,
     ].filter(Boolean).join('\n');
     log(`[ocorrência] ${chatId}\n${resumo}`);

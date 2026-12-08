@@ -780,8 +780,13 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         return responder(res, 200, lista.map((t) => ({ username: t.username, nome: t.nome || t.username })));
       }
       if (rota === 'POST /api/chamado') {
-        const { id, contrato, texto, atendente, responsavel, auxiliares, agendamento } = await corpoDe(req);
+        const { id, contrato, texto, atendente, responsavel, auxiliares, agendamento, forcar } = await corpoDe(req);
         if (!contrato || !String(texto || '').trim()) return responder(res, 400, { erro: 'faltou o contrato ou a descrição' });
+        // Já tem O.S. aberta nesse contrato? Não abre outra sem o atendente confirmar
+        if (!forcar) {
+          const abertas = await Promise.race([sgp.ocorrenciasAbertas(contrato), new Promise((r) => setTimeout(() => r([]), 8000))]).catch(() => []);
+          if (abertas.length) return responder(res, 200, { ok: false, jaAberta: true, abertas: abertas.slice(0, 5) });
+        }
         // Técnicos só da lista do SGP (nada inventado)
         const tecnicos = await sgp.listarTecnicos().catch(() => []);
         const valido = (u) => tecnicos.some((t) => t.username === u);

@@ -174,7 +174,7 @@
   .modal-fundo.aberto { display: grid; }
   .modal { background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--r-grande); box-shadow: var(--sombra-3); width: min(440px, 100%); animation: entra .16s ease-out; }
   .modal h3 { margin: 0; padding: 18px 20px 6px; font-size: 16px; }
-  .modal p { margin: 0; padding: 0 20px 18px; color: var(--texto-2); }
+  .modal p { margin: 0; padding: 0 20px 18px; color: var(--texto-2); white-space: pre-line; }
   .modal .acoes { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--borda); background: var(--superficie-2); border-radius: 0 0 var(--r-grande) var(--r-grande); }
 
   /* ================= Estrutura: menu lateral ================= */
@@ -2107,7 +2107,12 @@ function ligarAcoesFicha(c, f) {
     const dados = await janelaOcorrencia(k);
     if (!dados) return;
     try {
-      const r = await api('/api/chamado', { id: c.id, contrato: k.id, ...dados, atendente: atendenteAtual });
+      let r = await api('/api/chamado', { id: c.id, contrato: k.id, ...dados, atendente: atendenteAtual });
+      if (r.jaAberta) {
+        const lista = r.abertas.map((o) => `• Nº ${o.numero}${o.status ? ` (${o.status})` : ''}${o.data ? ` - aberta em ${dataBR(o.data)}` : ''}${o.tipo ? ` - ${o.tipo}` : ''}`).join('\n');
+        if (!(await confirmar('Esse cliente já tem O.S. aberta', `O contrato ${k.id} já tem ocorrência aberta no SGP:\n\n${lista}\n\nAbrir outra mesmo assim?`, { botao: 'Abrir outra mesmo assim' }))) { toast('Nenhuma ocorrência nova aberta.', 'info'); return; }
+        r = await api('/api/chamado', { id: c.id, contrato: k.id, ...dados, atendente: atendenteAtual, forcar: true });
+      }
       if (r.ok) {
         toast(`Ocorrência aberta${r.protocolo ? ` · protocolo ${r.protocolo}` : ''}. Ficou registrada nas notas.`, 'ok');
         if (r.semAgendamento) toast('Atenção: o SGP não gravou a data de agendamento. Confira a ocorrência no SGP.', 'alerta');
