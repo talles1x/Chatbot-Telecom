@@ -914,7 +914,11 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       try { fs.writeFileSync(path.join(__dirname, '..', 'instalar-certificado.bat'), seg.instaladorCA(c.ca)); } catch {}
       const servidorRede = endurecer(https.createServer({ ...OPC_SERVIDOR, key: c.key, cert: c.cert, minVersion: 'TLSv1.2', handshakeTimeout: 10000 }, tratar));
       servidorRede.on('error', (e) => registrar(`[painel] não abriu o acesso pela rede na porta ${rede.porta}: ${e.message}`));
-      servidorRede.on('tlsClientError', () => {});
+      // Falha na conexão segura (ex.: navegador que não aceitou o certificado): fica no log para achar o motivo
+      servidorRede.on('tlsClientError', (e, sock) => {
+        const ip = seg.limparIp((sock && sock.remoteAddress) || '');
+        if (ip && seg.ipValido(ip)) avisarIp(ip, `conexão HTTPS não completou (${String(e.code || e.message || 'erro').slice(0, 80)})`);
+      });
       servidorRede.listen(rede.porta, '0.0.0.0', () => {
         const principais = (seg.enderecosDaMaquina().principais || c.ips);
         const ends = principais.length ? principais.map((i) => `https://${i}:${rede.porta}`).join('  ') : `https://localhost:${rede.porta}`;
