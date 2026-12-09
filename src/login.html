@@ -56,12 +56,29 @@
       <button id="entrar">Entrar</button>
       <div class="erro" id="erro" role="alert"></div>
       <div class="rodape">Esqueceu a senha? Peça a quem já tem acesso para criar uma nova em Configurações › Atendentes.</div>
-      <div class="cert" id="cert" hidden>🔒 O navegador mostra "Não seguro"? Instale o certificado do painel neste computador (uma vez só):
-        <a href="/instalar-certificado.bat" download>baixar o instalador</a>, abra o arquivo, aceite o pedido de administrador e reabra o navegador.</div>
+      <div class="cert" id="cert" hidden>
+        <div data-so="win">🔒 O navegador mostra "Não seguro"? Instale o certificado do painel neste computador (uma vez só):
+          <a href="/instalar-certificado.bat" download>baixar o instalador</a>, abra o arquivo, aceite o pedido de administrador e reabra o navegador.</div>
+        <div data-so="ios" hidden>🔒 <b>iPhone / iPad (Safari):</b> instale o certificado do painel (uma vez só):<br>
+          1. <a href="/certificado-painel.cer">Baixar o certificado</a> e toque em <b>Permitir</b>.<br>
+          2. Ajustes › <b>Perfil Baixado</b> › Instalar.<br>
+          3. Ajustes › Geral › Sobre › <b>Ajustes de Confiança de Certificados</b> › ligue o "Painel do bot".<br>
+          4. Feche e abra o Safari de novo.</div>
+        <div data-so="mac" hidden>🔒 <b>Mac (Safari):</b> instale o certificado do painel (uma vez só):<br>
+          1. <a href="/certificado-painel.cer">Baixar o certificado</a> e abra o arquivo (vai para o Acesso às Chaves).<br>
+          2. No Acesso às Chaves, dê dois cliques em "Painel do bot" › Confiança › <b>Confiar sempre</b>, e digite a senha do Mac.<br>
+          3. Feche e abra o Safari de novo.</div>
+        <div data-so="android" hidden>🔒 <b>Android:</b> <a href="/certificado-painel.cer">baixar o certificado</a>, depois Configurações › Segurança › Criptografia e credenciais › Instalar certificado › Certificado CA, e escolha o arquivo baixado.</div>
+      </div>
     </form>
   </div>
 <script>
-  if (location.protocol === 'https:') document.getElementById('cert').hidden = false;
+  if (location.protocol === 'https:') {
+    document.getElementById('cert').hidden = false;
+    const ua = navigator.userAgent;
+    const so = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /Macintosh/.test(ua) ? 'mac' : /Android/.test(ua) ? 'android' : 'win';
+    document.querySelectorAll('[data-so]').forEach((d) => { d.hidden = d.dataset.so !== so; });
+  }
   try { const n = localStorage.getItem('ultimo-login'); if (n) { document.getElementById('nome').value = n; document.getElementById('senha').focus(); } } catch {}
   document.getElementById('form').addEventListener('submit', async (e) => {
     e.preventDefault();

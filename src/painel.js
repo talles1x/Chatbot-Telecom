@@ -5,6 +5,7 @@
 // Sem dependências extras: servidor http do Node e eventos ao vivo (Server-Sent Events).
 const http = require('http');
 const fs = require('fs');
+const crypto = require('crypto');
 const u = require('./util');
 const ocr = require('./ocr');
 const { criarLogin } = require('./login');
@@ -478,7 +479,8 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       // Instalador do certificado (para o navegador confiar no painel): público, só tem a parte pública da CA
       if (rota === 'GET /instalar-certificado.bat' || rota === 'GET /certificado-painel.cer') {
         if (!certRede) return responder(res, 404, { erro: 'o acesso pela rede não está ligado' });
-        if (rota.endsWith('.cer')) { res.writeHead(200, { 'Content-Type': 'application/x-x509-ca-cert', 'Content-Disposition': 'attachment; filename="certificado-painel.cer"' }); return res.end(certRede.ca); }
+        // .cer em DER (formato que iPhone, iPad, Mac e Android instalam direto)
+        if (rota.endsWith('.cer')) { res.writeHead(200, { 'Content-Type': 'application/x-x509-ca-cert', 'Content-Disposition': 'attachment; filename="certificado-painel.cer"' }); return res.end(new crypto.X509Certificate(certRede.ca).raw); }
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="instalar-certificado.bat"' });
         return res.end(seg.instaladorCA(certRede.ca));
       }
