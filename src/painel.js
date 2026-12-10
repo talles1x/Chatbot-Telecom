@@ -506,7 +506,9 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
       // Administrador: com papéis definidos (Configurações › Atendentes), vale o papel de quem entrou, de qualquer
       // computador. Sem nenhum administrador definido, continua como antes: só no computador do bot.
       const ehAdmin = eu && login.temAdmin() ? login.papel(eu) === 'admin' : noPc;
-      if (!ehAdmin && ['POST /api/senha', 'POST /api/config', 'GET /api/config', 'POST /api/reiniciar', 'GET /api/acesso-remoto', 'POST /api/acesso-remoto', 'POST /api/whatsapp', 'POST /api/papel'].includes(rota)) {
+      if (!ehAdmin && ['POST /api/senha', 'POST /api/config', 'GET /api/config', 'POST /api/reiniciar', 'GET /api/acesso-remoto', 'POST /api/acesso-remoto', 'POST /api/whatsapp', 'POST /api/papel',
+        // Relatórios e fechamento de caixa: só administradores
+        'GET /api/relatorio', 'POST /api/analise-ia', 'GET /api/caixas', 'GET /api/caixa/pagamentos'].includes(rota)) {
         return responder(res, 403, { erro: login.temAdmin() ? 'só administradores podem fazer isso' : 'isso só pode ser feito no computador do bot' });
       }
       if (rota === 'POST /api/papel') {

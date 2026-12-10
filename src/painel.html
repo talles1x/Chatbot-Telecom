@@ -795,7 +795,7 @@
             <div class="cab"><h3>Hoje pelo bot</h3></div>
             <div class="corpo"><div class="barras-h" id="inicio-bot"></div></div>
           </div>
-          <div class="bloco">
+          <div class="bloco" id="bloco-semana">
             <div class="cab"><h3>Últimos 7 dias</h3><button class="botao peq acao" data-ir="relatend">Ver relatório</button></div>
             <div class="corpo" id="inicio-semana"></div>
           </div>
@@ -1313,8 +1313,10 @@ async function carregarSessao() {
   desenharQuem();
   // Atendente (não administrador): sem Configurações e sem a tela do WhatsApp
   const admin = sessao.admin !== false;
-  $$('#nav [data-aba="config"], #nav [data-aba="zap"]').forEach((b) => (b.hidden = !admin));
-  if (!admin && ['config', 'zap'].includes(abaAtual)) abrirAba('inicio');
+  const SO_ADMIN = ['config', 'zap', 'relatend', 'relatorios', 'caixa'];
+  $$('#nav [data-aba]').forEach((b) => { if (SO_ADMIN.includes(b.dataset.aba)) b.hidden = !admin; });
+  if ($('#bloco-semana')) $('#bloco-semana').hidden = !admin;
+  if (!admin && SO_ADMIN.includes(abaAtual)) abrirAba('inicio');
 }
 async function sairDoPainel() {
   await api('/api/sair', {}).catch(() => {});
