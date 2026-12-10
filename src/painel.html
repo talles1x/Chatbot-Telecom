@@ -387,6 +387,13 @@
   .sugestoes div { padding: 9px 12px; cursor: pointer; font-size: 13px; border-radius: 10px; }
   .sugestoes div.sel, .sugestoes div:hover { background: var(--azul-claro); }
   .sugestoes b { color: var(--azul-texto); margin-right: 4px; }
+  .gravando { display: flex; align-items: center; gap: 10px; padding: 8px 16px 0; font-size: 13px; color: var(--texto-2); }
+  .gravando[hidden] { display: none; }
+  .gravando .ponto-rec { width: 10px; height: 10px; border-radius: 50%; background: #e5484d; animation: piscaRec 1s infinite; }
+  .gravando b { font-variant-numeric: tabular-nums; color: var(--texto); }
+  .gravando .espaco { flex: 1; }
+  @keyframes piscaRec { 50% { opacity: .25; } }
+  #microfone.gravando-ativo { background: #e5484d; color: #fff; border-color: #e5484d; }
   .faixa { padding: 8px 16px 0; font-size: 13px; color: var(--texto-2); display: none; align-items: center; gap: 8px; flex-wrap: wrap; }
   .aviso-envio { font-size: 12px; color: var(--texto-3); padding: 0 16px 10px; }
 
@@ -1782,6 +1789,7 @@ function marcarLida(id, todas) {
   api('/api/lida', { id }).catch(() => {});
 }
 function fecharConversaAberta() {
+  pararGravacao(false);
   marcarLida(aberta);
   aberta = null;
   // Fecha também os dados do cliente (ficha do SGP, faturas, etiquetas e notas) do painel da direita
@@ -1967,7 +1975,7 @@ $('#busca').addEventListener('input', () => {
 
 // ================= Conversa aberta =================
 async function abrirConversa(id, manter) {
-  if (aberta && aberta !== id) marcarLida(aberta);
+  if (aberta && aberta !== id) { pararGravacao(false); marcarLida(aberta); }
   aberta = id;
   document.body.classList.add('tem-conversa');
   if (!buscaAtiva()) desenharLista();
@@ -2052,12 +2060,14 @@ async function abrirConversa(id, manter) {
     <div class="mensagens" id="mensagens">${baloes || '<div class="vazio" style="margin:auto">Sem mensagens.</div>'}</div>
     <div class="compositor">
       <div class="faixa" id="anexo"></div>
+      <div class="gravando" id="gravando" hidden><span class="ponto-rec"></span><span>Gravando áudio</span><b id="tempo-rec">0:00</b><span class="espaco"></span><button class="botao peq fantasma" id="cancelar-rec">${ic('x')}Cancelar</button><button class="botao peq primario" id="enviar-rec">${ic('enviar')}Enviar áudio</button></div>
       <div class="respondendo" id="respondendo" hidden></div>
       <div class="rapidas" id="rapidas">${config.respostas.map((r, i) => `<button data-i="${i}" title="${esc(r.texto)}">/${esc(r.atalho)}</button>`).join('') || '<span class="msg">Cadastre respostas rápidas em Configurações</span>'}</div>
       <div class="escrever">
         <div class="sugestoes" id="sugestoes"></div>
         <button class="botao icone" id="anexar" title="Enviar foto, áudio ou PDF">${ic('clipe')}</button>
         <input type="file" id="arquivo" hidden>
+        <button class="botao icone" id="microfone" title="Gravar áudio (mensagem de voz)">${ic('mic')}</button>
         <textarea class="campo" id="texto" rows="1" placeholder="Escreva uma mensagem · / para respostas rápidas"></textarea>
         <button class="botao icone" id="relogio" title="Agendar esta mensagem">${ic('relogio')}</button>
         <button class="botao primario" id="enviar">${ic('enviar')}<span>Enviar</span></button>
@@ -2168,6 +2178,11 @@ function ligarEscrever(id, rascunho, manter) {
   });
   $$('#rapidas button').forEach((b) => b.addEventListener('click', () => usar(config.respostas[Number(b.dataset.i)].atalho)));
   $('#anexar').addEventListener('click', () => $('#arquivo').click());
+  $('#microfone').addEventListener('click', () => (gravacao ? pararGravacao(true) : comecarGravacao()));
+  $('#cancelar-rec').addEventListener('click', () => pararGravacao(false));
+  $('#enviar-rec').addEventListener('click', () => pararGravacao(true));
+  // A conversa foi redesenhada (mensagem nova) no meio da gravação: mantém a barra de gravação na tela
+  if (gravacao) { $('#gravando').hidden = false; $('#microfone').classList.add('gravando-ativo'); $('#microfone').title = 'Parar e enviar'; }
   $('#arquivo').addEventListener('change', () => { if ($('#arquivo').files[0]) anexarArquivo($('#arquivo').files[0]); });
   // Ctrl+V com print/imagem copiada: vira anexo (o texto digitado vai como legenda)
   t.addEventListener('paste', (e) => {
@@ -2213,6 +2228,67 @@ function anexarArquivo(f, nome) {
     $('#texto').focus();
   };
   leitor.readAsDataURL(f);
+}
+// ================= Gravar áudio (mensagem de voz) =================
+// O navegador grava (webm ou mp4) e o bot converte para o áudio de voz do WhatsApp antes de mandar.
+let gravacao = null;
+async function comecarGravacao() {
+  if (gravacao || !aberta) return;
+  if (!conferirAtendente()) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+    toast('Este navegador não deixa gravar aqui. Abra o painel pelo endereço https:// (ou no próprio PC do bot).', 'erro');
+    return;
+  }
+  let fluxoMic;
+  try { fluxoMic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch { toast('Não consegui usar o microfone. Libere o microfone para o painel no cadeado da barra de endereço.', 'erro'); return; }
+  const tipo = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+  const rec = new MediaRecorder(fluxoMic, tipo ? { mimeType: tipo } : undefined);
+  const g = { rec, fluxo: fluxoMic, pedacos: [], inicio: Date.now(), conversa: aberta, enviar: false, timer: null };
+  gravacao = g;
+  rec.ondataavailable = (e) => { if (e.data && e.data.size) g.pedacos.push(e.data); };
+  rec.onstop = () => {
+    g.fluxo.getTracks().forEach((t) => t.stop());
+    if (!g.enviar) return;
+    const blob = new Blob(g.pedacos, { type: rec.mimeType || tipo || 'audio/webm' });
+    if (Date.now() - g.inicio < 800 || blob.size < 1000) { toast('Áudio curto demais, não enviei.', 'erro'); return; }
+    enviarVoz(g.conversa, blob);
+  };
+  rec.start(250);
+  const tempo = () => { const s = Math.floor((Date.now() - g.inicio) / 1000); const el = $('#tempo-rec'); if (el) el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (s >= 600) pararGravacao(true); };
+  g.timer = setInterval(tempo, 250); tempo();
+  const bar = $('#gravando'); if (bar) bar.hidden = false;
+  const mic = $('#microfone'); if (mic) { mic.classList.add('gravando-ativo'); mic.title = 'Parar e enviar'; }
+}
+function pararGravacao(enviarAgora) {
+  const g = gravacao;
+  if (!g) return;
+  gravacao = null;
+  clearInterval(g.timer);
+  g.enviar = Boolean(enviarAgora);
+  try { if (g.rec.state !== 'inactive') g.rec.stop(); else g.fluxo.getTracks().forEach((t) => t.stop()); } catch { g.fluxo.getTracks().forEach((t) => t.stop()); }
+  const bar = $('#gravando'); if (bar) bar.hidden = true;
+  const mic = $('#microfone'); if (mic) { mic.classList.remove('gravando-ativo'); mic.title = 'Gravar áudio (mensagem de voz)'; }
+}
+async function enviarVoz(conversa, blob) {
+  const base64 = await new Promise((ok, falha) => { const l = new FileReader(); l.onload = () => ok(String(l.result).split(',')[1]); l.onerror = falha; l.readAsDataURL(blob); });
+  const caixaMsgs = aberta === conversa ? $('#conversa .mensagens') : null;
+  let previa = null;
+  if (caixaMsgs) {
+    previa = document.createElement('div');
+    previa.className = 'balao mim enviando';
+    previa.innerHTML = '🎤 Áudio<span class="meta">enviando…</span>';
+    caixaMsgs.appendChild(previa);
+    caixaMsgs.scrollTop = caixaMsgs.scrollHeight;
+  }
+  try {
+    await api('/api/enviar', { id: conversa, texto: '', arquivo: { voz: true, nome: `audio-${Date.now()}`, tipo: blob.type, base64 }, atendente: atendenteAtual, chave: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` });
+    if (previa) previa.querySelector('.meta').textContent = 'enviada ✓';
+    setTimeout(() => { if (aberta === conversa) abrirConversa(aberta, true); }, 600);
+  } catch (e) {
+    if (previa) previa.remove();
+    toast(`Não enviou o áudio: ${e.message}`, 'erro');
+  }
 }
 function desenharAnexo() {
   const box = $('#anexo');

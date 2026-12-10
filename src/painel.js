@@ -643,10 +643,18 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         // Mensagem do atendente: o bot sai de cena nessa conversa (igual responder pelo celular)
         // Uma conversa de cada vez, na ordem em que o atendente mandou (várias mensagens seguidas não trocam de ordem)
         const mandar = async () => {
-          if (arquivo && arquivo.base64) {
+          if (arquivo && arquivo.voz && arquivo.base64) {
+            // Áudio gravado no painel: vai como mensagem de voz (o microfone azul do WhatsApp)
+            const ogg = await require('./audio').paraVoz(Buffer.from(arquivo.base64, 'base64'));
+            const media = new MessageMedia('audio/ogg; codecs=opus', ogg.toString('base64'), 'audio.ogg');
+            await client.sendMessage(id, media, { sendAudioAsVoice: true, ...(citar ? { quotedMessageId: citar } : {}) });
+            if (String(texto || '').trim()) await client.sendMessage(id, String(texto).trim());
+          } else if (arquivo && arquivo.base64) {
             const media = new MessageMedia(arquivo.tipo || 'application/octet-stream', arquivo.base64, arquivo.nome || 'arquivo');
-            const ehDoc = !/^image\/|^video\//.test(arquivo.tipo || '');
-            await client.sendMessage(id, media, { caption: String(texto || '').trim() || undefined, sendMediaAsDocument: ehDoc, ...(citar ? { quotedMessageId: citar } : {}) });
+            const ehDoc = !/^image\/|^video\/|^audio\//.test(arquivo.tipo || '');
+            const ehAudio = /^audio\//.test(arquivo.tipo || ''); // áudio não leva legenda: o texto vai logo depois
+            await client.sendMessage(id, media, { caption: (!ehAudio && String(texto || '').trim()) || undefined, sendMediaAsDocument: ehDoc, ...(citar ? { quotedMessageId: citar } : {}) });
+            if (ehAudio && String(texto || '').trim()) await client.sendMessage(id, String(texto).trim());
           } else {
             await client.sendMessage(id, String(texto).trim(), citar ? { quotedMessageId: citar } : {});
           }

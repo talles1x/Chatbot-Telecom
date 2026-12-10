@@ -73,4 +73,22 @@ function preCarregar() {
   carregarModelo().catch((e) => console.error('[áudio] não consegui carregar o modelo:', e.message));
 }
 
-module.exports = { transcrever, preCarregar };
+// Áudio gravado no painel (webm/mp4 do navegador) -> ogg/opus, o formato da mensagem de voz do WhatsApp
+function paraVoz(dados) {
+  return new Promise((resolve, reject) => {
+    const tmp = path.join(os.tmpdir(), `painel-voz-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    fs.writeFileSync(tmp, dados);
+    execFile(
+      ffmpeg,
+      ['-hide_banner', '-loglevel', 'error', '-i', tmp, '-vn', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '32k', '-application', 'voip', '-f', 'ogg', 'pipe:1'],
+      { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 },
+      (erro, saida) => {
+        fs.rm(tmp, { force: true }, () => {});
+        if (erro) return reject(erro);
+        resolve(saida);
+      }
+    );
+  });
+}
+
+module.exports = { transcrever, preCarregar, paraVoz };
