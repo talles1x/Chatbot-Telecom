@@ -648,6 +648,14 @@
 
   .aviso-login { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--alerta-fundo); color: var(--texto); font-size: 13px; }
   .aviso-login.ok { background: var(--ok-fundo); }
+  .tag-linha { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--azul, #0B5BD6) 14%, transparent); color: var(--azul, #0B5BD6); white-space: nowrap; flex-shrink: 0; }
+  .tag-linha.l2 { background: color-mix(in srgb, #B45309 16%, transparent); color: #B45309; }
+  @media (prefers-color-scheme: dark) { :root:not([data-tema="claro"]) .tag-linha.l2 { color: #F59E0B; } }
+  :root[data-tema="escuro"] .tag-linha.l2 { color: #F59E0B; }
+  .status-zap .sep { opacity: .35; margin: 0 2px; }
+  .filtro-linha { display: flex; gap: 6px; padding: 0 12px 8px; }
+  .filtro-linha button { border: 1px solid var(--borda); background: transparent; color: var(--texto-2); border-radius: 99px; padding: 3px 10px; font: 600 12px var(--fonte); cursor: pointer; }
+  .filtro-linha button.ativo { background: var(--texto); color: var(--fundo); border-color: var(--texto); }
   .ip-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto !important; }
   .ip-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--borda); }
   .ip-item:first-child { border-top: 0; }
@@ -801,6 +809,7 @@
         <div class="topo-lista">
           <div class="linha-busca"><div class="busca"><svg class="ic" data-i="busca"></svg><input class="campo" id="busca" placeholder="Buscar nome, número ou mensagem" autocomplete="off"></div><span id="mais-filtros"></span></div>
           <div class="abas-lista" id="filtros"></div>
+          <div class="filtro-linha" id="filtro-linha" hidden><button class="ativo" data-fl="">Todos</button><button data-fl="1">Linha 1</button><button data-fl="2">Linha 2</button></div>
         </div>
         <div class="itens" id="itens"></div>
       </div>
@@ -971,6 +980,25 @@
             </ol>
           </div>
         </div></div>
+        <div class="bloco" id="linha1-bloco"><div class="cab"><h3>Nome da linha 1</h3><span class="msg acao">aparece nas conversas quando tiver dois WhatsApp (ex.: Suporte)</span></div>
+          <div class="corpo"><div class="linha-edit" style="grid-template-columns:minmax(0,320px) auto"><input class="campo" id="linha1-nome" maxlength="24" placeholder="Ex.: Suporte"><button class="botao" data-nomear="1">Salvar</button></div></div></div>
+        <div class="bloco"><div class="cab"><h3>Segundo WhatsApp</h3><span class="msg acao">o bot atende nos dois números · a resposta sai pelo número em que o cliente falou</span></div>
+          <div class="corpo" id="linha2-corpo">
+            <div id="linha2-desligada"><p class="msg" style="margin:0 0 12px">Conecte outro número (ex.: financeiro) para atender pelos dois no mesmo painel. Usa uns 400 MB a mais de memória no computador do bot.</p><button class="botao primario" id="linha2-ligar"><svg class="ic" data-i="mais"></svg>Conectar segundo WhatsApp</button></div>
+            <div id="linha2-ligada" hidden>
+              <div class="zap">
+                <div class="qr" id="qr2"><span class="msg">Abrindo o WhatsApp…</span></div>
+                <div>
+                  <div class="grande"><span class="ponto" id="ponto-l2"></span><span id="l2-estado">…</span></div>
+                  <p class="msg" id="l2-detalhe"></p>
+                  <ol class="passos" id="l2-passos" hidden><li>No celular do <b>segundo número</b>, abra o WhatsApp.</li><li>Toque em <b>Aparelhos conectados</b> › <b>Conectar um aparelho</b>.</li><li>Aponte a câmera para o QR code ao lado.</li></ol>
+                  <div class="linha-edit" style="margin-top:12px;grid-template-columns:minmax(0,320px) auto"><input class="campo" id="linha2-nome" maxlength="24" placeholder="Nome da linha 2 (ex.: Financeiro)"><button class="botao" data-nomear="2">Salvar</button></div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="botao" id="linha2-desligar">Desligar</button><button class="botao perigo" id="linha2-esquecer">Desconectar este número</button></div>
+                </div>
+              </div>
+            </div>
+            <p class="msg" id="linha2-sopc" hidden style="margin:0">Só dá para conectar ou desconectar números no computador do bot.</p>
+          </div></div>
       </div></div>
     </section>
   </main>
@@ -1373,10 +1401,71 @@ async function carregarStatus() {
     $('#zap-detalhe').textContent = s.estado === 'conectado' ? `Número ${fone(s.numero)} conectado desde ${new Date(s.desde).toLocaleString('pt-BR')}.${s.mock ? ' SGP em modo de teste.' : ''}` : s.estado === 'qr' ? 'Leia o QR code com o celular da empresa.' : '';
     $('#zap-passos').style.display = s.estado === 'qr' ? '' : 'none';
     $('#qr').innerHTML = s.qr ? `<img alt="QR code do WhatsApp" src="${s.qr}">` : `<span class="msg">${s.estado === 'conectado' ? 'Já conectado ✅' : 'Sem QR no momento'}</span>`;
+    desenharLinhas(s.linhas);
   } catch {
     $('#ponto').className = 'ponto desconectado';
     $('#status-txt').textContent = 'Bot desligado';
   }
+}
+
+// ---------- Dois WhatsApp ----------
+let infoLinhas = null;
+const nomeLinha = (l) => (l ? l.nome || (l.numero ? fone(l.numero) : `Linha ${l.id}`) : '');
+const tagLinha = (l) => (l ? `<span class="tag-linha l${l.id}" title="Chegou pelo ${esc(l.numero ? fone(l.numero) : 'WhatsApp ' + l.id)}">${esc(l.nome || (l.numero ? '…' + String(l.numero).slice(-4) : 'Linha ' + l.id))}</span>` : '');
+function desenharLinhas(info) {
+  if (!info) return;
+  infoLinhas = info;
+  const l1 = info.linhas.find((l) => l.id === '1'), l2 = info.linhas.find((l) => l.id === '2');
+  if (document.activeElement !== $('#linha1-nome')) $('#linha1-nome').value = (l1 && l1.nome) || '';
+  $('#linha2-desligada').hidden = Boolean(l2);
+  $('#linha2-ligada').hidden = !l2;
+  if (l2) {
+    if (document.activeElement !== $('#linha2-nome')) $('#linha2-nome').value = l2.nome || '';
+    $('#ponto-l2').className = `ponto ${l2.estado}`;
+    $('#l2-estado').textContent = l2.estado === 'conectado' ? `Conectado${l2.numero ? ' · ' + fone(l2.numero) : ''}` : NOMES[l2.estado] || l2.estado;
+    $('#l2-detalhe').textContent = l2.estado === 'qr' ? 'Leia o QR code com o celular do segundo número.' : l2.estado === 'iniciando' ? 'Abrindo o WhatsApp do segundo número (pode levar até 1 minuto)…' : '';
+    $('#l2-passos').hidden = l2.estado !== 'qr';
+    $('#qr2').innerHTML = l2.qr ? `<img alt="QR code do segundo WhatsApp" src="${l2.qr}">` : `<span class="msg">${l2.estado === 'conectado' ? 'Já conectado ✅' : 'Abrindo…'}</span>`;
+  }
+  // Cabeçalho: os dois números
+  const ok2 = l2 && l2.estado === 'conectado';
+  if (l2 && $('#status-txt').textContent.startsWith('WhatsApp')) {
+    $('#status-txt').innerHTML = `${esc(nomeLinha(l1) || $('#status-txt').textContent)} <span class="sep">|</span> <span class="ponto ${l2.estado}" style="display:inline-block"></span> ${esc(ok2 ? nomeLinha(l2) : NOMES[l2.estado] || l2.estado)}`;
+  }
+  $('#filtro-linha').hidden = !l2;
+  if (!l2 && filtroLinha) { filtroLinha = ''; $$('[data-fl]').forEach((x) => x.classList.toggle('ativo', !x.dataset.fl)); }
+  nomesFiltroLinha();
+}
+async function acaoWhatsapp(corpo, okMsg) {
+  try { const r = await api('/api/whatsapp', corpo); desenharLinhas(r); if (okMsg) toast(okMsg, 'ok'); carregarConversas(); }
+  catch (e) { toast(/403|computador do bot/i.test(e.message) ? 'Só dá para mexer nos números no computador do bot.' : e.message, 'erro'); $('#linha2-sopc').hidden = false; }
+}
+$('#linha2-ligar').addEventListener('click', () => acaoWhatsapp({ acao: 'ligar' }, 'Abrindo o segundo WhatsApp… o QR code aparece em instantes.'));
+$('#linha2-desligar').addEventListener('click', async () => {
+  if (await confirmar('Desligar o segundo WhatsApp?', 'O bot para de atender por esse número até você ligar de novo. A conexão fica salva (não precisa ler o QR de novo).', { botao: 'Desligar' })) acaoWhatsapp({ acao: 'desligar' }, 'Segundo WhatsApp desligado.');
+});
+$('#linha2-esquecer').addEventListener('click', async () => {
+  if (await confirmar('Desconectar este número?', 'O número sai dos aparelhos conectados. Para usar de novo, vai precisar ler o QR code.', { botao: 'Desconectar' })) acaoWhatsapp({ acao: 'esquecer' }, 'Número desconectado.');
+});
+$$('[data-nomear]').forEach((b) => b.addEventListener('click', () => acaoWhatsapp({ acao: 'nomear', linha: b.dataset.nomear, nome: $(`#linha${b.dataset.nomear}-nome`).value }, 'Nome salvo.')));
+let filtroLinha = '';
+$$('[data-fl]').forEach((b) => b.addEventListener('click', () => {
+  filtroLinha = b.dataset.fl;
+  $$('[data-fl]').forEach((x) => x.classList.toggle('ativo', x === b));
+  desenharLista();
+}));
+function nomesFiltroLinha() {
+  if (!infoLinhas) return;
+  const minhas = atendenteAtual ? permissaoDe(atendenteAtual) : ['1', '2'];
+  for (const l of infoLinhas.linhas) { const b = $(`[data-fl="${l.id}"]`); if (b) { b.textContent = nomeLinha(l); b.hidden = !minhas.includes(l.id); } }
+  $('#filtro-linha').hidden = $('#filtro-linha').hidden || minhas.length < 2;
+}
+const semAcento = (t) => String(t || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const permissaoDe = (nome) => (infoLinhas && infoLinhas.permissoes && infoLinhas.permissoes[semAcento(nome)]) || ['1', '2'];
+function filtrarLinha(lista) {
+  // Sem login (computador do bot): mostra só os números de quem está escolhido como atendente
+  const minhas = infoLinhas && infoLinhas.linhas.length > 1 && atendenteAtual ? permissaoDe(atendenteAtual) : ['1', '2'];
+  return lista.filter((c) => { const l = c.linha ? c.linha.id : '1'; return minhas.includes(l) && (!filtroLinha || l === filtroLinha); });
 }
 
 // ================= Visão geral =================
@@ -1470,7 +1559,7 @@ const buscaAtiva = () => $('#busca').value.trim().length >= 3 && !/^\d+$/.test($
 function desenharLista() {
   const q = $('#busca').value.trim().toLowerCase();
   const qn = q.replace(/\D/g, '');
-  let lista = conversas.filter((c) => passaFiltro(c, filtro))
+  let lista = filtrarLinha(conversas).filter((c) => passaFiltro(c, filtro))
     .filter((c) => !q || (c.nome || '').toLowerCase().includes(q) || (c.nomeSgp || '').toLowerCase().includes(q) || (qn && String(c.numero).includes(qn)));
   // Prioridade: técnicos e caixa no topo, depois quem espera atendente, em atendimento e o resto
   const prio = (c) => (c.equipe ? (c.papel ? c.papel.prioridade : 2) - 10 : c.ticket ? (c.ticket.status === 'aguardando' ? 0 : 1) : 2);
@@ -1501,7 +1590,7 @@ function desenharLista() {
     const sit = c.ticket ? `<span class="sit ${c.ticket.status}${atrasado ? ' atrasado' : ''}"></span>` : '';
     return `${cab}<div class="item${aberta === c.id ? ' ativo' : ''}${c.equipe ? ' da-equipe' : ''}" data-id="${esc(c.id)}">
       ${avatarHtml(c.id, c.nome || c.nomeSgp || c.numero, 'peq').replace(/<\/div>$/, `${sit}</div>`)}
-      <div class="l1"><span class="nome">${esc(c.nome || c.nomeSgp || fone(c.numero) || c.id)}${c.nome && c.nomeSgp && c.nomeSgp.toLowerCase() !== c.nome.toLowerCase() ? `<span class="sgp">· ${esc(c.nomeSgp)}</span>` : ''}</span><span class="hora">${hora(c.hora)}</span></div>
+      <div class="l1"><span class="nome">${esc(c.nome || c.nomeSgp || fone(c.numero) || c.id)}${c.nome && c.nomeSgp && c.nomeSgp.toLowerCase() !== c.nome.toLowerCase() ? `<span class="sgp">· ${esc(c.nomeSgp)}</span>` : ''}</span>${tagLinha(c.linha)}<span class="hora">${hora(c.hora)}</span></div>
       <div class="l2"><span class="ultima">${c.deMim ? '↪ ' : ''}${esc(c.ultima)}</span>${c.naoLidas ? `<span class="naolidas">${c.naoLidas}</span>` : c.marcadaNaoLida ? '<span class="marcada" title="Marcada como não lida"></span>' : ''}</div>
       ${partes.length ? `<div class="l3">${partes.join('<span class="sep">·</span>')}</div>` : ''}
     </div>`;
@@ -1593,7 +1682,7 @@ async function abrirConversa(id, manter) {
     <div class="cab-conversa">
       <button class="botao icone fantasma" id="voltar" style="display:none" title="Voltar">${ic('voltar')}</button>
       ${avatarHtml(c.id, nome)}
-      <div class="quem"><b><span class="nome-cab">${esc(nome)}</span>${situacao}</b><span>${esc(fone(c.numero))}${t ? ` · Protocolo ${t.protocolo} · há ${duracao(Date.now() - t.abertoEm)}` : ''}${t && t.atendente ? ` · <span class="por-quem">com ${esc(t.atendente)}</span>` : ''}</span>${t && t.motivo ? `<span style="display:block">Motivo: ${esc(t.motivo)}</span>` : ''}</div>
+      <div class="quem"><b><span class="nome-cab">${esc(nome)}</span>${tagLinha(c.linha)}${situacao}</b><span>${esc(fone(c.numero))}${t ? ` · Protocolo ${t.protocolo} · há ${duracao(Date.now() - t.abertoEm)}` : ''}${t && t.atendente ? ` · <span class="por-quem">com ${esc(t.atendente)}</span>` : ''}</span>${t && t.motivo ? `<span style="display:block">Motivo: ${esc(t.motivo)}</span>` : ''}</div>
       <div class="acoes">
         ${c.numero ? `<div class="ligar-menu"><button class="botao icone" id="ligar" title="Ligar para o cliente">${ic('telefone')}${(c.chamadas || []).some((x) => !x.retornadaEm) ? '<i class="ponto-ligacao"></i>' : ''}</button></div>` : ''}
         ${!t || t.status === 'aguardando' ? `<button class="botao primario" id="assumir">${ic('usuario')}Assumir</button>` : ''}
@@ -2490,9 +2579,20 @@ function desenharEtiquetasCfg(lista) {
 }
 function desenharAtendentesCfg(lista) {
   const temSenha = (n) => (sessao.comSenha || []).some((x) => x.toLowerCase() === String(n).trim().toLowerCase());
-  $('#lista-atendentes').innerHTML = (lista.length ? '' : '<p class="msg" style="margin-top:0">Cadastre aqui quem atende pelo painel (ex.: você e o Neto).</p>') + lista.map((n) => `<div class="linha-edit etq-edit" style="grid-template-columns:1fr auto auto"><input class="campo" data-at value="${esc(n)}" placeholder="Nome do atendente"><button class="botao${temSenha(n) ? '' : ' primario'}" data-senha="${esc(n)}" ${n ? '' : 'disabled'} title="${temSenha(n) ? 'Trocar ou remover a senha' : 'Criar a senha de login'}">${ic('cadeado')}${temSenha(n) ? 'Trocar senha' : 'Criar senha'}</button><button class="botao icone perigo" data-tirar title="Tirar">${ic('x')}</button></div>`).join('') +
+  const dois = infoLinhas && infoLinhas.linhas.some((l) => l.id === '2');
+  const selNumeros = (n) => {
+    if (!dois || !n) return '';
+    const atual = permissaoDe(n);
+    const l1 = infoLinhas.linhas.find((l) => l.id === '1'), l2 = infoLinhas.linhas.find((l) => l.id === '2');
+    return `<select class="campo" data-perm="${esc(n)}" title="Por qual número ${esc(n)} atende" style="min-width:150px"><option value="1,2"${atual.length === 2 ? ' selected' : ''}>Os dois números</option><option value="1"${atual.join() === '1' ? ' selected' : ''}>Só ${esc(nomeLinha(l1))}</option><option value="2"${atual.join() === '2' ? ' selected' : ''}>Só ${esc(nomeLinha(l2))}</option></select>`;
+  };
+  $('#lista-atendentes').innerHTML = (lista.length ? '' : '<p class="msg" style="margin-top:0">Cadastre aqui quem atende pelo painel (ex.: você e o Neto).</p>') + (dois && lista.length ? '<p class="msg" style="margin:0 0 8px">Escolha por qual número cada atendente atende: ele só vê e responde as conversas desse número.</p>' : '') + lista.map((n) => `<div class="linha-edit etq-edit" style="grid-template-columns:1fr ${dois && n ? 'auto ' : ''}auto auto"><input class="campo" data-at value="${esc(n)}" placeholder="Nome do atendente">${selNumeros(n)}<button class="botao${temSenha(n) ? '' : ' primario'}" data-senha="${esc(n)}" ${n ? '' : 'disabled'} title="${temSenha(n) ? 'Trocar ou remover a senha' : 'Criar a senha de login'}">${ic('cadeado')}${temSenha(n) ? 'Trocar senha' : 'Criar senha'}</button><button class="botao icone perigo" data-tirar title="Tirar">${ic('x')}</button></div>`).join('') +
     `<div class="aviso-login ${sessao.login ? 'ok' : ''}">${ic(sessao.login ? 'cadeado' : 'info')}<span>${sessao.login ? `<b>Login ligado.</b> Só entra no painel quem tem senha (${(sessao.comSenha || []).map(esc).join(', ')}). O nome de quem entrou vai em tudo que for feito.` : '<b>Login desligado.</b> Ao criar a primeira senha, o painel passa a pedir usuário e senha para entrar. Salve os atendentes antes de criar as senhas.'}</span></div>`;
   $$('#lista-atendentes [data-senha]').forEach((b) => b.addEventListener('click', () => definirSenhaAtendente(b.dataset.senha)));
+  $$('#lista-atendentes [data-perm]').forEach((sel) => sel.addEventListener('change', async () => {
+    try { const r = await api('/api/whatsapp', { acao: 'permissao', nome: sel.dataset.perm, linha: sel.value.split(',') }); desenharLinhas(r); toast(`Números de ${sel.dataset.perm} salvos.`, 'ok'); }
+    catch (e) { toast(e.message, 'erro'); }
+  }));
   $$('#lista-atendentes [data-tirar]').forEach((b) => b.addEventListener('click', () => b.parentElement.remove()));
 }
 async function definirSenhaAtendente(nome) {
@@ -2751,6 +2851,7 @@ $$('#ch-filtro button').forEach((b) => b.addEventListener('click', () => { filtr
 function conectarEventos() {
   const ev = new EventSource('/api/eventos');
   ev.addEventListener('status', () => { carregarStatus(); carregarConversas(); });
+  ev.addEventListener('linhas', (e) => { try { desenharLinhas(JSON.parse(e.data)); } catch {} carregarStatus(); });
   ev.addEventListener('mensagem', (e) => {
     const d = JSON.parse(e.data);
     clearTimeout(recarregar);

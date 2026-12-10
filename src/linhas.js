@@ -1,0 +1,192 @@
+// Copyright (c) 2026 Talles Oliveira (github.com/talles1x)
+// Licença MIT: pode usar e modificar, mantendo este aviso de autoria. Veja o arquivo LICENSE.
+// Dois WhatsApp no mesmo bot. A "linha 1" é o número de sempre (sessão em .sessao); a "linha 2" é opcional,
+// ligada pelo painel (Configurações › WhatsApp), com sessão própria em .sessao/session-linha2.
+// O resto do bot usa um objeto só ("zap") com a mesma cara do client do whatsapp-web.js:
+// - eventos de mensagem chegam das duas linhas;
+// - cada conversa lembra por qual linha o cliente falou por último, e a resposta sai por ela;
+// - eventos de conexão (QR, pronto, caiu) são só da linha 1; a linha 2 cuida dos próprios.
+const fs = require('fs');
+const path = require('path');
+const QRCode = require('qrcode');
+
+const EVENTOS_CONEXAO = new Set(['qr', 'authenticated', 'loading_screen', 'change_state', 'auth_failure', 'ready', 'disconnected']);
+
+function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar = () => {}, aoMudar = () => {} }) {
+  const ARQ = path.join(__dirname, '..', 'dados', 'linhas.json');
+  let config = { linha2: false, nome1: '', nome2: '', permissoes: {} };
+  try { if (fs.existsSync(ARQ)) config = { ...config, ...JSON.parse(fs.readFileSync(ARQ, 'utf-8')) }; } catch {}
+  const salvarConfig = () => { try { fs.mkdirSync(path.dirname(ARQ), { recursive: true }); fs.writeFileSync(ARQ, JSON.stringify(config, null, 2)); } catch {} };
+
+  const ouvintes = []; // [evento, fn] registrados no zap (valem para as linhas que existirem)
+  const linhas = new Map(); // '1' | '2' -> { id, client, estado, qr, desde }
+
+  // Conversa -> linha por onde o cliente falou por último (fica salvo entre reinícios)
+  const doChat = new Map(Object.entries(estado.ler('linhaDoChat', {})));
+  let gravar = null;
+  const lembrar = (chatId, linha) => {
+    if (!chatId || String(chatId).endsWith('@g.us') || chatId === 'status@broadcast') return;
+    if (doChat.get(chatId) === linha) return;
+    doChat.set(chatId, linha);
+    clearTimeout(gravar);
+    gravar = setTimeout(() => estado.gravar('linhaDoChat', Object.fromEntries(doChat)), 3000);
+  };
+
+  function ligarOuvinte(l, evento, fn) {
+    if (EVENTOS_CONEXAO.has(evento) && l.id !== '1') return;
+    l.client.on(evento, (...args) => {
+      const m = args[0];
+      if (m && typeof m === 'object') { try { m._linha = l.id; } catch {} }
+      return fn(...args);
+    });
+  }
+
+  function criarCliente(id) {
+    const client = new Client({
+      authStrategy: new LocalAuth({ dataPath, ...(id === '1' ? {} : { clientId: `linha${id}` }) }),
+      puppeteer,
+    });
+    const l = { id, client, estado: 'iniciando', qr: '', desde: Date.now() };
+    // Antes de tudo: anota por qual linha a conversa está
+    client.on('message', (m) => { if (!m.fromMe) lembrar(m.from, id); });
+    client.on('message_create', (m) => { if (m.fromMe && m.to) lembrar(m.to, id); });
+    client.on('call', (c) => { if (c && c.from) lembrar(c.from, id); });
+    if (id !== '1') {
+      const mudar = (e, qr = '') => { l.estado = e; l.qr = qr; l.desde = Date.now(); aoMudar(info()); };
+      client.on('qr', async (qr) => mudar('qr', await QRCode.toDataURL(qr, { width: 320 }).catch(() => '')));
+      client.on('authenticated', () => mudar('sincronizando'));
+      client.on('ready', () => { mudar('conectado'); registrar(`[whatsapp] linha 2 conectada (${numeroDe(l)})`); });
+      client.on('auth_failure', () => mudar('desconectado'));
+      client.on('disconnected', (motivo) => {
+        mudar('desconectado');
+        registrar(`[whatsapp] linha 2 desconectada: ${motivo}`);
+        if (config.linha2 && motivo !== 'LOGOUT') setTimeout(() => { if (linhas.get(id) === l) client.initialize().catch(() => {}); }, 15000);
+      });
+    }
+    for (const [evento, fn] of ouvintes) ligarOuvinte(l, evento, fn);
+    linhas.set(id, l);
+    return l;
+  }
+
+  const numeroDe = (l) => (l && l.client.info && l.client.info.wid && l.client.info.wid.user) || '';
+  const principal = () => linhas.get('1').client;
+  const prontas = () => [...linhas.values()].filter((l) => l.id === '1' || l.estado === 'conectado');
+  // Linha de uma conversa: a última por onde o cliente falou (se ela estiver conectada), senão a 1
+  function linhaDo(chatId) {
+    const id = doChat.get(String(chatId || ''));
+    const l = id && linhas.get(id);
+    return l && (l.id === '1' || l.estado === 'conectado') ? l : linhas.get('1');
+  }
+  const clientDo = (chatId) => linhaDo(chatId).client;
+  // ID de mensagem: "true_5583...@c.us_ABC" -> conversa
+  const chatDaMensagem = (msgId) => { const p = String(msgId || '').split('_'); return p.length >= 3 ? p[1] : ''; };
+
+  async function ligarLinha2() {
+    config.linha2 = true;
+    salvarConfig();
+    if (linhas.has('2')) return info();
+    const l = createLinha2();
+    l.client.initialize().catch((e) => { l.estado = 'desconectado'; registrar(`[whatsapp] linha 2 não abriu: ${e.message}`); aoMudar(info()); });
+    aoMudar(info());
+    return info();
+  }
+  function createLinha2() { return criarCliente('2'); }
+  async function desligarLinha2({ sair = false } = {}) {
+    config.linha2 = false;
+    salvarConfig();
+    const l = linhas.get('2');
+    if (!l) return info();
+    linhas.delete('2');
+    try { if (sair) await Promise.race([l.client.logout(), new Promise((r) => setTimeout(r, 8000))]); } catch {}
+    try { await Promise.race([l.client.destroy(), new Promise((r) => setTimeout(r, 8000))]); } catch {}
+    registrar(`[whatsapp] linha 2 ${sair ? 'desconectada e esquecida' : 'desligada'}`);
+    aoMudar(info());
+    return info();
+  }
+  function nomear(linha, nome) {
+    config[`nome${linha}`] = String(nome || '').replace(/[<>]/g, '').trim().slice(0, 24);
+    salvarConfig();
+    aoMudar(info());
+  }
+  // Por qual número cada atendente atende (sem nada marcado: os dois)
+  const chaveNome = (n) => String(n || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  function definirPermissao(nome, ids) {
+    const k = chaveNome(nome);
+    if (!k) throw new Error('escolha o atendente');
+    const validos = [...new Set((ids || []).map(String).filter((x) => ['1', '2'].includes(x)))];
+    config.permissoes = config.permissoes || {};
+    if (!validos.length || validos.length === 2) delete config.permissoes[k]; else config.permissoes[k] = validos;
+    salvarConfig();
+    aoMudar(info());
+  }
+  const linhasDe = (nome) => (config.permissoes || {})[chaveNome(nome)] || ['1', '2'];
+  // Atendente pode ver/atender essa conversa? (só faz diferença com os dois números ligados)
+  const pode = (nome, chatId) => !nome || linhas.size < 2 || linhasDe(nome).includes(linhaDo(chatId).id);
+  function info() {
+    return {
+      linha2: config.linha2,
+      permissoes: config.permissoes || {},
+      linhas: [...linhas.values()].map((l) => ({ id: l.id, estado: l.id === '1' ? undefined : l.estado, qr: l.id === '1' ? undefined : l.qr, numero: numeroDe(l), nome: config[`nome${l.id}`] || '' })),
+    };
+  }
+  const etiqueta = (chatId) => {
+    if (linhas.size < 2) return null;
+    const l = linhaDo(chatId);
+    return { id: l.id, numero: numeroDe(l), nome: config[`nome${l.id}`] || '' };
+  };
+
+  // ---------- O "client" que o resto do bot usa ----------
+  const zap = {
+    on(evento, fn) { ouvintes.push([evento, fn]); for (const l of linhas.values()) ligarOuvinte(l, evento, fn); return zap; },
+    initialize() {
+      const p = principal().initialize();
+      for (const l of linhas.values()) if (l.id !== '1') l.client.initialize().catch((e) => { l.estado = 'desconectado'; registrar(`[whatsapp] linha 2 não abriu: ${e.message}`); });
+      return p;
+    },
+    async destroy() { await Promise.all([...linhas.values()].map((l) => l.client.destroy().catch(() => {}))); },
+    get info() { return principal().info; },
+    get pupBrowser() { return principal().pupBrowser; },
+    get pupPage() { return principal().pupPage; },
+    getState() { return principal().getState(); },
+    sendMessage(chatId, ...r) { return clientDo(chatId).sendMessage(chatId, ...r); },
+    getChatById(chatId) { return clientDo(chatId).getChatById(chatId); },
+    sendSeen(chatId) { return clientDo(chatId).sendSeen(chatId); },
+    markChatUnread(chatId) { return clientDo(chatId).markChatUnread(chatId); },
+    getProfilePicUrl(chatId) { return clientDo(chatId).getProfilePicUrl(chatId); },
+    async getMessageById(msgId) {
+      const primeira = clientDo(chatDaMensagem(msgId));
+      const m = await primeira.getMessageById(msgId).catch(() => null);
+      if (m) return m;
+      for (const l of prontas()) if (l.client !== primeira) { const x = await l.client.getMessageById(msgId).catch(() => null); if (x) return x; }
+      return null;
+    },
+    async getContactLidAndPhone(ids) {
+      let r = await principal().getContactLidAndPhone(ids).catch(() => null);
+      if (r && r[0] && r[0].pn) return r;
+      for (const l of prontas()) if (l.id !== '1') { const x = await l.client.getContactLidAndPhone(ids).catch(() => null); if (x && x[0] && x[0].pn) return x; }
+      return r || [];
+    },
+    // Conversas das duas linhas juntas (a mesma pessoa nas duas: fica a da linha por onde falou por último)
+    async getChats() {
+      const listas = await Promise.all(prontas().map((l) => l.client.getChats().then((cs) => cs.map((c) => ({ c, l: l.id }))).catch(() => [])));
+      const porId = new Map();
+      for (const { c, l } of listas.flat()) {
+        const id = c.id._serialized;
+        const atual = porId.get(id);
+        const preferida = doChat.get(id);
+        if (!atual || (preferida ? l === preferida : (c.timestamp || 0) > (atual.c.timestamp || 0))) porId.set(id, { c, l });
+      }
+      return [...porId.values()].map(({ c }) => c);
+    },
+  };
+
+  // Números da própria empresa (as duas linhas): para saber se uma mensagem citada é "minha"
+  const meus = () => [...linhas.values()].map(numeroDe).filter(Boolean);
+
+  criarCliente('1');
+  if (config.linha2) createLinha2();
+
+  return { zap, definirPermissao, linhasDe, pode, reconectar1: () => principal().initialize(), ligarLinha2, desligarLinha2, nomear, info, etiqueta, meus, linhaDo: (id) => linhaDo(id).id };
+}
+
+module.exports = { criarLinhas };

@@ -143,7 +143,7 @@ function buscarFoto(client, chatId) {
   return promessa;
 }
 
-function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, atendimento, sgp, estado, MessageMedia, enviarComoBot }) {
+function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, numeroDeChat, atendimento, sgp, estado, MessageMedia, enviarComoBot }) {
   const nomes = new Map(); // chatId -> nome do contato (para a busca e a fila)
   // Números da equipe (técnicos, caixas, atendentes, avisos): ficam no filtro "Equipe", fora dos clientes
   const numerosEquipe = new Set([
@@ -194,7 +194,10 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
   const enviosFeitos = new Set();
   const ultimosEnvios = new Map();
   const filaEnvio = new Map();
+  // Info das linhas sem o QR code (vai para todos os painéis abertos; o QR só sai por /api/status no PC do bot)
+  const semQr = (info, manter = false) => (manter || !info ? info : { ...info, linhas: info.linhas.map((l) => ({ ...l, qr: l.qr ? 'oculto' : l.qr })) });
   function emitir(tipo, dados) {
+    if (tipo === 'linhas') dados = semQr(dados);
     const linha = `event: ${tipo}\ndata: ${JSON.stringify(dados)}\n\n`;
     for (const res of clientes) res.write(linha);
   }
@@ -263,6 +266,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         papel: papelDe(numero),
         nomeSgp: atendimento.nomeSgp(id),
         pausado: fluxo.estaPausado(id),
+        linha: linhas ? linhas.etiqueta(id) : null,
       };
     }));
   }
@@ -271,8 +275,9 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
     const q = m.hasQuotedMsg && m._data && m._data.quotedMsg;
     if (!q) return undefined;
     const eu = client.info && client.info.wid && client.info.wid._serialized;
+    const meus = linhas ? linhas.meus() : [String(eu || '').split('@')[0]];
     const autor = m._data.quotedParticipant && (m._data.quotedParticipant._serialized || m._data.quotedParticipant);
-    return { id: m._data.quotedStanzaID || '', corpo: previa(q) || TIPOS[q.type] || 'Mensagem', deMim: Boolean(eu && autor && String(autor).split('@')[0] === String(eu).split('@')[0]) };
+    return { id: m._data.quotedStanzaID || '', corpo: previa(q) || TIPOS[q.type] || 'Mensagem', deMim: Boolean(autor && meus.includes(String(autor).split('@')[0])) };
   }
   async function mensagensDe(id) {
     const chat = await client.getChatById(id);
@@ -282,6 +287,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       nome: chat.name || '',
       numero: await Promise.resolve(numeroDeChat(id)).catch(() => ''),
       pausado: fluxo.estaPausado(id),
+      linha: linhas ? linhas.etiqueta(id) : null,
       pausaAte: fluxo.estaPausado(id) ? estado.pausaAte(id) : null,
       equipe: ehEquipe(id),
       nomeSgp: atendimento.nomeSgp(id),
@@ -497,7 +503,23 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       // "Computador do bot": aberto por localhost ou pelo endereço de rede do próprio PC (o IP de origem é dele mesmo;
       // não dá para falsificar o IP de origem numa conexão TCP). O login continua valendo normalmente.
       const noPc = local || enderecos.ips.includes(ip);
-      if (!noPc && ['POST /api/senha', 'POST /api/config', 'GET /api/config', 'POST /api/reiniciar', 'GET /api/acesso-remoto', 'POST /api/acesso-remoto'].includes(rota)) return responder(res, 403, { erro: 'isso só pode ser feito no computador do bot' });
+      if (!noPc && ['POST /api/senha', 'POST /api/config', 'GET /api/config', 'POST /api/reiniciar', 'GET /api/acesso-remoto', 'POST /api/acesso-remoto', 'POST /api/whatsapp'].includes(rota)) return responder(res, 403, { erro: 'isso só pode ser feito no computador do bot' });
+      // Segundo WhatsApp: ligar (mostra o QR no painel), desligar, desconectar de vez e dar nome às linhas
+      if (rota === 'POST /api/whatsapp') {
+        if (!linhas) return responder(res, 400, { erro: 'indisponível' });
+        const { acao, linha, nome } = await corpo(req);
+        if (acao === 'ligar') return responder(res, 200, await linhas.ligarLinha2());
+        if (acao === 'desligar') return responder(res, 200, await linhas.desligarLinha2());
+        if (acao === 'esquecer') return responder(res, 200, await linhas.desligarLinha2({ sair: true }));
+        if (acao === 'nomear' && ['1', '2'].includes(String(linha))) { linhas.nomear(String(linha), nome); return responder(res, 200, linhas.info()); }
+        if (acao === 'permissao') {
+          const atendenteNome = nome, ids = linha;
+          try { linhas.definirPermissao(atendenteNome, Array.isArray(ids) ? ids : []); } catch (e) { return responder(res, 400, { erro: e.message }); }
+          registrar(`[painel] números de ${String(atendenteNome).trim()}: ${(Array.isArray(ids) && ids.length === 1) ? `só a linha ${ids[0]}` : 'os dois'}`);
+          return responder(res, 200, linhas.info());
+        }
+        return responder(res, 400, { erro: 'ação inválida' });
+      }
       if (rota === 'GET /api/acesso-remoto') {
         return responder(res, 200, {
           rede: rede.ativo, porta: rede.porta, liberados: ipsLib.itens(),
@@ -534,9 +556,11 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       }
       if (rota === 'GET /api/status') {
         return responder(res, 200, {
-          estado: conexao.estado, qr: conexao.qr, desde: conexao.desde, empresa: cfg.empresa,
+          // QR code só aparece no computador do bot (quem lê o QR conecta o número da empresa)
+          estado: conexao.estado, qr: noPc ? conexao.qr : '', desde: conexao.desde, empresa: cfg.empresa,
           numero: (client.info && client.info.wid && client.info.wid.user) || '',
           mock: cfg.sgp.mock,
+          linhas: linhas ? semQr(linhas.info(), noPc) : null,
         });
       }
       if (rota === 'GET /api/eventos') {
@@ -554,9 +578,14 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       if (rota === 'GET /api/dia') return responder(res, 200, painelDoDia());
       if (rota === 'GET /api/conversas') {
         if (conexao.estado !== 'conectado') return responder(res, 200, []);
-        return responder(res, 200, await listarConversas());
+        const todas = await listarConversas();
+        // Atendente logado só vê as conversas dos números que ele atende (Configurações › Atendentes)
+        return responder(res, 200, linhas && eu ? todas.filter((c) => linhas.pode(eu, c.id)) : todas);
       }
-      if (rota === 'GET /api/conversa') return responder(res, 200, await mensagensDe(url.searchParams.get('id')));
+      if (rota === 'GET /api/conversa') {
+        if (linhas && eu && !linhas.pode(eu, url.searchParams.get('id'))) return responder(res, 403, { erro: 'você não atende esse número' });
+        return responder(res, 200, await mensagensDe(url.searchParams.get('id')));
+      }
       if (rota === 'POST /api/enviar') {
         const pedido = await corpoDe(req);
         // Mesmo pedido chegando duas vezes (clique duplo, rede lenta): manda uma vez só
@@ -566,6 +595,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
         ultimosEnvios.set(repetido, Date.now());
         for (const [k, q] of ultimosEnvios) if (Date.now() - q > 60000) ultimosEnvios.delete(k);
         const { id, arquivo, atendente, responder: citar } = pedido;
+        if (linhas && eu && !linhas.pode(eu, id)) return responder(res, 403, { erro: 'você não atende esse número' });
         let { texto } = pedido;
         if (!id || (!String(texto || '').trim() && !arquivo)) return responder(res, 400, { erro: 'faltou a conversa ou o texto' });
         // Assinatura com o nome de quem está atendendo (opção em Configurações › Atendentes)
@@ -592,6 +622,7 @@ function iniciarPainel({ client, fluxo, cfg, registrar, conexao, numeroDeChat, a
       }
       if (rota === 'POST /api/pausar' || rota === 'POST /api/assumir') {
         const { id, atendente } = await corpoDe(req);
+        if (linhas && eu && !linhas.pode(eu, id)) return responder(res, 403, { erro: 'você não atende esse número' });
         fluxo.pausar(id);
         atendimento.assumir(id, { numero: await Promise.resolve(numeroDeChat(id)).catch(() => ''), nome: nomes.get(id) || '', atendente });
         registrar(`[painel] ${atendente ? String(atendente).trim() : 'atendente'} assumiu uma conversa pelo painel`);

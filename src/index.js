@@ -26,13 +26,15 @@ const atendimento = require('./atendimento').criarAtendimento({ aoMudar: (ev) =>
 const audio = cfg.audio.ativo ? require('./audio') : null;
 const ocr = require('./ocr');
 
-const client = new Client({
-  authStrategy: new LocalAuth({ dataPath: path.join(__dirname, '..', '.sessao') }),
-  puppeteer: {
-    headless: true,
-    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
-  },
+// Um ou dois WhatsApp (linha 2 ligada pelo painel). "client" atende as duas linhas:
+// cada conversa responde pela linha por onde o cliente falou.
+const linhas = require('./linhas').criarLinhas({
+  Client, LocalAuth, estado, registrar,
+  dataPath: path.join(__dirname, '..', '.sessao'),
+  puppeteer: { headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'] },
+  aoMudar: (info) => { if (painel) painel.emitir('linhas', info); },
 });
+const client = linhas.zap;
 
 // Mensagens que o próprio bot está enviando (para não confundir com o atendente)
 // (a chave é só o texto: o WhatsApp às vezes troca o ID do chat entre @c.us e @lid)
@@ -351,7 +353,7 @@ function contem(lista, numero) {
 const conexao = { estado: 'iniciando', qr: '', desde: Date.now() };
 const mudarConexao = (estado, qr = '') => { conexao.estado = estado; conexao.qr = qr; conexao.desde = Date.now(); if (painel) painel.emitir('status', { estado }); };
 painel = require('./painel').iniciarPainel({
-  client, fluxo, cfg, registrar, conexao, numeroDeChat: numeroReal, atendimento, sgp, estado, MessageMedia,
+  client, linhas, fluxo, cfg, registrar, conexao, numeroDeChat: numeroReal, atendimento, sgp, estado, MessageMedia,
   enviarComoBot: enviar, // mensagens automáticas (encerramento, agendadas) não tiram o bot da conversa
 });
 // Histórico para a busca do painel: o que chega e o que sai (bot e atendentes)
@@ -412,7 +414,7 @@ client.on('ready', () => {
 client.on('disconnected', (motivo) => {
   mudarConexao('desconectado');
   console.error('⚠️ Desconectado do WhatsApp:', motivo, '- tentando reconectar em 10s...');
-  setTimeout(() => client.initialize().catch((e) => console.error(e.message)), 10000);
+  setTimeout(() => linhas.reconectar1().catch((e) => console.error(e.message)), 10000);
 });
 
 // ---------- Agrupar mensagens seguidas ----------
