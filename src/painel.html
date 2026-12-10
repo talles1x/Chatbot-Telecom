@@ -1774,7 +1774,7 @@ function desenharLista() {
     const sit = c.ticket ? `<span class="sit ${c.ticket.status}${atrasado ? ' atrasado' : ''}"></span>` : '';
     return `${cab}<div class="item${aberta === c.id ? ' ativo' : ''}${c.equipe ? ' da-equipe' : ''}" data-id="${esc(c.id)}">
       ${avatarHtml(c.id, c.nome || c.nomeSgp || c.numero, 'peq').replace(/<\/div>$/, `${sit}</div>`)}
-      <div class="l1"><span class="nome">${esc(c.nome || c.nomeSgp || fone(c.numero) || c.id)}${c.nome && c.nomeSgp && c.nomeSgp.toLowerCase() !== c.nome.toLowerCase() ? `<span class="sgp">· ${esc(c.nomeSgp)}</span>` : ''}</span>${tagLinha(c.linha)}<span class="hora">${hora(c.hora)}</span></div>
+      <div class="l1"><span class="nome">${esc(c.nome || c.nomeSgp || fone(c.numero) || c.id)}${c.nome && c.nomeSgp && c.nomeSgp.toLowerCase() !== c.nome.toLowerCase() ? `<span class="sgp">· ${esc(c.nomeSgp)}</span>` : ''}</span><span class="hora">${hora(c.hora)}</span></div>
       <div class="l2"><span class="ultima">${c.deMim ? '↪ ' : ''}${esc(c.ultima)}</span>${c.naoLidas ? `<span class="naolidas">${c.naoLidas}</span>` : c.marcadaNaoLida ? '<span class="marcada" title="Marcada como não lida"></span>' : ''}</div>
       ${partes.length ? `<div class="l3">${partes.join('<span class="sep">·</span>')}</div>` : ''}
     </div>`;
