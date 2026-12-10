@@ -111,7 +111,7 @@
   :root[data-tema="escuro"] .naolidas { color: #0B1220; }
   .ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--texto-3); flex: none; }
   .ponto.conectado { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-fundo); }
-  .ponto.qr, .ponto.sincronizando, .ponto.iniciando { background: var(--alerta); box-shadow: 0 0 0 3px var(--alerta-fundo); }
+  .ponto.qr, .ponto.sincronizando, .ponto.iniciando, .ponto.carregando { background: var(--alerta); box-shadow: 0 0 0 3px var(--alerta-fundo); }
   .ponto.desconectado { background: var(--erro); box-shadow: 0 0 0 3px var(--erro-fundo); }
   .card { background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--r); padding: var(--e4); }
   .bloco { background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--r); margin-bottom: var(--e5); box-shadow: var(--sombra-1); }
@@ -428,7 +428,7 @@
   .barra-acoes { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 14px var(--e4); border-top: 1px solid var(--borda); background: var(--superficie-2); border-radius: 0 0 var(--r) var(--r); }
 
   .zap { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
-  .qr { width: 300px; height: 300px; background: #fff; border-radius: 22px; display: grid; place-items: center; border: 1px solid var(--borda); }
+  .qr:not(.ponto) { width: 300px; height: 300px; background: #fff; border-radius: 22px; display: grid; place-items: center; border: 1px solid var(--borda); }
   .qr img { width: 280px; height: 280px; }
   .passos { margin: 0; padding-left: 20px; line-height: 2; }
   .grande { font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
@@ -981,7 +981,8 @@
           </div>
         </div></div>
         <div class="bloco" id="linha1-bloco"><div class="cab"><h3>Nome da linha 1</h3><span class="msg acao">aparece nas conversas quando tiver dois WhatsApp (ex.: Suporte)</span></div>
-          <div class="corpo"><div class="linha-edit" style="grid-template-columns:minmax(0,320px) auto"><input class="campo" id="linha1-nome" maxlength="24" placeholder="Ex.: Suporte"><button class="botao" data-nomear="1">Salvar</button></div></div></div>
+          <div class="corpo"><div style="display:flex;gap:8px;max-width:440px"><input class="campo" id="linha1-nome" maxlength="24" placeholder="Ex.: Suporte"><button class="botao" data-nomear="1">Salvar</button></div>
+            <div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="botao perigo" id="linha1-sair">Desconectar este número</button><span class="msg">Tira o número 1 dos aparelhos conectados e mostra um QR novo (para trocar de número).</span></div></div></div>
         <div class="bloco"><div class="cab"><h3>Segundo WhatsApp</h3><span class="msg acao">o bot atende nos dois números · a resposta sai pelo número em que o cliente falou</span></div>
           <div class="corpo" id="linha2-corpo">
             <div id="linha2-desligada"><p class="msg" style="margin:0 0 12px">Conecte outro número (ex.: financeiro) para atender pelos dois no mesmo painel. Usa uns 400 MB a mais de memória no computador do bot.</p><button class="botao primario" id="linha2-ligar"><svg class="ic" data-i="mais"></svg>Conectar segundo WhatsApp</button></div>
@@ -992,7 +993,7 @@
                   <div class="grande"><span class="ponto" id="ponto-l2"></span><span id="l2-estado">…</span></div>
                   <p class="msg" id="l2-detalhe"></p>
                   <ol class="passos" id="l2-passos" hidden><li>No celular do <b>segundo número</b>, abra o WhatsApp.</li><li>Toque em <b>Aparelhos conectados</b> › <b>Conectar um aparelho</b>.</li><li>Aponte a câmera para o QR code ao lado.</li></ol>
-                  <div class="linha-edit" style="margin-top:12px;grid-template-columns:minmax(0,320px) auto"><input class="campo" id="linha2-nome" maxlength="24" placeholder="Nome da linha 2 (ex.: Financeiro)"><button class="botao" data-nomear="2">Salvar</button></div>
+                  <div style="display:flex;gap:8px;max-width:440px;margin-top:12px"><input class="campo" id="linha2-nome" maxlength="24" placeholder="Nome da linha 2 (ex.: Financeiro)"><button class="botao" data-nomear="2">Salvar</button></div>
                   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="botao" id="linha2-desligar">Desligar</button><button class="botao perigo" id="linha2-esquecer">Desconectar este número</button></div>
                 </div>
               </div>
@@ -1387,7 +1388,7 @@ function abrirAba(nome) {
 }
 
 // ================= Status do WhatsApp =================
-const NOMES = { conectado: 'Conectado', qr: 'Aguardando QR code', sincronizando: 'Sincronizando…', iniciando: 'Iniciando…', desconectado: 'Desconectado' };
+const NOMES = { carregando: 'Carregando…',  conectado: 'Conectado', qr: 'Aguardando QR code', sincronizando: 'Sincronizando…', iniciando: 'Iniciando…', desconectado: 'Desconectado' };
 async function carregarStatus() {
   try {
     const s = await api('/api/status');
@@ -1426,9 +1427,10 @@ function desenharLinhas(info) {
     if (document.activeElement !== $('#linha2-nome')) $('#linha2-nome').value = l2.nome || '';
     $('#ponto-l2').className = `ponto ${l2.estado}`;
     $('#l2-estado').textContent = l2.estado === 'conectado' ? `Conectado${l2.numero ? ' · ' + fone(l2.numero) : ''}` : NOMES[l2.estado] || l2.estado;
-    $('#l2-detalhe').textContent = l2.estado === 'qr' ? 'Leia o QR code com o celular do segundo número.' : l2.estado === 'iniciando' ? 'Abrindo o WhatsApp do segundo número (pode levar até 1 minuto)…' : '';
+    $('#l2-detalhe').textContent = l2.estado === 'qr' ? 'Leia o QR code com o celular do segundo número.' : l2.estado === 'iniciando' ? 'Abrindo o WhatsApp do segundo número (pode levar até 1 minuto)…' : l2.estado === 'desconectado' ? 'O segundo número está desconectado.' : '';
     $('#l2-passos').hidden = l2.estado !== 'qr';
-    $('#qr2').innerHTML = l2.qr ? `<img alt="QR code do segundo WhatsApp" src="${l2.qr}">` : `<span class="msg">${l2.estado === 'conectado' ? 'Já conectado ✅' : 'Abrindo…'}</span>`;
+    $('#qr2').innerHTML = l2.qr && l2.qr.startsWith('data:image') ? `<img alt="QR code do segundo WhatsApp" src="${l2.qr}">`
+      : `<span class="msg">${l2.qr === 'oculto' ? 'O QR code aparece só no computador do bot.' : l2.estado === 'conectado' ? 'Já conectado ✅' : l2.estado === 'carregando' ? 'Carregando as conversas…' : l2.estado === 'desconectado' ? 'Não abriu. Clique em Desligar e depois em Conectar de novo.' : 'Abrindo o WhatsApp… (até 1 minuto)'}</span>`;
   }
   // Cabeçalho: os dois números
   const ok2 = l2 && l2.estado === 'conectado';
@@ -1444,6 +1446,15 @@ function desenharLinhas(info) {
   if (!l2 && filtroLinha) { filtroLinha = ''; $$('[data-fl]').forEach((x) => x.classList.toggle('ativo', !x.dataset.fl)); }
   nomesFiltroLinha();
 }
+// Enquanto o segundo número não conecta, atualiza a tela do WhatsApp sozinha (o QR muda a cada ~20s)
+setInterval(() => {
+  const l2 = infoLinhas && infoLinhas.linhas.find((l) => l.id === '2');
+  if (l2 && l2.estado !== 'conectado' && $('#aba-zap').classList.contains('ativa')) carregarStatus();
+}, 4000);
+$('#linha1-sair').addEventListener('click', async () => {
+  if (!(await confirmar('Desconectar o número 1?', 'O bot para de atender por esse número até alguém ler o QR code novo (de outro número ou do mesmo). Use só para trocar de número.', { botao: 'Desconectar número 1' }))) return;
+  acaoWhatsapp({ acao: 'sair1' }, 'Número 1 desconectado. O QR code novo aparece no topo desta página em instantes.');
+});
 async function acaoWhatsapp(corpo, okMsg) {
   try { const r = await api('/api/whatsapp', corpo); desenharLinhas(r); if (okMsg) toast(okMsg, 'ok'); carregarConversas(); }
   catch (e) { toast(/403|computador do bot/i.test(e.message) ? 'Só dá para mexer nos números no computador do bot.' : e.message, 'erro'); $('#linha2-sopc').hidden = false; }

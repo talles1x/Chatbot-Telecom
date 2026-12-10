@@ -53,7 +53,11 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
     client.on('call', (c) => { if (c && c.from) lembrar(c.from, id); });
     if (id !== '1') {
       const mudar = (e, qr = '') => { l.estado = e; l.qr = qr; l.desde = Date.now(); aoMudar(info()); };
-      client.on('qr', async (qr) => mudar('qr', await QRCode.toDataURL(qr, { width: 320 }).catch(() => '')));
+      client.on('qr', async (qr) => {
+        if (l.estado !== 'qr') registrar('[whatsapp] linha 2 aguardando a leitura do QR code (aba WhatsApp do painel, no computador do bot)');
+        mudar('qr', await QRCode.toDataURL(qr, { width: 320 }).catch(() => ''));
+      });
+      client.on('loading_screen', (pct) => { if (l.estado !== 'carregando') mudar('carregando'); l.pct = pct; });
       client.on('authenticated', () => mudar('sincronizando'));
       client.on('ready', () => { mudar('conectado'); registrar(`[whatsapp] linha 2 conectada (${numeroDe(l)})`); });
       client.on('auth_failure', () => mudar('desconectado'));
@@ -86,6 +90,7 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
     salvarConfig();
     if (linhas.has('2')) return info();
     const l = createLinha2();
+    registrar('[whatsapp] abrindo a linha 2…');
     l.client.initialize().catch((e) => { l.estado = 'desconectado'; registrar(`[whatsapp] linha 2 não abriu: ${e.message}`); aoMudar(info()); });
     aoMudar(info());
     return info();
@@ -102,6 +107,13 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
     registrar(`[whatsapp] linha 2 ${sair ? 'desconectada e esquecida' : 'desligada'}`);
     aoMudar(info());
     return info();
+  }
+  // Desconecta o número principal (sai dos aparelhos conectados) e mostra um QR novo para conectar outro
+  async function sair1() {
+    const c = principal();
+    try { await Promise.race([c.logout(), new Promise((r) => setTimeout(r, 10000))]); } catch {}
+    registrar('[whatsapp] linha 1 desconectada pelo painel; aguardando um novo QR code');
+    setTimeout(() => c.initialize().catch((e) => registrar(`[whatsapp] linha 1 não reabriu: ${e.message}`)), 3000);
   }
   function nomear(linha, nome) {
     config[`nome${linha}`] = String(nome || '').replace(/[<>]/g, '').trim().slice(0, 24);
@@ -198,7 +210,7 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
   const clientDaLinha = (id) => { const l = linhas.get(String(id)); return l ? l.client : null; };
   const dadosLinha = (id) => { const l = linhas.get(String(id)); return l ? { id: l.id, numero: numeroDe(l), nome: config[`nome${l.id}`] || '', conectada: l.id === '1' || l.estado === 'conectado' } : null; };
 
-  return { zap, transferir, clientDaLinha, dadosLinha, definirPermissao, linhasDe, pode, reconectar1: () => principal().initialize(), ligarLinha2, desligarLinha2, nomear, info, etiqueta, meus, linhaDo: (id) => linhaDo(id).id };
+  return { zap, sair1, transferir, clientDaLinha, dadosLinha, definirPermissao, linhasDe, pode, reconectar1: () => principal().initialize(), ligarLinha2, desligarLinha2, nomear, info, etiqueta, meus, linhaDo: (id) => linhaDo(id).id };
 }
 
 module.exports = { criarLinhas };

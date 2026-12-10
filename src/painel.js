@@ -511,6 +511,7 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         if (acao === 'ligar') return responder(res, 200, await linhas.ligarLinha2());
         if (acao === 'desligar') return responder(res, 200, await linhas.desligarLinha2());
         if (acao === 'esquecer') return responder(res, 200, await linhas.desligarLinha2({ sair: true }));
+        if (acao === 'sair1') { linhas.sair1().catch(() => {}); return responder(res, 200, linhas.info()); }
         if (acao === 'nomear' && ['1', '2'].includes(String(linha))) { linhas.nomear(String(linha), nome); return responder(res, 200, linhas.info()); }
         if (acao === 'permissao') {
           const atendenteNome = nome, ids = linha;
