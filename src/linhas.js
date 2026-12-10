@@ -64,7 +64,11 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
       client.on('disconnected', (motivo) => {
         mudar('desconectado');
         registrar(`[whatsapp] linha 2 desconectada: ${motivo}`);
-        if (config.linha2 && motivo !== 'LOGOUT') setTimeout(() => { if (linhas.get(id) === l) client.initialize().catch(() => {}); }, 15000);
+        if (!config.linha2 || linhas.get(id) !== l) return;
+        // Sessão invalidada: fecha o navegador, apaga a sessão velha inteira e abre limpo (QR novo).
+        // Reaproveitar a pasta antiga fazia o número cair de novo a cada reinício.
+        if (motivo === 'LOGOUT') recomecarLinha2().catch((e) => registrar(`[whatsapp] não consegui reabrir a linha 2: ${e.message}`));
+        else setTimeout(() => { if (linhas.get(id) === l) client.initialize().catch(() => {}); }, 15000);
       });
     }
     for (const [evento, fn] of ouvintes) ligarOuvinte(l, evento, fn);
@@ -96,6 +100,30 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
     return info();
   }
   function createLinha2() { return criarCliente('2'); }
+  const pastaLinha2 = () => path.join(dataPath, 'session-linha2');
+  async function apagarSessao2() {
+    try { await fs.promises.rm(pastaLinha2(), { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }); return true; }
+    catch (e) { registrar(`[whatsapp] não consegui apagar a sessão antiga da linha 2: ${e.message}`); return false; }
+  }
+  let recomecando = false;
+  async function recomecarLinha2() {
+    if (recomecando) return;
+    recomecando = true;
+    try {
+      const l = linhas.get('2');
+      if (l) {
+        linhas.delete('2');
+        try { await Promise.race([l.client.destroy(), new Promise((r) => setTimeout(r, 10000))]); } catch {}
+      }
+      await new Promise((r) => setTimeout(r, 1500)); // Windows solta os arquivos do Chrome
+      const ok = await apagarSessao2();
+      registrar(`[whatsapp] linha 2: sessão antiga ${ok ? 'apagada' : 'não apagada'}; abrindo de novo para um QR code limpo…`);
+      if (!config.linha2) return;
+      const n = createLinha2();
+      aoMudar(info());
+      n.client.initialize().catch((e) => { n.estado = 'desconectado'; registrar(`[whatsapp] linha 2 não abriu: ${e.message}`); aoMudar(info()); });
+    } finally { recomecando = false; }
+  }
   async function desligarLinha2({ sair = false } = {}) {
     config.linha2 = false;
     salvarConfig();
@@ -104,6 +132,7 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
     linhas.delete('2');
     try { if (sair) await Promise.race([l.client.logout(), new Promise((r) => setTimeout(r, 8000))]); } catch {}
     try { await Promise.race([l.client.destroy(), new Promise((r) => setTimeout(r, 8000))]); } catch {}
+    if (sair) { await new Promise((r) => setTimeout(r, 1500)); await apagarSessao2(); }
     registrar(`[whatsapp] linha 2 ${sair ? 'desconectada e esquecida' : 'desligada'}`);
     aoMudar(info());
     return info();
