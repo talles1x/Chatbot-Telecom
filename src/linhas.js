@@ -150,9 +150,25 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
   // ---------- O "client" que o resto do bot usa ----------
   const zap = {
     on(evento, fn) { ouvintes.push([evento, fn]); for (const l of linhas.values()) ligarOuvinte(l, evento, fn); return zap; },
+    // Um número de cada vez: a linha 2 só começa a abrir depois que a linha 1 terminou de carregar
+    // (ou pediu QR, ou passaram 3 minutos), para não pesar o computador abrindo os dois juntos
     initialize() {
       const p = principal().initialize();
-      for (const l of linhas.values()) if (l.id !== '1') l.client.initialize().catch((e) => { l.estado = 'desconectado'; registrar(`[whatsapp] linha 2 não abriu: ${e.message}`); });
+      let foi = false;
+      const abrirOutras = (motivo) => {
+        if (foi) return;
+        foi = true;
+        clearTimeout(limite);
+        for (const l of linhas.values()) {
+          if (l.id === '1') continue;
+          registrar(`[whatsapp] número 1 ${motivo}; abrindo agora a linha ${l.id}…`);
+          l.client.initialize().catch((e) => { l.estado = 'desconectado'; registrar(`[whatsapp] linha ${l.id} não abriu: ${e.message}`); aoMudar(info()); });
+        }
+      };
+      const limite = setTimeout(() => abrirOutras('ainda carregando depois de 3 minutos'), 3 * 60000);
+      principal().once('ready', () => setTimeout(() => abrirOutras('pronto'), 3000));
+      principal().once('qr', () => abrirOutras('aguardando QR code'));
+      principal().once('auth_failure', () => abrirOutras('com falha no login'));
       return p;
     },
     async destroy() { await Promise.all([...linhas.values()].map((l) => l.client.destroy().catch(() => {}))); },
