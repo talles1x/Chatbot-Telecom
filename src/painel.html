@@ -529,6 +529,29 @@
   :root[data-tema="escuro"] .conversa { background-image:
       repeating-linear-gradient(115deg, transparent 0 46px, rgba(255,255,255,.025) 46px 47px),
       repeating-linear-gradient(115deg, transparent 0 140px, rgba(67,165,237,.05) 140px 142px); }
+  /* Tema da época na conversa: brilho suave das cores da data nos cantos (e neve leve no Natal) */
+  :root[data-saz] .conversa { background-image:
+      radial-gradient(circle at 100% 0, color-mix(in srgb, var(--saz-1) 14%, transparent), transparent 42%),
+      radial-gradient(circle at 0 100%, color-mix(in srgb, var(--saz-2) 11%, transparent), transparent 42%),
+      repeating-linear-gradient(115deg, transparent 0 46px, rgba(20,41,79,.035) 46px 47px),
+      repeating-linear-gradient(115deg, transparent 0 140px, rgba(11,91,214,.05) 140px 142px); }
+  :root[data-tema="escuro"][data-saz] .conversa { background-image:
+      radial-gradient(circle at 100% 0, color-mix(in srgb, var(--saz-1) 18%, transparent), transparent 42%),
+      radial-gradient(circle at 0 100%, color-mix(in srgb, var(--saz-2) 13%, transparent), transparent 42%),
+      repeating-linear-gradient(115deg, transparent 0 46px, rgba(255,255,255,.025) 46px 47px),
+      repeating-linear-gradient(115deg, transparent 0 140px, rgba(67,165,237,.05) 140px 142px); }
+  /* Natal no modo escuro: neve leve no fundo (fica atrás dos balões) */
+  :root[data-tema="escuro"][data-saz="natal"] .conversa { background-image:
+      radial-gradient(1.5px 1.5px at 30px 40px, rgba(255,255,255,.35) 50%, transparent 51%), radial-gradient(2px 2px at 130px 150px, rgba(255,255,255,.3) 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 260px 80px, rgba(255,255,255,.35) 50%, transparent 51%), radial-gradient(2px 2px at 380px 200px, rgba(255,255,255,.3) 50%, transparent 51%),
+      radial-gradient(circle at 100% 0, color-mix(in srgb, var(--saz-1) 18%, transparent), transparent 42%),
+      radial-gradient(circle at 0 100%, color-mix(in srgb, var(--saz-2) 13%, transparent), transparent 42%),
+      repeating-linear-gradient(115deg, transparent 0 46px, rgba(255,255,255,.025) 46px 47px);
+    background-size: 420px 260px, 420px 260px, 420px 260px, 420px 260px, auto, auto, auto; }
+  /* Tela vazia ("Escolha uma conversa") com o enfeite e a mensagem da data */
+  :root[data-saz] .conversa > .vazio .ico-grande { display: none; }
+  :root[data-saz] .conversa > .vazio::before { content: var(--saz-emoji); font-size: 64px; line-height: 1; margin-bottom: 10px; filter: drop-shadow(0 8px 18px rgba(0,0,0,.25)); }
+  :root[data-saz] .conversa > .vazio::after { content: var(--saz-texto); margin-top: 14px; padding: 5px 14px; border-radius: 99px; font-weight: 700; font-size: 13px; color: #fff; background: linear-gradient(90deg, var(--saz-1), var(--saz-2)); }
   .balao { border-radius: 4px 14px 14px 14px; border: 0; box-shadow: 0 1px 2px rgba(20,41,79,.08); }
   .balao.mim { background: var(--marca); color: #fff; border-radius: 14px 4px 14px 14px; }
   .balao.mim .meta { color: rgba(255,255,255,.6); }
@@ -1304,6 +1327,8 @@ function aplicarEpoca() {
     $('#saz-deco').textContent = t.deco;
     $('#saz-msg').textContent = t.msg; $('#saz-msg').hidden = false;
     $('#saz-selo').textContent = `${t.deco} ${t.nome}`;
+    raiz.style.setProperty('--saz-emoji', JSON.stringify(t.deco));
+    raiz.style.setProperty('--saz-texto', JSON.stringify(t.msg));
   }
   $('#txt-saz').textContent = ligado ? `Tema da época${t ? `: ${t.nome}` : ''}` : 'Tema da época: desligado';
 }
