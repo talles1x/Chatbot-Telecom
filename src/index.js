@@ -460,6 +460,13 @@ client.on('message', async (msg) => {
       return;
     }
     if (!(await numeroPermitido(msg))) return;
+    // Mensagem do outro WhatsApp da própria empresa (ex.: Riachão falando com o Juarez Távora): é conversa
+    // entre a equipe, o bot não responde
+    const meus = linhas.meus().map((n) => String(n).replace(/\D/g, '').slice(-8)).filter((n) => n.length === 8);
+    if (meus.length > 1) {
+      const deQuem = String(await numeroReal(msg.from, msg).catch(() => '') || numeroDe(msg.from)).replace(/\D/g, '').slice(-8);
+      if (meus.includes(deQuem)) { registrar(`[ignorada] mensagem do outro número da empresa - o bot não responde`); return; }
+    }
 
     const chatId = msg.from;
     if (fluxo.estaPausado(chatId)) {

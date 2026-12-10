@@ -231,6 +231,12 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
   });
   client.on('message', (m) => { if (!m.isStatus && !String(m.from || '').endsWith('@g.us')) emitir('mensagem', { chat: m.from, cliente: true, naFila: Boolean(atendimento.ticket(m.from)) }); });
 
+  // Conversa com o outro WhatsApp da própria empresa (os dois escritórios): conta como equipe
+  const outroEscritorio = (numero) => {
+    if (!linhas || !numero) return false;
+    const n = String(numero).replace(/\D/g, '').slice(-8);
+    return n.length === 8 && linhas.meus().some((m) => String(m).replace(/\D/g, '').slice(-8) === n);
+  };
   // ---------- Conversas ----------
   async function listarConversas() {
     const chats = await client.getChats();
@@ -262,8 +268,8 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         hora: c.timestamp || 0,
         naoLidas: Math.max(0, c.unreadCount || 0), // o WhatsApp usa -1 para "marcada como não lida"
         marcadaNaoLida: (c.unreadCount || 0) < 0,
-        equipe: ehEquipe(id) || Boolean(papelDe(numero)),
-        papel: papelDe(numero),
+        equipe: ehEquipe(id) || Boolean(papelDe(numero)) || outroEscritorio(numero),
+        papel: papelDe(numero) || (outroEscritorio(numero) ? { papel: 'Escritório', nome: '', prioridade: 2 } : undefined),
         nomeSgp: atendimento.nomeSgp(id),
         pausado: fluxo.estaPausado(id),
         linha: linhas ? linhas.etiqueta(id) : null,
