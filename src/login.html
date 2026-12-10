@@ -128,17 +128,17 @@
     return new Date(ano, mes - 1, dia);
   }
   const TEMAS_EPOCA = {
-    natal: { nome: 'Natal', deco: '🎄', msg: 'Boas festas! 🎅', cores: ['#C62828', '#1B7F3B', '#F2C94C'] },
-    anonovo: { nome: 'Ano Novo', deco: '🎆', msg: 'Feliz Ano Novo! ✨', cores: ['#C9A227', '#F5D76E', '#FFFFFF'] },
-    carnaval: { nome: 'Carnaval', deco: '🎭', msg: 'Bom carnaval! 🎉', cores: ['#8E24AA', '#FFC400', '#00A86B'] },
-    semanasanta: { nome: 'Semana Santa', deco: '✝️', msg: 'Semana Santa: tempo de reflexão 🙏', cores: ['#5B2C83', '#9B6BC9', '#E9D8FD'] },
-    pascoa: { nome: 'Páscoa', deco: '🐰', msg: 'Feliz Páscoa! 🍫', cores: ['#8D5524', '#F6C177', '#F7E1C8'] },
-    maes: { nome: 'Dia das Mães', deco: '💐', msg: 'Feliz Dia das Mães! 💐', cores: ['#D6336C', '#F783AC', '#FFE3EC'] },
-    saojoao: { nome: 'São João', deco: '🌽', msg: 'Arraiá! Bom São João! 🔥', cores: ['#E67E22', '#1565C0', '#F4C430'] },
-    pais: { nome: 'Dia dos Pais', deco: '👔', msg: 'Feliz Dia dos Pais! 💙', cores: ['#1E5AA8', '#5DA9E9', '#D9ECFF'] },
-    patria: { nome: 'Semana da Pátria', deco: '🇧🇷', msg: 'Semana da Pátria 🇧🇷', cores: ['#009C3B', '#FFDF00', '#002776'] },
-    criancas: { nome: 'Dia das Crianças', deco: '🎈', msg: 'Feliz Dia das Crianças! 🎈', cores: ['#FF6B6B', '#4ECDC4', '#FFE66D'] },
-    blackfriday: { nome: 'Black Friday', deco: '🛍️', msg: 'Semana da Black Friday 🖤', cores: ['#111111', '#F2C94C', '#333333'] },
+    natal: { nome: 'Natal', deco: '🎄', msg: 'Boas festas! 🎅', cores: ['#C62828', '#1B7F3B', '#F2C94C'], acento: '#C62828', menu: '#123A22' },
+    anonovo: { nome: 'Ano Novo', deco: '🎆', msg: 'Feliz Ano Novo! ✨', cores: ['#C9A227', '#F5D76E', '#FFFFFF'], acento: '#B8860B', menu: '#1E1A10' },
+    carnaval: { nome: 'Carnaval', deco: '🎭', msg: 'Bom carnaval! 🎉', cores: ['#8E24AA', '#FFC400', '#00A86B'], acento: '#8E24AA', menu: '#33103F' },
+    semanasanta: { nome: 'Semana Santa', deco: '✝️', msg: 'Semana Santa: tempo de reflexão 🙏', cores: ['#5B2C83', '#9B6BC9', '#E9D8FD'], acento: '#6B3FA0', menu: '#26163A' },
+    pascoa: { nome: 'Páscoa', deco: '🐰', msg: 'Feliz Páscoa! 🍫', cores: ['#8D5524', '#F6C177', '#F7E1C8'], acento: '#A0612D', menu: '#3A2314' },
+    maes: { nome: 'Dia das Mães', deco: '💐', msg: 'Feliz Dia das Mães! 💐', cores: ['#D6336C', '#F783AC', '#FFE3EC'], acento: '#D6336C', menu: '#45122A' },
+    saojoao: { nome: 'São João', deco: '🌽', msg: 'Arraiá! Bom São João! 🔥', cores: ['#E67E22', '#1565C0', '#F4C430'], acento: '#E67E22', menu: '#102F57' },
+    pais: { nome: 'Dia dos Pais', deco: '👔', msg: 'Feliz Dia dos Pais! 💙', cores: ['#1E5AA8', '#5DA9E9', '#D9ECFF'], acento: '#1E5AA8', menu: '#0F2A52' },
+    patria: { nome: 'Semana da Pátria', deco: '🇧🇷', msg: 'Semana da Pátria 🇧🇷', cores: ['#009C3B', '#FFDF00', '#002776'], acento: '#00963A', menu: '#00321A' },
+    criancas: { nome: 'Dia das Crianças', deco: '🎈', msg: 'Feliz Dia das Crianças! 🎈', cores: ['#FF6B6B', '#4ECDC4', '#FFE66D'], acento: '#E85D5D', menu: '#1D3A5E' },
+    blackfriday: { nome: 'Black Friday', deco: '🛍️', msg: 'Semana da Black Friday 🖤', cores: ['#111111', '#F2C94C', '#333333'], acento: '#C9971B', menu: '#0E0E0E' },
   };
   function temaDaEpoca(hoje = new Date()) {
     const d = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
@@ -169,6 +169,7 @@
     r.dataset.saz = temaDaEpoca();
     t.cores.forEach((c, i) => r.style.setProperty(`--saz-${i + 1}`, c));
     r.style.setProperty('--saz-emoji', JSON.stringify(t.deco));
+    r.style.setProperty('--marca', t.menu); r.style.setProperty('--cor', t.acento);
     document.getElementById('saz-deco').textContent = t.deco;
     const m = document.getElementById('saz-msg'); m.textContent = t.msg; m.hidden = false;
   })();

@@ -576,6 +576,28 @@
       repeating-linear-gradient(115deg, transparent 0 34px, rgba(255,255,255,.05) 34px 35px),
       radial-gradient(circle at 92% 20%, rgba(255,255,255,.16), transparent 40%); }
   /* ---------- Tema da época (Natal, Ano Novo, Carnaval, Semana Santa, Páscoa, São João...) ---------- */
+  /* O sistema inteiro troca de cor: destaque (botões, abas, links, seleção), menu lateral, balões e fundo */
+  :root[data-saz]:not([data-tema="escuro"]) {
+    --azul: var(--saz-acento); --azul-2: color-mix(in srgb, var(--saz-acento) 70%, #fff);
+    --azul-claro: color-mix(in srgb, var(--saz-acento) 10%, #fff); --azul-mclaro: color-mix(in srgb, var(--saz-acento) 5%, #fff);
+    --azul-texto: color-mix(in srgb, var(--saz-acento) 85%, #000); --info: var(--saz-acento); --info-fundo: color-mix(in srgb, var(--saz-acento) 10%, #fff);
+    --anel: 0 0 0 3px color-mix(in srgb, var(--saz-acento) 22%, transparent);
+    --marca: var(--saz-menu); --marca-2: color-mix(in srgb, var(--saz-menu) 85%, #fff);
+    --balao-mim: color-mix(in srgb, var(--saz-acento) 12%, #fff);
+    --fundo: color-mix(in srgb, var(--saz-acento) 3%, #F5F8FC); --fundo-chat: color-mix(in srgb, var(--saz-acento) 6%, #EDF1F8);
+    --hover: color-mix(in srgb, var(--saz-acento) 7%, #fff);
+  }
+  :root[data-tema="escuro"][data-saz] {
+    --azul: color-mix(in srgb, var(--saz-acento) 78%, #fff); --azul-2: color-mix(in srgb, var(--saz-acento) 58%, #fff);
+    --azul-claro: color-mix(in srgb, var(--saz-acento) 22%, #111C2E); --azul-mclaro: color-mix(in srgb, var(--saz-acento) 12%, #111C2E);
+    --azul-texto: color-mix(in srgb, var(--saz-acento) 50%, #fff); --info: color-mix(in srgb, var(--saz-acento) 78%, #fff); --info-fundo: color-mix(in srgb, var(--saz-acento) 18%, #111C2E);
+    --anel: 0 0 0 3px color-mix(in srgb, var(--saz-acento) 35%, transparent);
+    --marca: var(--saz-menu); --marca-2: color-mix(in srgb, var(--saz-menu) 80%, #fff);
+    --balao-mim: color-mix(in srgb, var(--saz-acento) 26%, #111C2E);
+    --fundo: color-mix(in srgb, var(--saz-menu) 35%, #0B1220); --superficie: color-mix(in srgb, var(--saz-menu) 22%, #111C2E);
+    --superficie-2: color-mix(in srgb, var(--saz-menu) 26%, #172438); --hover: color-mix(in srgb, var(--saz-acento) 12%, #111C2E);
+    --borda: color-mix(in srgb, var(--saz-acento) 14%, #26384F);
+  }
   :root[data-saz] .faixa-marca { background: linear-gradient(110deg, var(--marca) 0%, var(--marca) 38%, var(--saz-1) 100%, var(--saz-2) 140%); }
   .saz-deco { position: absolute; right: 26px; top: 50%; transform: translateY(-50%) rotate(-6deg); font-size: 62px; line-height: 1; z-index: 1; pointer-events: none; filter: drop-shadow(0 6px 14px rgba(0,0,0,.25)); }
   .faixa-marca > div:first-child { position: relative; z-index: 1; }
@@ -1280,17 +1302,17 @@ function pascoa(ano) { // domingo de Páscoa (cálculo gregoriano)
   return new Date(ano, mes - 1, dia);
 }
 const TEMAS_EPOCA = {
-  natal: { nome: 'Natal', deco: '🎄', msg: 'Boas festas! 🎅', cores: ['#C62828', '#1B7F3B', '#F2C94C'] },
-  anonovo: { nome: 'Ano Novo', deco: '🎆', msg: 'Feliz Ano Novo! ✨', cores: ['#C9A227', '#F5D76E', '#FFFFFF'] },
-  carnaval: { nome: 'Carnaval', deco: '🎭', msg: 'Bom carnaval! 🎉', cores: ['#8E24AA', '#FFC400', '#00A86B'] },
-  semanasanta: { nome: 'Semana Santa', deco: '✝️', msg: 'Semana Santa: tempo de reflexão 🙏', cores: ['#5B2C83', '#9B6BC9', '#E9D8FD'] },
-  pascoa: { nome: 'Páscoa', deco: '🐰', msg: 'Feliz Páscoa! 🍫', cores: ['#8D5524', '#F6C177', '#F7E1C8'] },
-  maes: { nome: 'Dia das Mães', deco: '💐', msg: 'Feliz Dia das Mães! 💐', cores: ['#D6336C', '#F783AC', '#FFE3EC'] },
-  saojoao: { nome: 'São João', deco: '🌽', msg: 'Arraiá! Bom São João! 🔥', cores: ['#E67E22', '#1565C0', '#F4C430'] },
-  pais: { nome: 'Dia dos Pais', deco: '👔', msg: 'Feliz Dia dos Pais! 💙', cores: ['#1E5AA8', '#5DA9E9', '#D9ECFF'] },
-  patria: { nome: 'Semana da Pátria', deco: '🇧🇷', msg: 'Semana da Pátria 🇧🇷', cores: ['#009C3B', '#FFDF00', '#002776'] },
-  criancas: { nome: 'Dia das Crianças', deco: '🎈', msg: 'Feliz Dia das Crianças! 🎈', cores: ['#FF6B6B', '#4ECDC4', '#FFE66D'] },
-  blackfriday: { nome: 'Black Friday', deco: '🛍️', msg: 'Semana da Black Friday 🖤', cores: ['#111111', '#F2C94C', '#333333'] },
+  natal: { nome: 'Natal', deco: '🎄', msg: 'Boas festas! 🎅', cores: ['#C62828', '#1B7F3B', '#F2C94C'], acento: '#C62828', menu: '#123A22' },
+  anonovo: { nome: 'Ano Novo', deco: '🎆', msg: 'Feliz Ano Novo! ✨', cores: ['#C9A227', '#F5D76E', '#FFFFFF'], acento: '#B8860B', menu: '#1E1A10' },
+  carnaval: { nome: 'Carnaval', deco: '🎭', msg: 'Bom carnaval! 🎉', cores: ['#8E24AA', '#FFC400', '#00A86B'], acento: '#8E24AA', menu: '#33103F' },
+  semanasanta: { nome: 'Semana Santa', deco: '✝️', msg: 'Semana Santa: tempo de reflexão 🙏', cores: ['#5B2C83', '#9B6BC9', '#E9D8FD'], acento: '#6B3FA0', menu: '#26163A' },
+  pascoa: { nome: 'Páscoa', deco: '🐰', msg: 'Feliz Páscoa! 🍫', cores: ['#8D5524', '#F6C177', '#F7E1C8'], acento: '#A0612D', menu: '#3A2314' },
+  maes: { nome: 'Dia das Mães', deco: '💐', msg: 'Feliz Dia das Mães! 💐', cores: ['#D6336C', '#F783AC', '#FFE3EC'], acento: '#D6336C', menu: '#45122A' },
+  saojoao: { nome: 'São João', deco: '🌽', msg: 'Arraiá! Bom São João! 🔥', cores: ['#E67E22', '#1565C0', '#F4C430'], acento: '#E67E22', menu: '#102F57' },
+  pais: { nome: 'Dia dos Pais', deco: '👔', msg: 'Feliz Dia dos Pais! 💙', cores: ['#1E5AA8', '#5DA9E9', '#D9ECFF'], acento: '#1E5AA8', menu: '#0F2A52' },
+  patria: { nome: 'Semana da Pátria', deco: '🇧🇷', msg: 'Semana da Pátria 🇧🇷', cores: ['#009C3B', '#FFDF00', '#002776'], acento: '#00963A', menu: '#00321A' },
+  criancas: { nome: 'Dia das Crianças', deco: '🎈', msg: 'Feliz Dia das Crianças! 🎈', cores: ['#FF6B6B', '#4ECDC4', '#FFE66D'], acento: '#E85D5D', menu: '#1D3A5E' },
+  blackfriday: { nome: 'Black Friday', deco: '🛍️', msg: 'Semana da Black Friday 🖤', cores: ['#111111', '#F2C94C', '#333333'], acento: '#C9971B', menu: '#0E0E0E' },
 };
 function temaDaEpoca(hoje = new Date()) {
   const d = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
@@ -1328,6 +1350,7 @@ function aplicarEpoca() {
     $('#saz-msg').textContent = t.msg; $('#saz-msg').hidden = false;
     $('#saz-selo').textContent = `${t.deco} ${t.nome}`;
     raiz.style.setProperty('--saz-emoji', JSON.stringify(t.deco));
+    raiz.style.setProperty('--saz-acento', t.acento); raiz.style.setProperty('--saz-menu', t.menu);
     raiz.style.setProperty('--saz-texto', JSON.stringify(t.msg));
   }
   $('#txt-saz').textContent = ligado ? `Tema da época${t ? `: ${t.nome}` : ''}` : 'Tema da época: desligado';
