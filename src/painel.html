@@ -1313,7 +1313,6 @@ async function carregarSessao() {
   desenharQuem();
   // Atendente (não administrador): sem Configurações e sem a tela do WhatsApp
   const admin = sessao.admin !== false;
-  const SO_ADMIN = ['config', 'zap', 'relatend', 'relatorios', 'caixa'];
   $$('#nav [data-aba]').forEach((b) => { if (SO_ADMIN.includes(b.dataset.aba)) b.hidden = !admin; });
   if ($('#bloco-semana')) $('#bloco-semana').hidden = !admin;
   if (!admin && SO_ADMIN.includes(abaAtual)) abrirAba('inicio');
@@ -1375,8 +1374,12 @@ const etqHtml = (nome) => `<span class="etq ${corEtq(nome)}">${esc(nome)}</span>
 const TITULOS = { inicio: 'Visão geral', conversas: 'Conversas', fila: 'Atendimentos', relatend: 'Relatório de atendimento', chamadas: 'Ligações', relatorios: 'Relatório do bot', caixa: 'Fechar caixa', config: 'Configurações', zap: 'WhatsApp' };
 $$('#nav button').forEach((b) => b.addEventListener('click', () => abrirAba(b.dataset.aba)));
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-ir]'); if (b) abrirAba(b.dataset.ir); });
-$('#status-zap').addEventListener('click', () => abrirAba('zap'));
+$('#status-zap').addEventListener('click', () => { if (souAdmin()) abrirAba('zap'); });
+const SO_ADMIN = ['config', 'zap', 'relatend', 'relatorios', 'caixa'];
+const souAdmin = () => sessao.admin !== false;
 function abrirAba(nome) {
+  // Atendente não abre as telas de administrador por nenhum caminho (menu, status do WhatsApp, atalhos)
+  if (!souAdmin() && SO_ADMIN.includes(nome)) nome = 'inicio';
   abaAtual = nome;
   document.body.classList.remove('menu-aberto');
   $$('#nav button').forEach((b) => b.classList.toggle('ativo', b.dataset.aba === nome));
@@ -1427,6 +1430,7 @@ function desenharLinhas(info) {
   infoLinhas = info;
   const l1 = info.linhas.find((l) => l.id === '1'), l2 = info.linhas.find((l) => l.id === '2');
   if (document.activeElement !== $('#linha1-nome')) $('#linha1-nome').value = (l1 && l1.nome) || '';
+  $$('#linha1-sair, #linha2-desligar, #linha2-esquecer, #linha2-ligar').forEach((b) => (b.hidden = !souAdmin()));
   $('#linha2-desligada').hidden = Boolean(l2);
   $('#linha2-ligada').hidden = !l2;
   if (l2) {
