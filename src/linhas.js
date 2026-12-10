@@ -188,6 +188,8 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
         const preferida = doChat.get(id);
         if (!atual || (preferida ? l === preferida : (c.timestamp || 0) > (atual.c.timestamp || 0))) porId.set(id, { c, l });
       }
+      // Conversa que só existe numa linha (ou ainda sem linha anotada): fica marcada com a linha de onde veio
+      for (const [id, { l }] of porId) if (!doChat.has(id)) lembrar(id, l);
       return [...porId.values()].map(({ c }) => c);
     },
   };

@@ -809,7 +809,7 @@
         <div class="topo-lista">
           <div class="linha-busca"><div class="busca"><svg class="ic" data-i="busca"></svg><input class="campo" id="busca" placeholder="Buscar nome, número ou mensagem" autocomplete="off"></div><span id="mais-filtros"></span></div>
           <div class="abas-lista" id="filtros"></div>
-          <div class="filtro-linha" id="filtro-linha" hidden><button class="ativo" data-fl="">Todos</button><button data-fl="1">Linha 1</button><button data-fl="2">Linha 2</button></div>
+          <div class="filtro-linha" id="filtro-linha" hidden><button class="ativo" data-fl="1">Linha 1</button><button data-fl="2">Linha 2</button></div>
         </div>
         <div class="itens" id="itens"></div>
       </div>
@@ -1348,7 +1348,7 @@ function trocarAtendente(nome) {
   toast(`Agora atendendo: ${nome}`, 'ok');
   if (aberta) abrirConversa(aberta, true);
   // Troca os números visíveis (lista e topo) conforme o que essa pessoa atende
-  filtroLinha = ''; $$('[data-fl]').forEach((x) => x.classList.toggle('ativo', !x.dataset.fl));
+  filtroLinha = ''; garantirFiltroLinha();
   carregarStatus(); desenharLista();
 }
 // Antes de assumir/responder: se há atendentes cadastrados, alguém precisa estar escolhido
@@ -1443,7 +1443,7 @@ function desenharLinhas(info) {
     if (minhasL.length === 1 && minhasL[0] === '2') $('#ponto').className = `ponto ${l2.estado}`;
   }
   $('#filtro-linha').hidden = !l2;
-  if (!l2 && filtroLinha) { filtroLinha = ''; $$('[data-fl]').forEach((x) => x.classList.toggle('ativo', !x.dataset.fl)); }
+  garantirFiltroLinha();
   nomesFiltroLinha();
 }
 // Enquanto o segundo número não conecta, atualiza a tela do WhatsApp sozinha (o QR muda a cada ~20s)
@@ -1486,10 +1486,25 @@ async function passarNumero(c) {
   } catch (e) { toast(e.message, 'erro'); }
 }
 let filtroLinha = '';
+function fecharConversaAberta() {
+  aberta = null;
+  document.body.classList.remove('tem-conversa');
+  $('#conversa').innerHTML = `<div class="vazio" style="margin:auto"><div class="ico-grande">${ic('chat')}</div><b>Escolha uma conversa</b><span>Quem está esperando um atendente aparece na aba <b>Fila</b>.</span></div>`;
+}
+// Com dois números: a lista mostra um número de cada vez (as conversas de um não aparecem no outro)
+function garantirFiltroLinha() {
+  const dois = infoLinhas && infoLinhas.linhas.length > 1;
+  if (!dois) { filtroLinha = ''; return; }
+  const minhas = atendenteAtual ? permissaoDe(atendenteAtual) : ['1', '2'];
+  if (!filtroLinha || !minhas.includes(filtroLinha)) filtroLinha = minhas.includes(lerLocal('linha-vista')) ? lerLocal('linha-vista') : minhas[0];
+  $$('[data-fl]').forEach((x) => x.classList.toggle('ativo', x.dataset.fl === filtroLinha));
+}
 $$('[data-fl]').forEach((b) => b.addEventListener('click', () => {
   filtroLinha = b.dataset.fl;
+  gravarLocal('linha-vista', filtroLinha);
   $$('[data-fl]').forEach((x) => x.classList.toggle('ativo', x === b));
-  desenharLista();
+  if (aberta && !filtrarLinha(conversas).some((c) => c.id === aberta)) fecharConversaAberta();
+  desenharFiltros(); desenharLista();
 }));
 function nomesFiltroLinha() {
   if (!infoLinhas) return;
@@ -1568,9 +1583,9 @@ function passaFiltro(c, f) {
   return true;
 }
 function desenharFiltros() {
-  const n = (f) => conversas.filter((c) => passaFiltro(c, f)).length;
+  const n = (f) => filtrarLinha(conversas).filter((c) => passaFiltro(c, f)).length;
   const nf = n('aguardando'), na = n('atendimento');
-  const ne = conversas.filter((c) => c.equipe && c.naoLidas > 0).length;
+  const ne = filtrarLinha(conversas).filter((c) => c.equipe && c.naoLidas > 0).length;
   const abas = [['aguardando', 'Fila', nf, 'alerta'], ['equipe', 'Equipe', ne, 'equipe'], ['atendimento', 'Atendendo', na, 'info'], ['clientes', 'Todas', 0, '']];
   // O resto fica guardado no "⋯": não polui a tela, mas está a um clique
   const mais = [['meus', 'Meus atendimentos'], ['bot', 'Com o bot'], ['encerradas', 'Encerradas'], ...config.etiquetas.map((e) => [`etq:${e.nome}`, `🏷 ${e.nome}`])];
