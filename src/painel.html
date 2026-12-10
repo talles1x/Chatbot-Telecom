@@ -2165,6 +2165,22 @@ function desenharSelecao() {
   }));
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selecionadas.size) limparSelecao(); });
+// Esc com uma conversa aberta: sai da conversa (volta para a tela "Escolha uma conversa"), como no WhatsApp.
+// Antes, Esc fecha o que estiver por cima (janela, menu, foto, sugestões) e cancela a resposta/seleção.
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || abaAtual !== 'conversas' || !aberta) return;
+  if (document.querySelector('.modal-fundo.aberto, .menu-suspenso.aberto')) return;
+  if (getComputedStyle($('#zoom')).display !== 'none') return;
+  if (selecionadas.size) return;
+  const sug = $('#sugestoes');
+  if (sug && sug.style.display && sug.style.display !== 'none') return;
+  if (respondendo) { e.preventDefault(); respondendo = null; desenharRespondendo(); return; }
+  e.preventDefault();
+  e.stopPropagation(); // a conversa sai da tela: os outros atalhos do Esc não precisam rodar
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  fecharConversaAberta();
+  desenharLista();
+}, true);
 async function encaminharMensagens(ids) {
   const destinos = await escolherConversa(ids.length);
   if (!destinos || !destinos.length) return false;
