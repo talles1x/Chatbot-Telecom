@@ -580,6 +580,9 @@ function meuNumero() {
   return (client.info && client.info.wid && client.info.wid.user) || '';
 }
 async function ehConversaComigo(msg, chatId) {
+  // "Mensagens para mim" é só no número 1. No número 2, uma mensagem para o número 1 é conversa entre os
+  // escritórios (o bot não entra nela)
+  if (msg._linha && msg._linha !== '1') return false;
   const eu = meuNumero();
   if (!eu) return false;
   if (msg.from && msg.from === msg.to) return true;
