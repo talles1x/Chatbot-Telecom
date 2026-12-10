@@ -1472,14 +1472,19 @@ $('#linha2-esquecer').addEventListener('click', async () => {
 });
 $$('[data-nomear]').forEach((b) => b.addEventListener('click', () => acaoWhatsapp({ acao: 'nomear', linha: b.dataset.nomear, nome: $(`#linha${b.dataset.nomear}-nome`).value }, 'Nome salvo.')));
 // Outra linha conectada para onde dá para passar a conversa
+// Outra linha (o botão aparece sempre que existem dois números; se ela não estiver conectada, avisa ao clicar)
 function outraLinha(c) {
-  if (!c.linha || !infoLinhas) return null;
-  const o = infoLinhas.linhas.find((l) => l.id !== c.linha.id);
-  return o && (o.id === '1' || o.estado === 'conectado') ? o : null;
+  if (!infoLinhas || infoLinhas.linhas.length < 2) return null;
+  const atual = c.linha ? c.linha.id : '1';
+  return infoLinhas.linhas.find((l) => l.id !== atual) || null;
 }
 async function passarNumero(c) {
   const destino = outraLinha(c);
   if (!destino || !conferirAtendente()) return;
+  if (destino.id !== '1' && destino.estado !== 'conectado') {
+    toast(`O número "${nomeLinha(destino)}" ainda não está conectado. ${sessao.admin !== false ? 'Leia o QR code na aba WhatsApp, no computador do bot.' : 'Peça a um administrador para conectar.'}`, 'erro');
+    return;
+  }
   const ok = await confirmar(`Passar para ${nomeLinha(destino)}?`, `O cliente recebe um aviso pelo número atual e uma mensagem pelo ${nomeLinha(destino)}${destino.numero && destino.nome ? ` · ${fone(destino.numero)}` : ''}. Daqui em diante a conversa (bot e atendentes) continua por esse número.`, { botao: 'Passar conversa' });
   if (!ok) return;
   try {
@@ -1741,7 +1746,7 @@ async function abrirConversa(id, manter) {
       <div class="quem"><b><span class="nome-cab">${esc(nome)}</span>${tagLinha(c.linha)}${situacao}</b><span>${esc(fone(c.numero))}${t ? ` · Protocolo ${t.protocolo} · há ${duracao(Date.now() - t.abertoEm)}` : ''}${t && t.atendente ? ` · <span class="por-quem">com ${esc(t.atendente)}</span>` : ''}</span>${t && t.motivo ? `<span style="display:block">Motivo: ${esc(t.motivo)}</span>` : ''}</div>
       <div class="acoes">
         ${c.numero ? `<div class="ligar-menu"><button class="botao icone" id="ligar" title="Ligar para o cliente">${ic('telefone')}${(c.chamadas || []).some((x) => !x.retornadaEm) ? '<i class="ponto-ligacao"></i>' : ''}</button></div>` : ''}
-        ${outraLinha(c) ? `<button class="botao icone" id="passar-numero" title="Passar esta conversa para ${esc(nomeLinha(outraLinha(c)))}">${ic('encaminhar')}</button>` : ''}
+        ${outraLinha(c) ? `<button class="botao" id="passar-numero" title="Passar esta conversa para ${esc(nomeLinha(outraLinha(c)))}">${ic('encaminhar')}Transferir</button>` : ''}
         ${!t || t.status === 'aguardando' ? `<button class="botao primario" id="assumir">${ic('usuario')}Assumir</button>` : ''}
         ${t || c.pausado ? `<button class="botao" id="abrir-encerrar">${ic('check')}Encerrar</button>` : ''}
         <button class="botao icone" id="ver-lado" title="Ficha, etiquetas e notas">${ic('info')}</button>
