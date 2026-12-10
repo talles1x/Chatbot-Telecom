@@ -649,13 +649,13 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         const numeroCliente = await Promise.resolve(numeroDeChat(id)).catch(() => '');
         // 1) Pelo número antigo: avisa o cliente de onde vai continuar
         if (avisar && de) {
-          await linhas.clientDaLinha(de.id).sendMessage(id, `Vou passar o seu atendimento para o nosso outro WhatsApp: *${foneBR(destino.numero)}*${destino.nome ? ` (${destino.nome})` : ''}. Já vamos te chamar por lá! 😊`).catch((e) => registrar(`[painel] aviso de transferência não saiu: ${e.message}`));
+          await linhas.clientDaLinha(de.id).sendMessage(id, `Vou transferir o seu atendimento para ${destino.nome ? `o *${destino.nome}*, no WhatsApp *${foneBR(destino.numero)}*` : `o nosso outro WhatsApp: *${foneBR(destino.numero)}*`}. Já vamos te chamar por lá! 😊`).catch((e) => registrar(`[painel] aviso de transferência não saiu: ${e.message}`));
         }
         // 2) Muda a linha da conversa e chama o cliente pelo número novo
         linhas.transferir(id, destino.id);
         let destinoId = id;
         const cli = linhas.clientDaLinha(destino.id);
-        const oi = `Olá! Aqui é ${cfg.empresa ? `a ${cfg.empresa}` : 'a equipe'}${destino.nome ? ` · ${destino.nome}` : ''}. Vamos continuar o seu atendimento por aqui. 😊`;
+        const oi = `Olá! Aqui é ${cfg.empresa ? `a ${cfg.empresa}` : 'a equipe'}${destino.nome ? `, *${destino.nome}*` : ''}. O seu atendimento foi transferido${de && de.nome ? ` do ${de.nome}` : ''} e vai continuar por aqui. 😊`;
         try {
           await cli.sendMessage(id, oi);
         } catch (e) {
