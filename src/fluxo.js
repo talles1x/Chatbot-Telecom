@@ -465,13 +465,22 @@ function criarFluxo({
 
   // ---------- Pesquisa de satisfação ----------
   // A nota é do ATENDENTE (pessoa), não do bot: só vai quando um atendente assumiu e conversou
+  // Quando o cliente mandou a última mensagem (para não mandar a pesquisa por cima de uma mensagem nova)
+  const chegadas = new Map();
+  const marcarChegada = (chatId) => { chegadas.set(chatId, Date.now()); if (chegadas.size > 5000) chegadas.delete(chegadas.keys().next().value); };
+  // Pesquisas esperando nota (1 hora): a nota vale mesmo se chegar depois de outra mensagem do cliente
+  const pesquisasAbertas = new Map();
   async function pesquisar(chatId, nomeAtendente = '') {
     if (!cfg.pesquisa || estaPausado(chatId) || !String(nomeAtendente).trim()) return;
+    // O cliente escreveu logo depois do encerramento ("paguei", comprovante...): a conversa não acabou, sem pesquisa
+    // (a pesquisa sai 4-5s depois do encerramento; mensagem chegada nesse intervalo = depois de encerrar)
+    if (Date.now() - (chegadas.get(chatId) || 0) < 3500) { registrar(`[pesquisa] ${chatId}: não enviada, o cliente mandou mensagem logo depois do encerramento`); return; }
     if ((await ehTecnico(chatId)) || (await ehEquipe(chatId))) return;
     const s = novaSessao(chatId);
     s.etapa = 'pesquisa';
     s.pesquisaEm = Date.now();
     salvarSessoes();
+    pesquisasAbertas.set(chatId, Date.now());
     registrar(`[pesquisa] ${chatId}: pesquisa de satisfação enviada`);
     const quem = String(nomeAtendente).trim().split(/\s+/)[0];
     await perguntar(chatId, `⭐ *Como foi o seu atendimento com ${quem}?*\nResponda com uma nota de *1 a 5*. Leva só um segundo e ajuda a gente a melhorar! 💙\n\n✍️ Se quiser, escreva junto o que achou. Ex.: *5 resolveu rápido* ou *3 demorou pra responder*`, OP.pesquisa);
@@ -517,6 +526,7 @@ function criarFluxo({
     if (!lido) return 'nao_era_nota';
     const { nota } = lido;
     const comentario = comentarioValido(lido.resto) ? lido.resto.slice(0, 500) : '';
+    pesquisasAbertas.delete(chatId);
     aoAvaliar(chatId, { nota, comentario });
     registrar(`[pesquisa] ${chatId}: nota ${nota}${comentario ? ' com comentário' : ''}`);
     if (comentario) {
@@ -579,12 +589,25 @@ function criarFluxo({
       s = null;
     }
 
+    // Nota que chegou depois de outra mensagem (ex.: "paguei" e logo depois "4"): ainda vale como nota por 1 hora
+    if ((!s || expirou || !String(s.etapa || '').startsWith('pesquisa')) && !naoTexto && !audioFalhou && Date.now() - (pesquisasAbertas.get(chatId) || 0) < 3600000) {
+      const lido = notaDe(texto);
+      if (lido && !lido.resto && String(texto).trim().length <= 12) {
+        const ss = novaSessao(chatId);
+        ss.etapa = 'pesquisa';
+        ss.pesquisaEm = pesquisasAbertas.get(chatId);
+        await etapaPesquisa(chatId, ss, texto, { naoTexto, audioFalhou });
+        return;
+      }
+    }
+
     // Cliente que acabou de falar com um atendente e continua a conversa ("já foram?", "fico no aguardo"):
     // não recebe o menu do robô no meio do atendimento; volta para a pessoa que estava atendendo
     if (!s || expirou) {
       const volta = await continuaComAtendente(chatId);
       if (volta) {
-        if (!naoTexto && !audioFalhou && (ent.ehAgradecimento(texto) || u.ehDespedida(texto))) {
+        // Só "obrigado"/"bom dia"/"tchau": o bot não responde. Com um assunto junto ("bom dia, paguei o mês 12"), volta para o atendente
+        if (!naoTexto && !audioFalhou && (ent.ehAgradecimento(texto) || u.ehDespedida(texto)) && !ent.detectarIntencao(texto)) {
           registrar(`[pós-atendimento] ${chatId}: agradeceu depois do atendimento, bot não respondeu`);
           return;
         }
@@ -2288,7 +2311,7 @@ function criarFluxo({
   // Depois de reiniciar, volta a agendar os lembretes das conversas que estavam no meio
   for (const id of sessoes.keys()) agendarLembrete(id);
 
-  return { receber, pausar, retomar, estaPausado, pesquisar };
+  return { receber, pausar, retomar, estaPausado, pesquisar, marcarChegada };
 }
 
 // Ao carregar do arquivo, devolve as palavras-chave (regex não vai para o JSON) às opções

@@ -363,6 +363,7 @@ painel = require('./painel').iniciarPainel({
 // Histórico para a busca do painel: o que chega e o que sai (bot e atendentes)
 client.on('message', (m) => {
   if (m.fromMe || m.isStatus || String(m.from).endsWith('@g.us')) return;
+  fluxo.marcarChegada(m.from);
   atendimento.registrarMensagem(m.from, { deMim: false, texto: m.body, tipo: m.type, hora: m.timestamp, id: m.id && m.id._serialized });
   atendimento.clienteFalou(m.from);
 });
