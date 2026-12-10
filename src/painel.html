@@ -1772,7 +1772,17 @@ async function passarNumero(c) {
   } catch (e) { toast(e.message, 'erro'); }
 }
 let filtroLinha = '';
+// Tira o alerta de mensagem nova (bolinha com número) e marca como lida no WhatsApp.
+// Sem "todas": só conversas da equipe ao sair delas; clientes só quando o atendimento é encerrado.
+function marcarLida(id, todas) {
+  const c = id && conversas.find((x) => x.id === id);
+  if (!c || (!todas && !c.equipe) || !(c.naoLidas > 0 || c.marcadaNaoLida)) return;
+  c.naoLidas = 0; c.marcadaNaoLida = false;
+  desenharLista();
+  api('/api/lida', { id }).catch(() => {});
+}
 function fecharConversaAberta() {
+  marcarLida(aberta);
   aberta = null;
   // Fecha também os dados do cliente (ficha do SGP, faturas, etiquetas e notas) do painel da direita
   const lado = $('#lado');
@@ -1957,6 +1967,7 @@ $('#busca').addEventListener('input', () => {
 
 // ================= Conversa aberta =================
 async function abrirConversa(id, manter) {
+  if (aberta && aberta !== id) marcarLida(aberta);
   aberta = id;
   document.body.classList.add('tem-conversa');
   if (!buscaAtiva()) desenharLista();
@@ -2096,14 +2107,14 @@ async function abrirConversa(id, manter) {
   });
   if ($('#abrir-encerrar')) $('#abrir-encerrar').addEventListener('click', (e) => { e.stopPropagation(); $('#menu-encerrar').classList.toggle('aberto'); });
   $$('#menu-encerrar button').forEach((b) => b.addEventListener('click', async () => {
-    try { await api('/api/encerrar', { id, avisar: b.dataset.avisar === '1', atendente: atendenteAtual }); toast('Atendimento encerrado. O bot voltou a atender esse cliente.', 'ok'); } catch (e) { toast(e.message, 'erro'); }
+    try { await api('/api/encerrar', { id, avisar: b.dataset.avisar === '1', atendente: atendenteAtual }); marcarLida(id, true); toast('Atendimento encerrado. O bot voltou a atender esse cliente.', 'ok'); } catch (e) { toast(e.message, 'erro'); }
     abrirConversa(id, true); carregarConversas();
   }));
   $('#ver-lado').addEventListener('click', () => $('#lado').classList.toggle('mostrar'));
   if ($('#passar-numero')) $('#passar-numero').addEventListener('click', () => passarNumero(c));
   if (matchMedia('(max-width: 760px)').matches) {
     $('#voltar').style.display = '';
-    $('#voltar').addEventListener('click', () => { document.body.classList.remove('tem-conversa'); aberta = null; desenharLista(); });
+    $('#voltar').addEventListener('click', () => { document.body.classList.remove('tem-conversa'); marcarLida(aberta); aberta = null; desenharLista(); });
   }
   if (!manter || $('#lado').dataset.id !== id) desenharLado(c);
   else desenharEtiquetasENotas(c);

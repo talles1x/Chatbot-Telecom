@@ -237,6 +237,11 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
     const n = String(numero).replace(/\D/g, '').slice(-8);
     return n.length === 8 && linhas.meus().some((m) => String(m).replace(/\D/g, '').slice(-8) === n);
   };
+  // Marca a conversa como lida no WhatsApp (tira o alerta de mensagem nova)
+  async function marcarLida(id) {
+    try { const chat = await client.getChatById(id); if (chat && chat.sendSeen) await chat.sendSeen(); else await client.sendSeen(id); }
+    catch (e) { registrar(`[painel] não marquei como lida: ${e.message}`); }
+  }
   // ---------- Conversas ----------
   async function listarConversas() {
     const chats = await client.getChats();
@@ -701,6 +706,13 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         emitir('mensagem', { chat: id });
         return responder(res, 200, { ok: true });
       }
+      if (rota === 'POST /api/lida') {
+        const { id } = await corpoDe(req);
+        if (!id) return responder(res, 400, { erro: 'conversa inválida' });
+        if (linhas && eu && !linhas.pode(eu, id)) return responder(res, 403, { erro: 'você não atende esse número' });
+        await marcarLida(id);
+        return responder(res, 200, { ok: true });
+      }
       if (rota === 'POST /api/religar' || rota === 'POST /api/encerrar') {
         const { id, avisar, atendente } = await corpoDe(req);
         const t = atendimento.ticket(id);
@@ -708,6 +720,7 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
           await enviarComoBot(id, atendimento.textoEncerramento().replace(/\{protocolo\}/g, t.protocolo)).catch(() => {});
         }
         fluxo.retomar(id);
+        if (rota.endsWith('encerrar')) marcarLida(id);
         const fim = atendimento.encerrar(id, rota.endsWith('encerrar') ? 'encerrado no painel' : 'bot religado no painel', atendente);
         // Pesquisa de satisfação só quando o atendente encerrou avisando o cliente e chegou a responder
         // e um atendente identificado assumiu a conversa (a nota é do atendente, não do bot)
