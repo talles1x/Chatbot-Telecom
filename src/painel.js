@@ -429,11 +429,23 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
     });
   }
 
+  // Desligamento pedido pelo próprio bot novo (iniciar.bat aberto de novo): fecha os WhatsApp direitinho antes de sair.
+  // Só no próprio computador (127.0.0.1, porta sem HTTPS) e com o código guardado em dados/encerrar.token.
+  const tokenEncerrar = crypto.randomBytes(24).toString('hex');
+  try { fs.mkdirSync(path.join(__dirname, '..', 'dados'), { recursive: true }); fs.writeFileSync(path.join(__dirname, '..', 'dados', 'encerrar.token'), tokenEncerrar); } catch {}
   async function tratar(req, res) {
     try {
       const ip = seg.limparIp(req.socket.remoteAddress);
       const local = seg.ehLocal(ip);
       const emHttps = Boolean(req.socket.encrypted);
+      if (!emHttps && local && req.method === 'POST' && req.url === '/interno/encerrar') {
+        const t = String(req.headers['x-token'] || '');
+        if (t.length !== tokenEncerrar.length || !crypto.timingSafeEqual(Buffer.from(t), Buffer.from(tokenEncerrar))) { res.writeHead(403); return res.end(); }
+        registrar('[início] o bot novo pediu para este fechar: fechando os WhatsApp direitinho');
+        res.writeHead(200); res.end('ok');
+        Promise.race([Promise.resolve().then(() => client.destroy()), new Promise((r) => setTimeout(r, 10000))]).catch(() => {}).finally(() => process.exit(0));
+        return undefined;
+      }
       seg.cabecalhos(res, emHttps);
       // 1) Só rede privada (e só as faixas configuradas); internet nunca
       if (!local && (!rede.ativo || !seg.ipPermitido(ip, rede.ips, rede.ipsExtras || [], ipsLib.lista()))) {

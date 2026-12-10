@@ -4,7 +4,7 @@
 // (janela fechada mas processo vivo, segurando a porta do painel e a sessão do WhatsApp).
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execSync, execFileSync } = require('child_process');
 
 const ARQUIVO_PID = path.join(__dirname, '..', 'dados', 'bot.pid');
 const WINDOWS = process.platform === 'win32';
@@ -52,10 +52,25 @@ function encerrarChromeOrfao(pastaSessao, log) {
   if (saida) log(`[início] fechei ${saida.split(/\s+/).length} processo(s) do Chrome que tinham ficado presos na sessão do WhatsApp`);
 }
 
+// Pede ao bot antigo para fechar sozinho (fecha o Chrome do WhatsApp direito e não estraga a sessão).
+// Matar o Chrome à força pode desconectar um número conectado há pouco.
+function pedirParaFechar(pid, porta, log) {
+  if (!pid || !porta || !vivo(pid)) return false;
+  let token = '';
+  try { token = fs.readFileSync(path.join(__dirname, '..', 'dados', 'encerrar.token'), 'utf8').trim(); } catch { return false; }
+  if (!/^[0-9a-f]{48}$/.test(token)) return false;
+  const script = `fetch('http://127.0.0.1:${Number(porta)}/interno/encerrar',{method:'POST',headers:{'X-Token':'${token}'},signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))`;
+  try { execFileSync(process.execPath, ['-e', script], { stdio: 'ignore', timeout: 8000, windowsHide: true }); } catch { return false; }
+  log(`[início] pedi ao bot antigo (PID ${pid}) para fechar o WhatsApp direitinho...`);
+  for (let i = 0; i < 60 && vivo(pid); i++) esperar(250); // até 15s
+  return !vivo(pid);
+}
+
 function garantirUnica({ porta, pastaSessao, log = console.log }) {
   let encerrou = false;
   try {
     const antigo = Number(fs.readFileSync(ARQUIVO_PID, 'utf8'));
+    if (pedirParaFechar(antigo, porta, log)) { encerrou = true; esperar(1000); }
     encerrou = encerrar(antigo, 'registrado em dados/bot.pid', log) || encerrou;
   } catch {}
   if (porta) encerrou = encerrar(pidNaPorta(porta), `usando a porta ${porta} do painel`, log) || encerrou;

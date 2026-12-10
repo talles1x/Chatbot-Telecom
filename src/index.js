@@ -697,6 +697,16 @@ process.on('unhandledRejection', (e) => console.error('[erro]', e && e.message ?
 
 console.log('Iniciando... (a primeira vez demora um pouco)');
 client.initialize();
+// Janela do bot fechada ou Ctrl+C: fecha os WhatsApp direitinho (Chrome morto à força pode desconectar o número)
+let fechando = false;
+for (const sinal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) {
+  process.on(sinal, () => {
+    if (fechando) return;
+    fechando = true;
+    registrar(`[início] fechando o bot (${sinal})...`);
+    Promise.race([Promise.resolve().then(() => client.destroy()), new Promise((r) => setTimeout(r, 4000))]).catch(() => {}).finally(() => process.exit(0));
+  });
+}
 
 // ---------- Cópia diária da pasta dados ----------
 require('./backup').agendarBackup({ dias: cfg.backupDias, log: registrar });
