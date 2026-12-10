@@ -74,6 +74,36 @@
   :root[data-saz] button#entrar { background: linear-gradient(90deg, var(--saz-1), var(--saz-2)); text-shadow: 0 1px 2px rgba(0,0,0,.25); }
   :root[data-saz] input:focus { border-color: var(--saz-1); box-shadow: 0 0 0 3px color-mix(in srgb, var(--saz-1) 25%, transparent); }
   :root[data-saz] form h2::after { content: var(--saz-emoji); margin-left: 10px; font-size: 22px; }
+  /* ===== Cena da época (fundo escuro, luzes desfocadas, formas neon e enfeite desenhado) ===== */
+  .cena { display: none; }
+  :root[data-saz] body { background: #08080B; }
+  :root[data-saz] body::after { background: radial-gradient(circle at 85% 20%, color-mix(in srgb, var(--saz-acento) 22%, transparent), transparent 45%),
+      radial-gradient(circle at 15% 90%, color-mix(in srgb, var(--saz-acento) 14%, transparent), transparent 40%); }
+  :root[data-saz] body::before { display: none; }
+  :root[data-saz] .cena { display: block; position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  .bokeh { position: absolute; border-radius: 50%; filter: blur(var(--b, 6px)); opacity: var(--o, .55); background: radial-gradient(circle, var(--c) 0%, color-mix(in srgb, var(--c) 60%, transparent) 55%, transparent 72%); animation: piscar var(--t, 5s) ease-in-out infinite alternate; }
+  @keyframes piscar { from { opacity: calc(var(--o, .55) * .45); } to { opacity: var(--o, .55); } }
+  .neon { position: absolute; border-radius: 999px; border: 3px solid color-mix(in srgb, var(--saz-acento) 85%, #fff);
+    box-shadow: 0 0 10px var(--saz-acento), 0 0 28px var(--saz-acento), inset 0 0 12px color-mix(in srgb, var(--saz-acento) 60%, transparent);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--saz-acento) 85%, #000), color-mix(in srgb, var(--saz-acento) 30%, transparent)); opacity: .9; }
+  .neon.vazado { background: none; }
+  .ilustra { position: absolute; right: -40px; bottom: -30px; height: min(92vh, 860px); filter: drop-shadow(0 30px 60px rgba(0,0,0,.6)); }
+  .ilustra.emoji { right: 6vw; bottom: 10vh; height: auto; font-size: min(34vh, 300px); line-height: 1; filter: drop-shadow(0 0 40px color-mix(in srgb, var(--saz-acento) 60%, transparent)); }
+  :root[data-saz] .neve, :root[data-saz] .saz-deco { display: none; }
+  :root[data-saz] .lado, :root[data-saz] .form-lado { position: relative; z-index: 1; }
+  :root[data-saz] .lado { justify-content: center; gap: 28px; padding-left: 9vw; }
+  :root[data-saz] .lado h1 { font-size: 46px; }
+  :root[data-saz] .lado p { color: rgba(255,255,255,.6); }
+  :root[data-saz] .saz-msg { background: none; padding: 0; border-radius: 0; color: color-mix(in srgb, var(--saz-acento) 70%, #fff); letter-spacing: .08em; font-size: 15px; font-weight: 800; text-transform: uppercase; text-shadow: 0 0 18px color-mix(in srgb, var(--saz-acento) 60%, transparent); }
+  :root[data-saz] .form-lado { justify-items: start; padding-left: 5vw; }
+  :root[data-saz] .form-lado::before { content: ""; position: absolute; left: 0; top: 22%; bottom: 22%; width: 1px; background: linear-gradient(transparent, rgba(255,255,255,.28), transparent); }
+  :root[data-saz] .form-lado form { background: rgba(8,8,11,.55); border-color: rgba(255,255,255,.12); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  :root[data-saz] .form-lado input { background: rgba(0,0,0,.55); border-color: rgba(255,255,255,.18); }
+  :root[data-saz] button#entrar { background: var(--saz-acento); text-transform: uppercase; letter-spacing: .06em; box-shadow: 0 8px 24px color-mix(in srgb, var(--saz-acento) 45%, transparent); }
+  :root[data-saz] form h2::after { content: none; }
+  @media (max-width: 1100px) { .ilustra { opacity: .35; } }
+  @media (max-width: 760px) { :root[data-saz] .lado { padding: 28px 20px; } :root[data-saz] .lado h1 { font-size: 30px; } :root[data-saz] .form-lado { justify-items: center; padding-left: 20px; } :root[data-saz] .form-lado::before { display: none; } .ilustra { opacity: .25; height: 60vh; } .ilustra.emoji { font-size: 120px; } }
+  @media (prefers-reduced-motion: reduce) { .bokeh { animation: none; } }
   @keyframes neve { to { background-position: 0 200px; } }
   @keyframes brilho { from { opacity: .3; } to { opacity: .8; } }
   @media (prefers-reduced-motion: reduce) { .neve { animation: none !important; } }
@@ -81,6 +111,7 @@
 </style>
 </head>
 <body>
+  <div class="cena" id="cena" aria-hidden="true"></div>
   <div class="lado">
     <div class="neve" aria-hidden="true"></div>
     <span class="saz-deco" id="saz-deco" aria-hidden="true"></span>
@@ -170,9 +201,81 @@
     t.cores.forEach((c, i) => r.style.setProperty(`--saz-${i + 1}`, c));
     r.style.setProperty('--saz-emoji', JSON.stringify(t.deco));
     r.style.setProperty('--marca', t.menu); r.style.setProperty('--cor', t.acento);
+    r.style.setProperty('--saz-acento', t.acento);
     document.getElementById('saz-deco').textContent = t.deco;
-    const m = document.getElementById('saz-msg'); m.textContent = t.msg; m.hidden = false;
+    const chave = temaDaEpoca(), hoje = new Date(), ano = hoje.getFullYear();
+    const LEMAS = { natal: `Boas festas · Feliz ${ano + 1}`, anonovo: `Feliz ${hoje.getMonth() === 11 ? ano + 1 : ano} · Boas entradas`, carnaval: 'Bom carnaval', semanasanta: 'Semana Santa · tempo de reflexão',
+      pascoa: 'Feliz Páscoa', maes: 'Feliz Dia das Mães', saojoao: 'Arraiá · Bom São João', pais: 'Feliz Dia dos Pais', patria: 'Semana da Pátria', criancas: 'Feliz Dia das Crianças', blackfriday: 'Semana Black Friday' };
+    const m = document.getElementById('saz-msg'); m.textContent = LEMAS[chave] || t.msg; m.hidden = false;
+    montarCena(chave, t);
   })();
+  // Cena de fundo: luzes desfocadas nas cores da data, duas formas neon e o enfeite desenhado
+  function montarCena(chave, t, cena = document.getElementById('cena'), pequeno = false) {
+    let semente = 7; const rnd = () => { semente = (semente * 9301 + 49297) % 233280; return semente / 233280; };
+    const cores = [t.acento, ...t.cores, '#FFD27A'];
+    let html = '';
+    for (let i = 0; i < (pequeno ? 16 : 22); i++) {
+      const tam = (pequeno ? 10 : 18) + rnd() * (pequeno ? 50 : 90), x = (pequeno ? 30 : 45) + rnd() * (pequeno ? 70 : 58), y = rnd() * 100;
+      html += `<i class="bokeh" style="width:${tam}px;height:${tam}px;left:${x}%;top:${y}%;--c:${cores[i % cores.length]};--b:${4 + rnd() * 14}px;--o:${.25 + rnd() * .5};--t:${3 + rnd() * 5}s"></i>`;
+    }
+    for (let i = 0; i < 8; i++) {
+      const tam = 10 + rnd() * 40;
+      html += `<i class="bokeh" style="width:${tam}px;height:${tam}px;left:${rnd() * 40}%;top:${55 + rnd() * 45}%;--c:${cores[i % cores.length]};--b:${3 + rnd() * 8}px;--o:${.15 + rnd() * .3};--t:${3 + rnd() * 5}s"></i>`;
+    }
+    html += pequeno ? '<i class="neon" style="width:300px;height:54px;right:-40px;top:18px"></i>'
+      : '<i class="neon" style="width:460px;height:90px;right:-60px;top:70px"></i><i class="neon vazado" style="width:260px;height:90px;right:-150px;top:-40px"></i><i class="neon vazado" style="width:300px;height:110px;left:-150px;bottom:-30px"></i>';
+    html += desenho(chave, t, rnd);
+    cena.innerHTML = html;
+  }
+  function desenho(chave, t, rnd) {
+    if (chave === 'natal') {
+      // Galhos de pinheiro + bola de Natal
+      let agulhas = '';
+      const galho = (x1, y1, x2, y2, n, tam) => {
+        let g = `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="#3B2A16" stroke-width="6" stroke-linecap="round"/>`;
+        for (let i = 0; i < n; i++) {
+          const k = i / n, x = x1 + (x2 - x1) * k, y = y1 + (y2 - y1) * k;
+          for (const lado of [-1, 1]) {
+            const ang = Math.atan2(y2 - y1, x2 - x1) + lado * (0.9 + rnd() * 0.5);
+            const l = tam * (0.7 + rnd() * 0.5);
+            const verde = ['#0F3B22', '#14502C', '#1D6B3A', '#2E7D47'][Math.floor(rnd() * 4)];
+            g += `<path d="M${x.toFixed(1)} ${y.toFixed(1)} l${(Math.cos(ang) * l).toFixed(1)} ${(Math.sin(ang) * l).toFixed(1)}" stroke="${verde}" stroke-width="2.4" stroke-linecap="round"/>`;
+          }
+        }
+        return g;
+      };
+      agulhas += galho(620, 60, 330, 300, 46, 46) + galho(620, 470, 300, 640, 44, 44) + galho(620, 760, 380, 900, 36, 40) + galho(520, 120, 420, 40, 18, 30);
+      return `<svg class="ilustra" viewBox="0 0 620 900" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="bola" cx="34%" cy="32%" r="72%"><stop offset="0" stop-color="#FFF4D0"/><stop offset=".16" stop-color="${t.cores[2] || '#F2C94C'}"/><stop offset=".5" stop-color="${t.acento}"/><stop offset="1" stop-color="#1A0503"/></radialGradient>
+          <linearGradient id="tampa" x1="0" x2="1"><stop offset="0" stop-color="#7A5A1E"/><stop offset=".45" stop-color="#F3D27A"/><stop offset="1" stop-color="#6B4A12"/></linearGradient>
+          <filter id="brilho"><feGaussianBlur stdDeviation="18"/></filter>
+        </defs>
+        ${agulhas}
+        <path d="M330 300 C 320 330, 322 360, 330 395" stroke="#D9B15C" stroke-width="3" fill="none"/>
+        <circle cx="330" cy="560" r="200" fill="${t.acento}" opacity=".35" filter="url(#brilho)"/>
+        <rect x="300" y="388" width="60" height="44" rx="8" fill="url(#tampa)"/>
+        <path d="M312 388 v44 M324 388 v44 M336 388 v44 M348 388 v44" stroke="rgba(0,0,0,.25)" stroke-width="2"/>
+        <circle cx="330" cy="590" r="165" fill="url(#bola)"/>
+        <circle cx="330" cy="590" r="165" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="2"/>
+        <ellipse cx="270" cy="520" rx="48" ry="24" fill="#fff" opacity=".28" transform="rotate(-35 270 520)"/>
+      </svg>`;
+    }
+    if (chave === 'anonovo') {
+      // Fogos de artifício
+      const fogo = (cx, cy, r, cor, n) => {
+        let g = '';
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2, r1 = r * 0.25, r2 = r * (0.8 + rnd() * 0.3);
+          g += `<path d="M${(cx + Math.cos(a) * r1).toFixed(1)} ${(cy + Math.sin(a) * r1).toFixed(1)} L${(cx + Math.cos(a) * r2).toFixed(1)} ${(cy + Math.sin(a) * r2).toFixed(1)}" stroke="${cor}" stroke-width="3" stroke-linecap="round"/><circle cx="${(cx + Math.cos(a) * r2).toFixed(1)}" cy="${(cy + Math.sin(a) * r2).toFixed(1)}" r="4" fill="#fff"/>`;
+        }
+        return `<g filter="url(#glow)">${g}</g>`;
+      };
+      return `<svg class="ilustra" viewBox="0 0 620 900" xmlns="http://www.w3.org/2000/svg"><defs><filter id="glow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+        ${fogo(380, 240, 170, '#F5D76E', 28)}${fogo(200, 520, 120, '#FFFFFF', 22)}${fogo(470, 640, 140, '#C9A227', 24)}</svg>`;
+    }
+    return `<div class="ilustra emoji">${t.deco}</div>`;
+  }
   if (location.protocol === 'https:') {
     document.getElementById('cert').hidden = false;
     const ua = navigator.userAgent;
