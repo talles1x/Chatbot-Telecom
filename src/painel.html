@@ -618,6 +618,23 @@
   :root[data-saz] .saz-msg { background: none; padding: 0; color: color-mix(in srgb, var(--saz-acento) 65%, #fff); letter-spacing: .08em; text-transform: uppercase; font-weight: 800; text-shadow: 0 0 16px color-mix(in srgb, var(--saz-acento) 60%, transparent); }
   @media (max-width: 760px) { .cena-faixa .ilustra { opacity: .45; right: -80px; } }
   @media (prefers-reduced-motion: reduce) { .bokeh { animation: none; } }
+  /* Visão geral com o mesmo fundo da tela de login: escuro, luzes desfocadas, neon e o enfeite grande */
+  .cena-pagina { display: none; }
+  :root[data-saz] #aba-inicio { position: relative; background: radial-gradient(circle at 85% 20%, color-mix(in srgb, var(--saz-acento) 22%, transparent), transparent 45%),
+      radial-gradient(circle at 15% 90%, color-mix(in srgb, var(--saz-acento) 14%, transparent), transparent 40%), #08080B; }
+  :root[data-saz] #aba-inicio .cena-pagina { display: block; position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+  :root[data-saz] #aba-inicio .pagina { position: relative; z-index: 1; background: transparent; }
+  .cena-pagina .ilustra { position: absolute; right: -40px; bottom: -30px; height: min(92vh, 860px); filter: drop-shadow(0 30px 60px rgba(0,0,0,.6)); opacity: .9; }
+  .cena-pagina .ilustra.emoji { right: 5vw; bottom: 8vh; height: auto; font-size: min(30vh, 260px); line-height: 1; filter: drop-shadow(0 0 40px color-mix(in srgb, var(--saz-acento) 60%, transparent)); }
+  .cena-pagina .neon { border-width: 3px; }
+  /* Cartões em vidro escuro por cima do fundo */
+  :root[data-saz] #aba-inicio .bloco, :root[data-saz] #aba-inicio .kpi { background: rgba(14,14,20,.62); border-color: rgba(255,255,255,.09); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 12px 34px rgba(0,0,0,.35); }
+  :root[data-saz] #aba-inicio .bloco .cab { border-bottom-color: rgba(255,255,255,.08); }
+  /* Modo claro: cartões de vidro claro (texto escuro de sempre) por cima do fundo escuro */
+  :root[data-saz]:not([data-tema="escuro"]) #aba-inicio .bloco, :root[data-saz]:not([data-tema="escuro"]) #aba-inicio .kpi { background: rgba(255,255,255,.9); border-color: rgba(255,255,255,.5); }
+  :root[data-saz]:not([data-tema="escuro"]) #aba-inicio .bloco .cab { border-bottom-color: var(--borda); }
+  :root[data-saz] #aba-inicio .faixa-marca { box-shadow: 0 16px 40px rgba(0,0,0,.45); }
+  @media (max-width: 1100px) { .cena-pagina .ilustra { opacity: .3; } }
   .faixa-marca h2 { font-size: 28px; font-weight: 900; color: #fff; }
   .faixa-marca p { color: rgba(255,255,255,.72); }
 
@@ -844,6 +861,7 @@
   <main>
     <!-- ================= Visão geral ================= -->
     <section class="aba ativa" id="aba-inicio">
+      <div class="cena-pagina" id="saz-cena-pag" aria-hidden="true"></div>
       <div class="pagina"><div class="conteudo">
         <div class="titulo-pag faixa-marca"><div><h2 id="ola">Olá!</h2><p id="hoje-txt">Resumo do atendimento de hoje.</p><span class="saz-msg" id="saz-msg" hidden></span></div><span class="saz-deco" id="saz-deco" aria-hidden="true"></span><div class="cena-faixa" id="saz-cena" aria-hidden="true"></div></div>
         <div class="kpis" id="kpis-inicio"></div>
@@ -1405,7 +1423,7 @@ function aplicarEpoca() {
   const raiz = document.documentElement;
   if (!t) {
     delete raiz.dataset.saz;
-    $('#saz-deco').textContent = ''; $('#saz-msg').hidden = true; $('#saz-selo').textContent = ''; $('#saz-cena').innerHTML = '';
+    $('#saz-deco').textContent = ''; $('#saz-msg').hidden = true; $('#saz-selo').textContent = ''; $('#saz-cena').innerHTML = ''; $('#saz-cena-pag').innerHTML = '';
   } else {
     raiz.dataset.saz = chave;
     raiz.style.setProperty('--saz-1', t.cores[0]); raiz.style.setProperty('--saz-2', t.cores[1]); raiz.style.setProperty('--saz-3', t.cores[2]);
@@ -1418,6 +1436,7 @@ function aplicarEpoca() {
     raiz.style.setProperty('--saz-emoji', JSON.stringify(t.deco));
     raiz.style.setProperty('--saz-acento', t.acento); raiz.style.setProperty('--saz-menu', t.menu);
     montarCena(chave, t, $('#saz-cena'), true);
+    montarCena(chave, t, $('#saz-cena-pag'));
     raiz.style.setProperty('--saz-texto', JSON.stringify(t.msg));
   }
   $('#txt-saz').textContent = ligado ? `Tema da época${t ? `: ${t.nome}` : ''}` : 'Tema da época: desligado';
