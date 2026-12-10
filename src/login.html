@@ -38,20 +38,39 @@
   :root[data-saz] .lado { background: linear-gradient(135deg, var(--marca) 0%, var(--marca) 45%, var(--saz-1) 115%, var(--saz-2) 150%); }
   .saz-deco { position: absolute; right: 48px; top: 48px; font-size: 96px; line-height: 1; z-index: 1; transform: rotate(-8deg); filter: drop-shadow(0 10px 24px rgba(0,0,0,.3)); pointer-events: none; }
   .saz-msg { display: inline-block; position: relative; z-index: 1; margin-top: 14px; padding: 6px 14px; border-radius: 99px; background: rgba(255,255,255,.16); color: #fff; font-weight: 700; font-size: 14px; }
-  :root[data-saz] .lado::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: linear-gradient(90deg, var(--saz-1), var(--saz-2), var(--saz-1)); z-index: 2; }
+  :root[data-saz] body::before { content: ""; position: fixed; left: 0; right: 0; top: 0; height: 5px; background: linear-gradient(90deg, var(--saz-1), var(--saz-2), var(--saz-1)); z-index: 2; }
   :root[data-saz="natal"] .neve, :root[data-saz="anonovo"] .neve { position: absolute; inset: 0; pointer-events: none; opacity: .6; background-image:
       radial-gradient(2px 2px at 20px 30px, #fff 50%, transparent 51%), radial-gradient(2.5px 2.5px at 90px 120px, #fff 50%, transparent 51%),
       radial-gradient(1.5px 1.5px at 160px 60px, #fff 50%, transparent 51%), radial-gradient(3px 3px at 230px 170px, #fff 50%, transparent 51%),
       radial-gradient(2px 2px at 300px 90px, #fff 50%, transparent 51%); background-size: 340px 200px; animation: neve 14s linear infinite; }
   :root[data-saz="anonovo"] .neve { background-image: radial-gradient(3px 3px at 30px 40px, #FFE27A 50%, transparent 51%), radial-gradient(2px 2px at 140px 120px, #fff 50%, transparent 51%), radial-gradient(3px 3px at 260px 70px, #FFE27A 50%, transparent 51%); animation: brilho 3s ease-in-out infinite alternate; }
-  :root[data-saz="saojoao"] .lado::before, :root[data-saz="carnaval"] .lado::before { height: 22px;
+  :root[data-saz="saojoao"] body::before, :root[data-saz="carnaval"] body::before { height: 22px;
       background: linear-gradient(135deg, var(--saz-3) 25%, transparent 25%) -11px 0 / 22px 22px, linear-gradient(225deg, var(--saz-2) 25%, transparent 25%) -11px 0 / 22px 22px; }
-  /* Lado do formulário também no tema: brilho das cores da data, neve/brilhos leves e botão nas cores */
-  :root[data-saz] .form-lado { position: relative; overflow: hidden;
-    background: radial-gradient(circle at 100% 0, color-mix(in srgb, var(--saz-1) 20%, transparent), transparent 45%),
-                radial-gradient(circle at 0 100%, color-mix(in srgb, var(--saz-2) 16%, transparent), transparent 45%), var(--fundo); }
-  :root[data-saz] .form-lado form { position: relative; z-index: 1; }
-  :root[data-saz] .form-lado .neve { opacity: .35; }
+  /* Tela inteira numa cor só: o fundo da marca (e do tema da época) passa por trás dos dois lados,
+     e o formulário fica num cartão translúcido por cima */
+  body { background: linear-gradient(120deg, var(--marca) 0%, var(--marca) 50%, var(--cor) 135%); }
+  :root[data-saz] body { background: linear-gradient(120deg, var(--marca) 0%, var(--marca) 32%, var(--saz-1) 88%, var(--saz-2) 125%); }
+  body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1; background:
+    repeating-linear-gradient(115deg, transparent 0 46px, rgba(255,255,255,.05) 46px 47px),
+    radial-gradient(circle at 30% 10%, rgba(255,255,255,.12), transparent 45%); }
+  .lado { background: transparent !important; }
+  .lado::after { display: none; }
+  .form-lado { position: relative; overflow: hidden; background: transparent; z-index: 1; }
+  .form-lado form { position: relative; z-index: 1; padding: 32px 30px; border-radius: 20px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 20px 50px rgba(0,0,0,.25); color: #fff; max-width: 400px; }
+  .form-lado form h2 { color: #fff; }
+  .form-lado form .sub, .form-lado .rodape { color: rgba(255,255,255,.72); }
+  .form-lado label { color: #fff; }
+  .form-lado input { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.22); color: #fff; }
+  .form-lado input::placeholder { color: rgba(255,255,255,.5); }
+  .form-lado .erro { color: #FFB4B4; }
+  .form-lado .cert { background: rgba(255,255,255,.1); color: #fff; }
+  .form-lado .cert a { color: #fff; text-decoration: underline; }
+  button#entrar { background: #fff; color: var(--marca); }
+  .neve { position: absolute; inset: 0; pointer-events: none; }
+  .saz-msg[hidden] { display: none; }
+  :root[data-saz] button#entrar { color: #fff; }
+  :root[data-saz] .form-lado .neve { opacity: .6; }
   :root[data-saz] button#entrar { background: linear-gradient(90deg, var(--saz-1), var(--saz-2)); text-shadow: 0 1px 2px rgba(0,0,0,.25); }
   :root[data-saz] input:focus { border-color: var(--saz-1); box-shadow: 0 0 0 3px color-mix(in srgb, var(--saz-1) 25%, transparent); }
   :root[data-saz] form h2::after { content: var(--saz-emoji); margin-left: 10px; font-size: 22px; }
