@@ -1346,6 +1346,9 @@ function trocarAtendente(nome) {
   desenharQuem();
   toast(`Agora atendendo: ${nome}`, 'ok');
   if (aberta) abrirConversa(aberta, true);
+  // Troca os números visíveis (lista e topo) conforme o que essa pessoa atende
+  filtroLinha = ''; $$('[data-fl]').forEach((x) => x.classList.toggle('ativo', !x.dataset.fl));
+  carregarStatus(); desenharLista();
 }
 // Antes de assumir/responder: se há atendentes cadastrados, alguém precisa estar escolhido
 function conferirAtendente() {
@@ -1429,8 +1432,13 @@ function desenharLinhas(info) {
   }
   // Cabeçalho: os dois números
   const ok2 = l2 && l2.estado === 'conectado';
+  // Cabeçalho: só o(s) número(s) que o atendente atende
+  const minhasL = atendenteAtual ? permissaoDe(atendenteAtual) : ['1', '2'];
   if (l2 && $('#status-txt').textContent.startsWith('WhatsApp')) {
-    $('#status-txt').innerHTML = `${esc(nomeLinha(l1) || $('#status-txt').textContent)} <span class="sep">|</span> <span class="ponto ${l2.estado}" style="display:inline-block"></span> ${esc(ok2 ? nomeLinha(l2) : NOMES[l2.estado] || l2.estado)}`;
+    const p1 = `${esc(nomeLinha(l1) || $('#status-txt').textContent)}`;
+    const p2 = `<span class="ponto ${l2.estado}" style="display:inline-block"></span> ${esc(ok2 ? nomeLinha(l2) : NOMES[l2.estado] || l2.estado)}`;
+    $('#status-txt').innerHTML = minhasL.length === 1 ? (minhasL[0] === '2' ? `${esc(ok2 ? `WhatsApp ${fone(l2.numero)}` : NOMES[l2.estado] || l2.estado)}` : `WhatsApp ${esc(fone(l1.numero))}`) : `${p1} <span class="sep">|</span> ${p2}`;
+    if (minhasL.length === 1 && minhasL[0] === '2') $('#ponto').className = `ponto ${l2.estado}`;
   }
   $('#filtro-linha').hidden = !l2;
   if (!l2 && filtroLinha) { filtroLinha = ''; $$('[data-fl]').forEach((x) => x.classList.toggle('ativo', !x.dataset.fl)); }
@@ -2579,14 +2587,17 @@ function desenharEtiquetasCfg(lista) {
 }
 function desenharAtendentesCfg(lista) {
   const temSenha = (n) => (sessao.comSenha || []).some((x) => x.toLowerCase() === String(n).trim().toLowerCase());
-  const dois = infoLinhas && infoLinhas.linhas.some((l) => l.id === '2');
+  // Por qual número cada atendente atende (aparece sempre; com um número só conectado, vale quando ligar o segundo)
+  const dois = true;
   const selNumeros = (n) => {
-    if (!dois || !n) return '';
+    if (!n) return '';
     const atual = permissaoDe(n);
-    const l1 = infoLinhas.linhas.find((l) => l.id === '1'), l2 = infoLinhas.linhas.find((l) => l.id === '2');
-    return `<select class="campo" data-perm="${esc(n)}" title="Por qual número ${esc(n)} atende" style="min-width:150px"><option value="1,2"${atual.length === 2 ? ' selected' : ''}>Os dois números</option><option value="1"${atual.join() === '1' ? ' selected' : ''}>Só ${esc(nomeLinha(l1))}</option><option value="2"${atual.join() === '2' ? ' selected' : ''}>Só ${esc(nomeLinha(l2))}</option></select>`;
+    const ls = (infoLinhas && infoLinhas.linhas) || [];
+    const l1 = ls.find((l) => l.id === '1') || { id: '1' }, l2 = ls.find((l) => l.id === '2');
+    const nome2 = l2 ? nomeLinha(l2) : 'Linha 2 (não conectada)';
+    return `<select class="campo" data-perm="${esc(n)}" title="Por qual número ${esc(n)} atende" style="min-width:170px"><option value="1,2"${atual.length === 2 ? ' selected' : ''}>Todos os números</option><option value="1"${atual.join() === '1' ? ' selected' : ''}>Só ${esc(nomeLinha(l1))}</option><option value="2"${atual.join() === '2' ? ' selected' : ''}>Só ${esc(nome2)}</option></select>`;
   };
-  $('#lista-atendentes').innerHTML = (lista.length ? '' : '<p class="msg" style="margin-top:0">Cadastre aqui quem atende pelo painel (ex.: você e o Neto).</p>') + (dois && lista.length ? '<p class="msg" style="margin:0 0 8px">Escolha por qual número cada atendente atende: ele só vê e responde as conversas desse número.</p>' : '') + lista.map((n) => `<div class="linha-edit etq-edit" style="grid-template-columns:1fr ${dois && n ? 'auto ' : ''}auto auto"><input class="campo" data-at value="${esc(n)}" placeholder="Nome do atendente">${selNumeros(n)}<button class="botao${temSenha(n) ? '' : ' primario'}" data-senha="${esc(n)}" ${n ? '' : 'disabled'} title="${temSenha(n) ? 'Trocar ou remover a senha' : 'Criar a senha de login'}">${ic('cadeado')}${temSenha(n) ? 'Trocar senha' : 'Criar senha'}</button><button class="botao icone perigo" data-tirar title="Tirar">${ic('x')}</button></div>`).join('') +
+  $('#lista-atendentes').innerHTML = (lista.length ? '' : '<p class="msg" style="margin-top:0">Cadastre aqui quem atende pelo painel (ex.: você e o Neto).</p>') + (lista.length ? '<p class="msg" style="margin:0 0 8px">Escolha por qual número cada atendente atende: ele só vê e responde as conversas desse número. Salve o atendente novo antes de escolher.</p>' : '') + lista.map((n) => `<div class="linha-edit etq-edit" style="grid-template-columns:1fr ${n ? 'auto ' : ''}auto auto"><input class="campo" data-at value="${esc(n)}" placeholder="Nome do atendente">${selNumeros(n)}<button class="botao${temSenha(n) ? '' : ' primario'}" data-senha="${esc(n)}" ${n ? '' : 'disabled'} title="${temSenha(n) ? 'Trocar ou remover a senha' : 'Criar a senha de login'}">${ic('cadeado')}${temSenha(n) ? 'Trocar senha' : 'Criar senha'}</button><button class="botao icone perigo" data-tirar title="Tirar">${ic('x')}</button></div>`).join('') +
     `<div class="aviso-login ${sessao.login ? 'ok' : ''}">${ic(sessao.login ? 'cadeado' : 'info')}<span>${sessao.login ? `<b>Login ligado.</b> Só entra no painel quem tem senha (${(sessao.comSenha || []).map(esc).join(', ')}). O nome de quem entrou vai em tudo que for feito.` : '<b>Login desligado.</b> Ao criar a primeira senha, o painel passa a pedir usuário e senha para entrar. Salve os atendentes antes de criar as senhas.'}</span></div>`;
   $$('#lista-atendentes [data-senha]').forEach((b) => b.addEventListener('click', () => definirSenhaAtendente(b.dataset.senha)));
   $$('#lista-atendentes [data-perm]').forEach((sel) => sel.addEventListener('change', async () => {
