@@ -583,8 +583,8 @@
   .saz-selo { display: none; margin-top: 3px; font-size: 11px; font-weight: 700; color: #fff; background: linear-gradient(90deg, var(--saz-1), var(--saz-2)); padding: 1px 8px; border-radius: 99px; width: max-content; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   :root[data-saz] .saz-selo { display: block; }
   body.recolhido .saz-selo { display: none !important; }
-  :root[data-saz] aside.menu { position: relative; }
-  :root[data-saz] aside.menu::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, var(--saz-1), var(--saz-2), var(--saz-1)); z-index: 2; }
+  /* Faixinha da data no topo do menu (sem mudar a posição do menu: no celular ele é uma gaveta fixa) */
+  :root[data-saz] aside.menu { background-image: linear-gradient(90deg, var(--saz-1), var(--saz-2), var(--saz-1)); background-repeat: no-repeat; background-size: 100% 3px; background-position: top; }
   /* Natal: neve leve */
   :root[data-saz="natal"] .faixa-marca::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .55; background-image:
       radial-gradient(2px 2px at 20px 30px, #fff 50%, transparent 51%), radial-gradient(2px 2px at 80px 70px, #fff 50%, transparent 51%),
