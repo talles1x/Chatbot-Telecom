@@ -46,6 +46,15 @@
   :root[data-saz="anonovo"] .neve { background-image: radial-gradient(3px 3px at 30px 40px, #FFE27A 50%, transparent 51%), radial-gradient(2px 2px at 140px 120px, #fff 50%, transparent 51%), radial-gradient(3px 3px at 260px 70px, #FFE27A 50%, transparent 51%); animation: brilho 3s ease-in-out infinite alternate; }
   :root[data-saz="saojoao"] .lado::before, :root[data-saz="carnaval"] .lado::before { height: 22px;
       background: linear-gradient(135deg, var(--saz-3) 25%, transparent 25%) -11px 0 / 22px 22px, linear-gradient(225deg, var(--saz-2) 25%, transparent 25%) -11px 0 / 22px 22px; }
+  /* Lado do formulário também no tema: brilho das cores da data, neve/brilhos leves e botão nas cores */
+  :root[data-saz] .form-lado { position: relative; overflow: hidden;
+    background: radial-gradient(circle at 100% 0, color-mix(in srgb, var(--saz-1) 20%, transparent), transparent 45%),
+                radial-gradient(circle at 0 100%, color-mix(in srgb, var(--saz-2) 16%, transparent), transparent 45%), var(--fundo); }
+  :root[data-saz] .form-lado form { position: relative; z-index: 1; }
+  :root[data-saz] .form-lado .neve { opacity: .35; }
+  :root[data-saz] button#entrar { background: linear-gradient(90deg, var(--saz-1), var(--saz-2)); text-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  :root[data-saz] input:focus { border-color: var(--saz-1); box-shadow: 0 0 0 3px color-mix(in srgb, var(--saz-1) 25%, transparent); }
+  :root[data-saz] form h2::after { content: var(--saz-emoji); margin-left: 10px; font-size: 22px; }
   @keyframes neve { to { background-position: 0 200px; } }
   @keyframes brilho { from { opacity: .3; } to { opacity: .8; } }
   @media (prefers-reduced-motion: reduce) { .neve { animation: none !important; } }
@@ -64,6 +73,7 @@
     </div>
   </div>
   <div class="form-lado">
+    <div class="neve" aria-hidden="true"></div>
     <form id="form" autocomplete="on">
       <h2>Entrar</h2>
       <p class="sub">Use o seu nome de atendente e a sua senha.</p>
@@ -139,6 +149,7 @@
     const r = document.documentElement;
     r.dataset.saz = temaDaEpoca();
     t.cores.forEach((c, i) => r.style.setProperty(`--saz-${i + 1}`, c));
+    r.style.setProperty('--saz-emoji', JSON.stringify(t.deco));
     document.getElementById('saz-deco').textContent = t.deco;
     const m = document.getElementById('saz-msg'); m.textContent = t.msg; m.hidden = false;
   })();
