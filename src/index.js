@@ -51,9 +51,9 @@ const vivoEm = estado.ler('vivoEm', 0);
 const LIGADO_EM = reinicio && vivoEm && AGORA - vivoEm < 6 * 3600 ? vivoEm : AGORA;
 if (!reinicio) {
   // Ligado por você: começa as conversas do zero, menos as pesquisas de satisfação ainda esperando nota
-  // (senão a nota que o cliente manda depois do reinício abria um atendimento novo)
+  // (até 1 hora; senão a nota que o cliente manda depois do reinício abria um atendimento novo)
   const manter = Object.fromEntries(Object.entries(estado.ler('sessoes', {}))
-    .filter(([, ss]) => ss && ['pesquisa', 'pesquisa_coment'].includes(ss.etapa) && Date.now() - (ss.pesquisaEm || 0) < 6 * 3600000));
+    .filter(([, ss]) => ss && ['pesquisa', 'pesquisa_coment'].includes(ss.etapa) && Date.now() - (ss.pesquisaEm || 0) < 3600000));
   estado.gravar('sessoes', manter);
   // Modo teste: ao ligar, tira a pausa das conversas de teste (senão o bot fica calado com você)
   if (cfg.testeNumeros.length) {

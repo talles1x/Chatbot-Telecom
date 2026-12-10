@@ -571,8 +571,8 @@ function criarFluxo({
     // Número da equipe: menu próprio (fechar caixa, pré-cadastro, atendente), nunca o de cliente
     if (await ehEquipe(chatId)) return receberEquipe(chatId, s && !expirou ? s : null, texto, { naoTexto, audioFalhou });
 
-    // Pesquisa de satisfação depois do atendimento (vale por algumas horas, mais que a sessão normal)
-    if (s && (s.etapa === 'pesquisa' || s.etapa === 'pesquisa_coment') && Date.now() - (s.pesquisaEm || 0) < 6 * 3600000) {
+    // Pesquisa de satisfação depois do atendimento: espera a nota por 1 hora
+    if (s && (s.etapa === 'pesquisa' || s.etapa === 'pesquisa_coment') && Date.now() - (s.pesquisaEm || 0) < 3600000) {
       const r = await etapaPesquisa(chatId, s, texto, { naoTexto, audioFalhou });
       if (r !== 'nao_era_nota') return;
       sessoes.delete(chatId); // não respondeu a pesquisa: segue como conversa normal
