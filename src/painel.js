@@ -503,7 +503,21 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
       // "Computador do bot": aberto por localhost ou pelo endereço de rede do próprio PC (o IP de origem é dele mesmo;
       // não dá para falsificar o IP de origem numa conexão TCP). O login continua valendo normalmente.
       const noPc = local || enderecos.ips.includes(ip);
-      if (!noPc && ['POST /api/senha', 'POST /api/config', 'GET /api/config', 'POST /api/reiniciar', 'GET /api/acesso-remoto', 'POST /api/acesso-remoto', 'POST /api/whatsapp'].includes(rota)) return responder(res, 403, { erro: 'isso só pode ser feito no computador do bot' });
+      // Administrador: com papéis definidos (Configurações › Atendentes), vale o papel de quem entrou, de qualquer
+      // computador. Sem nenhum administrador definido, continua como antes: só no computador do bot.
+      const ehAdmin = eu && login.temAdmin() ? login.papel(eu) === 'admin' : noPc;
+      if (!ehAdmin && ['POST /api/senha', 'POST /api/config', 'GET /api/config', 'POST /api/reiniciar', 'GET /api/acesso-remoto', 'POST /api/acesso-remoto', 'POST /api/whatsapp', 'POST /api/papel'].includes(rota)) {
+        return responder(res, 403, { erro: login.temAdmin() ? 'só administradores podem fazer isso' : 'isso só pode ser feito no computador do bot' });
+      }
+      if (rota === 'POST /api/papel') {
+        const { nome, papel } = await corpo(req);
+        // Quem está mudando não pode tirar o próprio acesso de administrador
+        const futuro = { ...login.listaPapeis(), [login.chave(nome)]: papel };
+        if (eu && Object.values(futuro).includes('admin') && futuro[login.chave(eu)] !== 'admin') return responder(res, 400, { erro: 'marque você mesmo como administrador antes, para não perder o acesso' });
+        try { login.definirPapel(nome, papel); } catch (e) { return responder(res, 400, { erro: e.message }); }
+        registrar(`[painel] ${eu || 'computador do bot'} definiu ${String(nome).trim()} como ${papel === 'admin' ? 'administrador' : 'atendente'}`);
+        return responder(res, 200, { ok: true, papeis: login.listaPapeis() });
+      }
       // Segundo WhatsApp: ligar (mostra o QR no painel), desligar, desconectar de vez e dar nome às linhas
       if (rota === 'POST /api/whatsapp') {
         if (!linhas) return responder(res, 400, { erro: 'indisponível' });
@@ -537,7 +551,7 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         const firewall = await atualizarFirewall();
         return responder(res, 200, { ok: true, firewall, liberados: ipsLib.itens() });
       }
-      if (rota === 'GET /api/eu') return responder(res, 200, { login: login.ativo(), nome: eu || '', comSenha: login.comSenha() });
+      if (rota === 'GET /api/eu') return responder(res, 200, { login: login.ativo(), nome: eu || '', comSenha: login.comSenha(), admin: ehAdmin, papel: eu ? login.papel(eu) : '', papeis: ehAdmin ? login.listaPapeis() : {} });
       if (rota === 'POST /api/senha') {
         const { nome, senha } = await corpo(req);
         if (!atendimento.atendentes().some((a) => a.toLowerCase() === String(nome || '').trim().toLowerCase())) return responder(res, 400, { erro: 'cadastre o atendente antes de criar a senha' });

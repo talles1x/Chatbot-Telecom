@@ -1311,6 +1311,10 @@ async function carregarSessao() {
   sessao = await api('/api/eu').catch(() => sessao);
   if (sessao.nome) atendenteAtual = sessao.nome;
   desenharQuem();
+  // Atendente (não administrador): sem Configurações e sem a tela do WhatsApp
+  const admin = sessao.admin !== false;
+  $$('#nav [data-aba="config"], #nav [data-aba="zap"]').forEach((b) => (b.hidden = !admin));
+  if (!admin && ['config', 'zap'].includes(abaAtual)) abrirAba('inicio');
 }
 async function sairDoPainel() {
   await api('/api/sair', {}).catch(() => {});
@@ -2635,6 +2639,13 @@ function desenharAtendentesCfg(lista) {
   const temSenha = (n) => (sessao.comSenha || []).some((x) => x.toLowerCase() === String(n).trim().toLowerCase());
   // Por qual número cada atendente atende (aparece sempre; com um número só conectado, vale quando ligar o segundo)
   const dois = true;
+  const chaveP = (n) => String(n || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const temAdm = Object.values(sessao.papeis || {}).includes('admin');
+  const selPapel = (n) => {
+    if (!n) return '';
+    const p = (sessao.papeis || {})[chaveP(n)] || (temAdm ? 'atendente' : '');
+    return `<select class="campo" data-papel="${esc(n)}" title="O que ${esc(n)} pode fazer no painel" style="min-width:150px"><option value="" disabled${p ? '' : ' selected'}>Papel…</option><option value="admin"${p === 'admin' ? ' selected' : ''}>Administrador</option><option value="atendente"${p === 'atendente' ? ' selected' : ''}>Atendente</option></select>`;
+  };
   const selNumeros = (n) => {
     if (!n) return '';
     const atual = permissaoDe(n);
@@ -2643,9 +2654,17 @@ function desenharAtendentesCfg(lista) {
     const nome2 = l2 ? nomeLinha(l2) : 'Linha 2 (não conectada)';
     return `<select class="campo" data-perm="${esc(n)}" title="Por qual número ${esc(n)} atende" style="min-width:170px"><option value="1,2"${atual.length === 2 ? ' selected' : ''}>Todos os números</option><option value="1"${atual.join() === '1' ? ' selected' : ''}>Só ${esc(nomeLinha(l1))}</option><option value="2"${atual.join() === '2' ? ' selected' : ''}>Só ${esc(nome2)}</option></select>`;
   };
-  $('#lista-atendentes').innerHTML = (lista.length ? '' : '<p class="msg" style="margin-top:0">Cadastre aqui quem atende pelo painel (ex.: você e o Neto).</p>') + (lista.length ? '<p class="msg" style="margin:0 0 8px">Escolha por qual número cada atendente atende: ele só vê e responde as conversas desse número. Salve o atendente novo antes de escolher.</p>' : '') + lista.map((n) => `<div class="linha-edit etq-edit" style="grid-template-columns:1fr ${n ? 'auto ' : ''}auto auto"><input class="campo" data-at value="${esc(n)}" placeholder="Nome do atendente">${selNumeros(n)}<button class="botao${temSenha(n) ? '' : ' primario'}" data-senha="${esc(n)}" ${n ? '' : 'disabled'} title="${temSenha(n) ? 'Trocar ou remover a senha' : 'Criar a senha de login'}">${ic('cadeado')}${temSenha(n) ? 'Trocar senha' : 'Criar senha'}</button><button class="botao icone perigo" data-tirar title="Tirar">${ic('x')}</button></div>`).join('') +
+  $('#lista-atendentes').innerHTML = (lista.length ? '' : '<p class="msg" style="margin-top:0">Cadastre aqui quem atende pelo painel (ex.: você e o Neto).</p>') + (lista.length ? '<p class="msg" style="margin:0 0 8px"><b>Administrador</b> mexe em tudo no painel (configurações, WhatsApp, senhas). <b>Atendente</b> só atende e passa conversas entre os números. Ao lado, por qual número cada um atende. Salve o atendente novo antes de escolher.</p>' : '') + lista.map((n) => `<div class="linha-edit etq-edit" style="grid-template-columns:1fr ${n ? 'auto auto ' : ''}auto auto"><input class="campo" data-at value="${esc(n)}" placeholder="Nome do atendente">${selPapel(n)}${selNumeros(n)}<button class="botao${temSenha(n) ? '' : ' primario'}" data-senha="${esc(n)}" ${n ? '' : 'disabled'} title="${temSenha(n) ? 'Trocar ou remover a senha' : 'Criar a senha de login'}">${ic('cadeado')}${temSenha(n) ? 'Trocar senha' : 'Criar senha'}</button><button class="botao icone perigo" data-tirar title="Tirar">${ic('x')}</button></div>`).join('') +
     `<div class="aviso-login ${sessao.login ? 'ok' : ''}">${ic(sessao.login ? 'cadeado' : 'info')}<span>${sessao.login ? `<b>Login ligado.</b> Só entra no painel quem tem senha (${(sessao.comSenha || []).map(esc).join(', ')}). O nome de quem entrou vai em tudo que for feito.` : '<b>Login desligado.</b> Ao criar a primeira senha, o painel passa a pedir usuário e senha para entrar. Salve os atendentes antes de criar as senhas.'}</span></div>`;
   $$('#lista-atendentes [data-senha]').forEach((b) => b.addEventListener('click', () => definirSenhaAtendente(b.dataset.senha)));
+  $$('#lista-atendentes [data-papel]').forEach((sel) => sel.addEventListener('change', async () => {
+    try {
+      const r = await api('/api/papel', { nome: sel.dataset.papel, papel: sel.value });
+      sessao.papeis = r.papeis;
+      toast(`${sel.dataset.papel} agora é ${sel.value === 'admin' ? 'administrador' : 'atendente'}.`, 'ok');
+      desenharAtendentesCfg((config.atendentes || []).slice());
+    } catch (e) { toast(e.message, 'erro'); desenharAtendentesCfg((config.atendentes || []).slice()); }
+  }));
   $$('#lista-atendentes [data-perm]').forEach((sel) => sel.addEventListener('change', async () => {
     try { const r = await api('/api/whatsapp', { acao: 'permissao', nome: sel.dataset.perm, linha: sel.value.split(',') }); desenharLinhas(r); toast(`Números de ${sel.dataset.perm} salvos.`, 'ok'); }
     catch (e) { toast(e.message, 'erro'); }

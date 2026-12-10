@@ -33,7 +33,7 @@ Para fechar de novo: `fechar-painel-na-rede.bat` e `PAINEL_REDE=false`.
 | Sessão | Cookie `HttpOnly`, `SameSite=Strict` e `Secure`. Vale só no IP em que foi feito o login, cai com 2h sem uso e no máximo em 12h. Trocar a senha derruba as sessões abertas. |
 | Excesso de pedidos (DDoS na rede) | Limite de pedidos por computador (`PAINEL_LIMITE`, padrão 600 por minuto). Quem insiste fica bloqueado por 10 min. Tempo máximo para conexões lentas, limite de conexões, de tamanho dos pedidos e de conexões ao vivo por computador. |
 | Ataques pelo navegador | Só aceita pedidos da própria página do painel (marca própria + origem conferida), cabeçalho Host conferido (contra DNS rebinding), cabeçalhos de proteção (CSP, sem iframes, sem envio de referência). |
-| Ações sensíveis | Criar/trocar senhas, ver e mudar as configurações do bot e reiniciar só no computador do bot. |
+| Ações sensíveis | Criar/trocar senhas, configurações, WhatsApp e acesso remoto: só **administradores** (Configurações › Atendentes). **Atendentes** só atendem e passam conversas entre os números. Sem nenhum administrador definido, essas ações ficam só no computador do bot. |
 | Registro | Logins, logins recusados e IPs bloqueados ficam no log. CPFs e números aparecem mascarados no log. |
 | Dados | Ficam só na pasta `dados/` do computador (nunca no GitHub), com cópia diária em `backups/`. |
 

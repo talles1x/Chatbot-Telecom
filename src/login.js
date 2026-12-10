@@ -14,7 +14,7 @@ const chave = (nome) => String(nome || '').trim().toLowerCase().normalize('NFD')
 const hashToken = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 
 function criarLogin({ senhaForte = () => false } = {}) {
-  let dados = { usuarios: {}, sessoes: {} };
+  let dados = { usuarios: {}, sessoes: {}, papeis: {} };
   try { if (fs.existsSync(ARQ)) dados = { ...dados, ...JSON.parse(fs.readFileSync(ARQ, 'utf-8')) }; } catch {}
   const salvar = () => {
     try {
@@ -89,7 +89,20 @@ function criarLogin({ senhaForte = () => false } = {}) {
     salvar();
   }
 
-  return { ativo, comSenha, definirSenha, entrar, quem, sair };
+  // Papel de cada pessoa: "admin" (mexe em tudo no painel) ou "atendente" (atende e passa conversas)
+  const papeis = () => dados.papeis || (dados.papeis = {});
+  const temAdmin = () => Object.values(papeis()).includes('admin');
+  const papel = (nome) => papeis()[chave(nome)] || (temAdmin() ? 'atendente' : '');
+  function definirPapel(nome, p) {
+    const k = chave(nome);
+    if (!k) throw new Error('escolha o atendente');
+    if (!['admin', 'atendente'].includes(p)) throw new Error('papel inválido');
+    papeis()[k] = p;
+    salvar();
+  }
+  const listaPapeis = () => ({ ...papeis() });
+
+  return { ativo, comSenha, definirSenha, entrar, quem, sair, papel, temAdmin, definirPapel, listaPapeis, chave };
 }
 
 module.exports = { criarLogin };
