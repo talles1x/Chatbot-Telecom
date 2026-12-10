@@ -1620,6 +1620,10 @@ async function passarNumero(c) {
 let filtroLinha = '';
 function fecharConversaAberta() {
   aberta = null;
+  // Fecha também os dados do cliente (ficha do SGP, faturas, etiquetas e notas) do painel da direita
+  const lado = $('#lado');
+  if (lado) { lado.innerHTML = ''; lado.dataset.id = ''; lado.classList.remove('mostrar'); }
+  conversaAtual = null;
   document.body.classList.remove('tem-conversa');
   $('#conversa').innerHTML = `<div class="vazio" style="margin:auto"><div class="ico-grande">${ic('chat')}</div><b>Escolha uma conversa</b><span>Quem está esperando um atendente aparece na aba <b>Fila</b>.</span></div>`;
 }
