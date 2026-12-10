@@ -186,7 +186,19 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
   criarCliente('1');
   if (config.linha2) createLinha2();
 
-  return { zap, definirPermissao, linhasDe, pode, reconectar1: () => principal().initialize(), ligarLinha2, desligarLinha2, nomear, info, etiqueta, meus, linhaDo: (id) => linhaDo(id).id };
+  // Passa a conversa para a outra linha: daqui em diante a resposta sai por ela
+  function transferir(chatId, destino) {
+    const l = linhas.get(String(destino));
+    if (!l) throw new Error('esse número não está ligado');
+    if (l.id !== '1' && l.estado !== 'conectado') throw new Error('esse número não está conectado agora');
+    lembrar(chatId, l.id);
+    estado.gravar('linhaDoChat', Object.fromEntries(doChat));
+    return { id: l.id, numero: numeroDe(l), nome: config[`nome${l.id}`] || '' };
+  }
+  const clientDaLinha = (id) => { const l = linhas.get(String(id)); return l ? l.client : null; };
+  const dadosLinha = (id) => { const l = linhas.get(String(id)); return l ? { id: l.id, numero: numeroDe(l), nome: config[`nome${l.id}`] || '', conectada: l.id === '1' || l.estado === 'conectado' } : null; };
+
+  return { zap, transferir, clientDaLinha, dadosLinha, definirPermissao, linhasDe, pode, reconectar1: () => principal().initialize(), ligarLinha2, desligarLinha2, nomear, info, etiqueta, meus, linhaDo: (id) => linhaDo(id).id };
 }
 
 module.exports = { criarLinhas };

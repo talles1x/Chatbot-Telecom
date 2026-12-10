@@ -1456,6 +1456,24 @@ $('#linha2-esquecer').addEventListener('click', async () => {
   if (await confirmar('Desconectar este número?', 'O número sai dos aparelhos conectados. Para usar de novo, vai precisar ler o QR code.', { botao: 'Desconectar' })) acaoWhatsapp({ acao: 'esquecer' }, 'Número desconectado.');
 });
 $$('[data-nomear]').forEach((b) => b.addEventListener('click', () => acaoWhatsapp({ acao: 'nomear', linha: b.dataset.nomear, nome: $(`#linha${b.dataset.nomear}-nome`).value }, 'Nome salvo.')));
+// Outra linha conectada para onde dá para passar a conversa
+function outraLinha(c) {
+  if (!c.linha || !infoLinhas) return null;
+  const o = infoLinhas.linhas.find((l) => l.id !== c.linha.id);
+  return o && (o.id === '1' || o.estado === 'conectado') ? o : null;
+}
+async function passarNumero(c) {
+  const destino = outraLinha(c);
+  if (!destino || !conferirAtendente()) return;
+  const ok = await confirmar(`Passar para ${nomeLinha(destino)}?`, `O cliente recebe um aviso pelo número atual e uma mensagem pelo ${nomeLinha(destino)}${destino.numero && destino.nome ? ` · ${fone(destino.numero)}` : ''}. Daqui em diante a conversa (bot e atendentes) continua por esse número.`, { botao: 'Passar conversa' });
+  if (!ok) return;
+  try {
+    const r = await api('/api/transferir-numero', { id: c.id, para: destino.id, atendente: atendenteAtual });
+    toast(`Conversa passada para ${nomeLinha(destino)}.`, 'ok');
+    await carregarConversas();
+    abrirConversa(r.id || c.id, true);
+  } catch (e) { toast(e.message, 'erro'); }
+}
 let filtroLinha = '';
 $$('[data-fl]').forEach((b) => b.addEventListener('click', () => {
   filtroLinha = b.dataset.fl;
@@ -1693,6 +1711,7 @@ async function abrirConversa(id, manter) {
       <div class="quem"><b><span class="nome-cab">${esc(nome)}</span>${tagLinha(c.linha)}${situacao}</b><span>${esc(fone(c.numero))}${t ? ` · Protocolo ${t.protocolo} · há ${duracao(Date.now() - t.abertoEm)}` : ''}${t && t.atendente ? ` · <span class="por-quem">com ${esc(t.atendente)}</span>` : ''}</span>${t && t.motivo ? `<span style="display:block">Motivo: ${esc(t.motivo)}</span>` : ''}</div>
       <div class="acoes">
         ${c.numero ? `<div class="ligar-menu"><button class="botao icone" id="ligar" title="Ligar para o cliente">${ic('telefone')}${(c.chamadas || []).some((x) => !x.retornadaEm) ? '<i class="ponto-ligacao"></i>' : ''}</button></div>` : ''}
+        ${outraLinha(c) ? `<button class="botao icone" id="passar-numero" title="Passar esta conversa para ${esc(nomeLinha(outraLinha(c)))}">${ic('encaminhar')}</button>` : ''}
         ${!t || t.status === 'aguardando' ? `<button class="botao primario" id="assumir">${ic('usuario')}Assumir</button>` : ''}
         ${t || c.pausado ? `<button class="botao" id="abrir-encerrar">${ic('check')}Encerrar</button>` : ''}
         <button class="botao icone" id="ver-lado" title="Ficha, etiquetas e notas">${ic('info')}</button>
@@ -1765,6 +1784,7 @@ async function abrirConversa(id, manter) {
     abrirConversa(id, true); carregarConversas();
   }));
   $('#ver-lado').addEventListener('click', () => $('#lado').classList.toggle('mostrar'));
+  if ($('#passar-numero')) $('#passar-numero').addEventListener('click', () => passarNumero(c));
   if (matchMedia('(max-width: 760px)').matches) {
     $('#voltar').style.display = '';
     $('#voltar').addEventListener('click', () => { document.body.classList.remove('tem-conversa'); aberta = null; desenharLista(); });

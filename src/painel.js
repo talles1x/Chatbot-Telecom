@@ -620,6 +620,43 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         atendimento.retornarChamadas(id, atendente ? String(atendente).trim() : '');
         return responder(res, 200, { ok: true });
       }
+      // Passar a conversa para o outro WhatsApp da empresa (ex.: do Financeiro para o Suporte)
+      if (rota === 'POST /api/transferir-numero') {
+        if (!linhas) return responder(res, 400, { erro: 'indisponível' });
+        const { id, para, avisar = true, atendente } = await corpoDe(req);
+        if (!id || !['1', '2'].includes(String(para))) return responder(res, 400, { erro: 'faltou a conversa ou o número' });
+        if (eu && !linhas.pode(eu, id)) return responder(res, 403, { erro: 'você não atende esse número' });
+        const de = linhas.dadosLinha(linhas.linhaDo(id));
+        const destino = linhas.dadosLinha(para);
+        if (!destino || !destino.conectada) return responder(res, 400, { erro: 'esse número não está conectado agora' });
+        if (de && de.id === destino.id) return responder(res, 400, { erro: 'a conversa já está nesse número' });
+        const foneBR = (n) => { const d = String(n || '').replace(/\D/g, '').replace(/^55/, ''); return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : d; };
+        const numeroCliente = await Promise.resolve(numeroDeChat(id)).catch(() => '');
+        // 1) Pelo número antigo: avisa o cliente de onde vai continuar
+        if (avisar && de) {
+          await linhas.clientDaLinha(de.id).sendMessage(id, `Vou passar o seu atendimento para o nosso outro WhatsApp: *${foneBR(destino.numero)}*${destino.nome ? ` (${destino.nome})` : ''}. Já vamos te chamar por lá! 😊`).catch((e) => registrar(`[painel] aviso de transferência não saiu: ${e.message}`));
+        }
+        // 2) Muda a linha da conversa e chama o cliente pelo número novo
+        linhas.transferir(id, destino.id);
+        let destinoId = id;
+        const cli = linhas.clientDaLinha(destino.id);
+        const oi = `Olá! Aqui é ${cfg.empresa ? `a ${cfg.empresa}` : 'a equipe'}${destino.nome ? ` · ${destino.nome}` : ''}. Vamos continuar o seu atendimento por aqui. 😊`;
+        try {
+          await cli.sendMessage(id, oi);
+        } catch (e) {
+          // Conversa @lid que esse número ainda não tem: chama pelo número de telefone
+          const n = String(numeroCliente || '').replace(/\D/g, '');
+          if (!n) return responder(res, 500, { erro: `não consegui chamar o cliente pelo outro número: ${e.message}` });
+          destinoId = `${n}@c.us`;
+          linhas.transferir(destinoId, destino.id);
+          await cli.sendMessage(destinoId, oi);
+        }
+        atendimento.anotar(destinoId, `Conversa passada do ${de ? (de.nome || foneBR(de.numero)) : 'outro número'} para o ${destino.nome || foneBR(destino.numero)}${atendente ? ` por ${String(atendente).trim()}` : ''}.`, atendente ? String(atendente).trim() : '');
+        registrar(`[painel] ${atendente ? String(atendente).trim() : 'atendente'} passou uma conversa para a linha ${destino.id}`);
+        emitir('mensagem', { chat: id });
+        if (destinoId !== id) emitir('mensagem', { chat: destinoId });
+        return responder(res, 200, { ok: true, id: destinoId, linha: linhas.etiqueta(destinoId) });
+      }
       if (rota === 'POST /api/pausar' || rota === 'POST /api/assumir') {
         const { id, atendente } = await corpoDe(req);
         if (linhas && eu && !linhas.pode(eu, id)) return responder(res, 403, { erro: 'você não atende esse número' });
