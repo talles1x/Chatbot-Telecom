@@ -1594,6 +1594,7 @@ async function carregarSessao() {
   $$('#nav [data-aba]').forEach((b) => { if (SO_ADMIN.includes(b.dataset.aba)) b.hidden = !admin; });
   if ($('#bloco-semana')) $('#bloco-semana').hidden = !admin;
   if (!admin && SO_ADMIN.includes(abaAtual)) abrirAba('inicio');
+  if (abaAtual === 'inicio' && $('#ola')) { const t = $('#ola').textContent; const q = String(sessao.nome || atendenteAtual || '').trim(); if (q && !t.includes(',')) $('#ola').textContent = t.replace(/!.*$/, `, ${q.split(/\s+/)[0].replace(/^./, (x) => x.toUpperCase())}! Bem-vindo`); }
 }
 async function sairDoPainel() {
   await api('/api/sair', {}).catch(() => {});
@@ -1831,7 +1832,10 @@ function filtrarLinha(lista) {
 // ================= Visão geral =================
 async function carregarInicio() {
   const h = new Date().getHours();
-  $('#ola').textContent = h < 12 ? 'Bom dia!' : h < 18 ? 'Boa tarde!' : 'Boa noite!';
+  // Saudação com o nome de quem está logado (ou do atendente escolhido, sem login)
+  const quem = String((sessao && sessao.nome) || atendenteAtual || '').trim();
+  const nomeOla = quem ? quem.split(/\s+/)[0].replace(/^./, (x) => x.toUpperCase()) : '';
+  $('#ola').textContent = `${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}${nomeOla ? `, ${nomeOla}` : ''}! Bem-vindo`;
   $('#hoje-txt').textContent = `${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })} · resumo do atendimento`;
   const [dia, fila, rel] = await Promise.all([api('/api/dia').catch(() => null), api('/api/fila').catch(() => []), api('/api/relatorio?dias=7').catch(() => null)]);
   const m = (k) => ((dia && dia.metricas.find((x) => x.chave === k)) || {}).valor || 0;
