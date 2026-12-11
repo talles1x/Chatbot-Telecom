@@ -238,10 +238,16 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
     return n.length === 8 && linhas.meus().some((m) => String(m).replace(/\D/g, '').slice(-8) === n);
   };
   // Marca a conversa como lida no WhatsApp (tira o alerta de mensagem nova)
+  // O painel também guarda até quando a conversa foi lida: mesmo se o WhatsApp demorar a atualizar, o alerta não volta
+  const lidaAte = new Map(Object.entries(estado.ler('painelLidaAte', {}) || {}));
   async function marcarLida(id) {
-    try { const chat = await client.getChatById(id); if (chat && chat.sendSeen) await chat.sendSeen(); else await client.sendSeen(id); }
+    lidaAte.set(id, Math.floor(Date.now() / 1000));
+    if (lidaAte.size > 2000) lidaAte.delete(lidaAte.keys().next().value);
+    estado.gravar('painelLidaAte', Object.fromEntries(lidaAte));
+    try { if (client.marcarLida) await client.marcarLida(id); else await client.sendSeen(id); }
     catch (e) { registrar(`[painel] não marquei como lida: ${e.message}`); }
   }
+  const jaLida = (c) => (lidaAte.get(c.id._serialized) || 0) >= (c.timestamp || 0);
   // ---------- Conversas ----------
   async function listarConversas() {
     const chats = await client.getChats();
@@ -271,8 +277,8 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         ultima: previa(ultima),
         deMim: Boolean(ultima.fromMe),
         hora: c.timestamp || 0,
-        naoLidas: Math.max(0, c.unreadCount || 0), // o WhatsApp usa -1 para "marcada como não lida"
-        marcadaNaoLida: (c.unreadCount || 0) < 0,
+        naoLidas: jaLida(c) ? 0 : Math.max(0, c.unreadCount || 0), // o WhatsApp usa -1 para "marcada como não lida"
+        marcadaNaoLida: !jaLida(c) && (c.unreadCount || 0) < 0,
         equipe: ehEquipe(id) || Boolean(papelDe(numero)) || outroEscritorio(numero),
         papel: papelDe(numero) || (outroEscritorio(numero) ? { papel: 'Escritório', nome: '', prioridade: 2 } : undefined),
         nomeSgp: atendimento.nomeSgp(id),

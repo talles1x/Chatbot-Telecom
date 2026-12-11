@@ -208,6 +208,16 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
     sendMessage(chatId, ...r) { return clientDo(chatId).sendMessage(chatId, ...r); },
     getChatById(chatId) { return clientDo(chatId).getChatById(chatId); },
     sendSeen(chatId) { return clientDo(chatId).sendSeen(chatId); },
+    // Marca como lida em todo número conectado que tenha essa conversa com mensagem não lida
+    async marcarLida(chatId) {
+      let feitas = 0;
+      for (const l of prontas()) {
+        const chat = await l.client.getChatById(chatId).catch(() => null);
+        if (!chat || !chat.unreadCount) continue;
+        if (await l.client.sendSeen(chatId).catch(() => false)) feitas++;
+      }
+      return feitas;
+    },
     markChatUnread(chatId) { return clientDo(chatId).markChatUnread(chatId); },
     getProfilePicUrl(chatId) { return clientDo(chatId).getProfilePicUrl(chatId); },
     async getMessageById(msgId) {
