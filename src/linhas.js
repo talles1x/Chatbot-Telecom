@@ -32,6 +32,19 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
     gravar = setTimeout(() => estado.gravar('linhaDoChat', Object.fromEntries(doChat)), 3000);
   };
 
+  // Conversas que são o outro WhatsApp da própria empresa (o @lid nem sempre revela o número):
+  // quando uma linha manda mensagem e a outra recebe a mesma mensagem, quem mandou é o outro escritório
+  const outrosEscritorios = new Set(estado.ler('chatsOutroEscritorio', []) || []);
+  const enviadasPor = new Map(); // id da mensagem -> linha que mandou (últimas 300)
+  const marcarOutro = (chatId) => {
+    if (!chatId || outrosEscritorios.has(chatId)) return;
+    outrosEscritorios.add(chatId);
+    estado.gravar('chatsOutroEscritorio', [...outrosEscritorios]);
+    registrar(`[whatsapp] conversa ${chatId} reconhecida como o outro número da empresa (equipe)`);
+  };
+  const idCurto = (m) => (m && m.id && m.id.id) || '';
+  const ehOutroEscritorio = (chatId) => outrosEscritorios.has(String(chatId || ''));
+
   function ligarOuvinte(l, evento, fn) {
     if (EVENTOS_CONEXAO.has(evento) && l.id !== '1') return;
     l.client.on(evento, (...args) => {
@@ -48,8 +61,26 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
     });
     const l = { id, client, estado: 'iniciando', qr: '', desde: Date.now() };
     // Antes de tudo: anota por qual linha a conversa está
-    client.on('message', (m) => { if (!m.fromMe) lembrar(m.from, id); });
-    client.on('message_create', (m) => { if (m.fromMe && m.to) lembrar(m.to, id); });
+    client.on('message', (m) => {
+      if (m.fromMe) return;
+      lembrar(m.from, id);
+      const outra = enviadasPor.get(idCurto(m));
+      if (outra && outra !== id) marcarOutro(m.from);
+    });
+    client.on('message_create', (m) => {
+      if (!m.fromMe || !m.to) return;
+      lembrar(m.to, id);
+      if (idCurto(m)) { enviadasPor.set(idCurto(m), id); if (enviadasPor.size > 300) enviadasPor.delete(enviadasPor.keys().next().value); }
+    });
+    // Ao conectar: o próprio @lid desta linha, para a outra linha reconhecer a conversa
+    client.on('ready', async () => {
+      try {
+        const eu = client.info && client.info.wid && client.info.wid._serialized;
+        const [r] = eu && client.getContactLidAndPhone ? await client.getContactLidAndPhone([eu]) : [];
+        if (r && r.lid) l.lid = String(r.lid._serialized || r.lid);
+        if (l.lid) for (const outra of linhas.values()) if (outra !== l) marcarOutro(l.lid);
+      } catch { /* sem o lid: reconhece pela troca de mensagens */ }
+    });
     client.on('call', (c) => { if (c && c.from) lembrar(c.from, id); });
     if (id !== '1') {
       const mudar = (e, qr = '') => { l.estado = e; l.qr = qr; l.desde = Date.now(); aoMudar(info()); };
@@ -267,7 +298,7 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
   const clientDaLinha = (id) => { const l = linhas.get(String(id)); return l ? l.client : null; };
   const dadosLinha = (id) => { const l = linhas.get(String(id)); return l ? { id: l.id, numero: numeroDe(l), nome: config[`nome${l.id}`] || '', conectada: l.id === '1' || l.estado === 'conectado' } : null; };
 
-  return { zap, sair1, transferir, clientDaLinha, dadosLinha, definirPermissao, linhasDe, pode, reconectar1: () => principal().initialize(), ligarLinha2, desligarLinha2, nomear, info, etiqueta, meus, linhaDo: (id) => linhaDo(id).id };
+  return { zap, sair1, transferir, clientDaLinha, dadosLinha, definirPermissao, linhasDe, pode, reconectar1: () => principal().initialize(), ligarLinha2, desligarLinha2, nomear, info, etiqueta, meus, ehOutroEscritorio, linhaDo: (id) => linhaDo(id).id };
 }
 
 module.exports = { criarLinhas };

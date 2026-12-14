@@ -232,8 +232,10 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
   client.on('message', (m) => { if (!m.isStatus && !String(m.from || '').endsWith('@g.us')) emitir('mensagem', { chat: m.from, cliente: true, naFila: Boolean(atendimento.ticket(m.from)) }); });
 
   // Conversa com o outro WhatsApp da própria empresa (os dois escritórios): conta como equipe
-  const outroEscritorio = (numero) => {
-    if (!linhas || !numero) return false;
+  const outroEscritorio = (numero, id) => {
+    if (!linhas) return false;
+    if (id && linhas.ehOutroEscritorio && linhas.ehOutroEscritorio(id)) return true;
+    if (!numero) return false;
     const n = String(numero).replace(/\D/g, '').slice(-8);
     return n.length === 8 && linhas.meus().some((m) => String(m).replace(/\D/g, '').slice(-8) === n);
   };
@@ -279,8 +281,8 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         hora: c.timestamp || 0,
         naoLidas: jaLida(c) ? 0 : Math.max(0, c.unreadCount || 0), // o WhatsApp usa -1 para "marcada como não lida"
         marcadaNaoLida: !jaLida(c) && (c.unreadCount || 0) < 0,
-        equipe: ehEquipe(id) || Boolean(papelDe(numero)) || outroEscritorio(numero),
-        papel: papelDe(numero) || (outroEscritorio(numero) ? { papel: 'Escritório', nome: '', prioridade: 2 } : undefined),
+        equipe: ehEquipe(id) || Boolean(papelDe(numero)) || outroEscritorio(numero, id),
+        papel: papelDe(numero) || (outroEscritorio(numero, id) ? { papel: 'Escritório', nome: '', prioridade: 2 } : undefined),
         nomeSgp: atendimento.nomeSgp(id),
         pausado: fluxo.estaPausado(id),
         linha: linhas ? linhas.etiqueta(id) : null,
@@ -306,7 +308,7 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
       pausado: fluxo.estaPausado(id),
       linha: linhas ? linhas.etiqueta(id) : null,
       pausaAte: fluxo.estaPausado(id) ? estado.pausaAte(id) : null,
-      equipe: ehEquipe(id),
+      equipe: ehEquipe(id) || outroEscritorio('', id),
       nomeSgp: atendimento.nomeSgp(id),
       ticket: atendimento.ticket(id),
       etiquetas: atendimento.etiquetasDe(id),
