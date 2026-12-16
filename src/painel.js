@@ -119,6 +119,9 @@ function proximaFoto() {
     tarefa().finally(() => { fotosBuscando--; proximaFoto(); });
   }
 }
+const GIF_VAZIO = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+const midiasGuardadas = new Map(); // id da mensagem -> { tipo, dados }
+let bytesMidias = 0;
 function buscarFoto(client, chatId) {
   const salvo = fotos.get(chatId);
   if (salvo && salvo.promessa) return salvo.promessa;
@@ -196,8 +199,10 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
   const filaEnvio = new Map();
   // Info das linhas sem o QR code (vai para todos os painéis abertos; o QR só sai por /api/status no PC do bot)
   const semQr = (info, manter = false) => (manter || !info ? info : { ...info, linhas: info.linhas.map((l) => ({ ...l, qr: l.qr ? 'oculto' : l.qr })) });
+  const cacheConversas = new Map(); // mensagens de cada conversa já buscadas no WhatsApp: id -> { em, nome, numero, msgs }
   function emitir(tipo, dados) {
     if (tipo === 'linhas') dados = semQr(dados);
+    if (tipo === 'mensagem' && dados && dados.chat) esquecerConversa(dados.chat);
     const linha = `event: ${tipo}\ndata: ${JSON.stringify(dados)}\n\n`;
     for (const res of clientes) res.write(linha);
   }
@@ -298,13 +303,49 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
     const autor = m._data.quotedParticipant && (m._data.quotedParticipant._serialized || m._data.quotedParticipant);
     return { id: m._data.quotedStanzaID || '', corpo: previa(q) || TIPOS[q.type] || 'Mensagem', deMim: Boolean(autor && meus.includes(String(autor).split('@')[0])) };
   }
-  async function mensagensDe(id) {
-    const chat = await client.getChatById(id);
+  // Cache das mensagens de cada conversa: abrir de novo (ou atualizar sem nada novo) não pede tudo ao WhatsApp outra vez.
+  // Some quando chega, sai, muda de visto, é apagada ou editada uma mensagem da conversa, ou depois de 2 minutos.
+  function esquecerConversa(id) { if (id) cacheConversas.delete(String(id)); }
+  for (const ev of ['message', 'message_create', 'message_ack', 'message_revoke_everyone', 'message_edit']) {
+    client.on(ev, (m) => { if (m) { esquecerConversa(m.from); esquecerConversa(m.to); } });
+  }
+  async function mensagensDoWhatsApp(id) {
+    const guardada = cacheConversas.get(id);
+    if (guardada && Date.now() - guardada.em < 120000) return guardada;
+    const inicio = Date.now();
+    const [chat, numero] = await Promise.all([client.getChatById(id), Promise.resolve(numeroDeChat(id)).catch(() => '')]);
     const msgs = await chat.fetchMessages({ limit: 50 });
+    const pronta = {
+      em: Date.now(),
+      nome: chat.name || '',
+      numero,
+      msgs: msgs.filter((m) => m.type !== 'e2e_notification' && m.type !== 'notification_template').map((m) => ({
+        id: m.id && m.id._serialized,
+        apagada: m.type === 'revoked',
+        editada: Boolean(m.latestEditMsgKey || (m._data && (m._data.latestEditMsgKey || m._data.latestEditSenderTimestampMs))),
+        citada: citadaDe(m),
+        midia: Boolean(m.hasMedia),
+        arquivo: m._data && (m._data.filename || ''),
+        mime: m._data && (m._data.mimetype || ''),
+        deMim: m.fromMe,
+        corpo: textoDaMensagem(m),
+        tipo: m.type,
+        hora: m.timestamp,
+        ack: m.ack,
+      })),
+    };
+    cacheConversas.set(id, pronta);
+    if (cacheConversas.size > 60) cacheConversas.delete(cacheConversas.keys().next().value);
+    const demorou = Date.now() - inicio;
+    if (demorou > 3000) registrar(`[painel] conversa demorou ${(demorou / 1000).toFixed(1)}s para carregar do WhatsApp`);
+    return pronta;
+  }
+  async function mensagensDe(id) {
+    const { nome, numero, msgs } = await mensagensDoWhatsApp(id);
     return {
       id,
-      nome: chat.name || '',
-      numero: await Promise.resolve(numeroDeChat(id)).catch(() => ''),
+      nome,
+      numero,
       pausado: fluxo.estaPausado(id),
       linha: linhas ? linhas.etiqueta(id) : null,
       pausaAte: fluxo.estaPausado(id) ? estado.pausaAte(id) : null,
@@ -317,21 +358,7 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
       comprovantes: atendimento.comprovantesDe(id),
       // Última nota que o cliente deu ao atendimento (aparece no topo da conversa)
       avaliacao: (() => { const t = atendimento.ultimoEncerrado(id); return t && t.nota ? { nota: t.nota, comentario: t.comentario || '', em: t.avaliadoEm, atendente: t.atendente || '' } : null; })(),
-      mensagens: msgs.filter((m) => m.type !== 'e2e_notification' && m.type !== 'notification_template').map((m) => ({
-        id: m.id && m.id._serialized,
-        apagada: m.type === 'revoked',
-        editada: Boolean(m.latestEditMsgKey || (m._data && (m._data.latestEditMsgKey || m._data.latestEditSenderTimestampMs))),
-        citada: citadaDe(m),
-        midia: Boolean(m.hasMedia),
-        arquivo: m._data && (m._data.filename || ''),
-        mime: m._data && (m._data.mimetype || ''),
-        deMim: m.fromMe,
-        corpo: textoDaMensagem(m),
-        tipo: m.type,
-        transcricao: ['ptt', 'audio'].includes(m.type) && m.id ? atendimento.transcricao(m.id._serialized) : undefined,
-        hora: m.timestamp,
-        ack: m.ack,
-      })),
+      mensagens: msgs.map((m) => (['ptt', 'audio'].includes(m.tipo) && m.id ? { ...m, transcricao: atendimento.transcricao(m.id) } : m)),
     };
   }
 
@@ -747,14 +774,33 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         return responder(res, 200, { ok: true });
       }
       if (rota === 'GET /api/midia') {
-        const m = await client.getMessageById(url.searchParams.get('id'));
-        const media = m && (await m.downloadMedia().catch(() => null));
-        if (!media || !media.data) return responder(res, 404, { erro: 'mídia não disponível' });
-        res.writeHead(200, { 'Content-Type': media.mimetype || 'application/octet-stream', 'Cache-Control': 'private, max-age=86400' });
-        return res.end(Buffer.from(media.data, 'base64'));
+        const idMsg = url.searchParams.get('id');
+        // Mídia já baixada fica guardada (até ~60 MB): reabrir a conversa não baixa tudo de novo do WhatsApp
+        let media = midiasGuardadas.get(idMsg);
+        if (!media) {
+          const m = await client.getMessageById(idMsg);
+          const baixada = m && (await m.downloadMedia().catch(() => null));
+          if (baixada && baixada.data) {
+            media = { tipo: baixada.mimetype || 'application/octet-stream', dados: Buffer.from(baixada.data, 'base64') };
+            midiasGuardadas.set(idMsg, media);
+            bytesMidias += media.dados.length;
+            while (bytesMidias > 60 * 1024 * 1024 && midiasGuardadas.size > 1) {
+              const [k, v] = midiasGuardadas.entries().next().value;
+              midiasGuardadas.delete(k); bytesMidias -= v.dados.length;
+            }
+          }
+        }
+        if (!media) return responder(res, 404, { erro: 'mídia não disponível' });
+        res.writeHead(200, { 'Content-Type': media.tipo, 'Cache-Control': 'private, max-age=86400' });
+        return res.end(media.dados);
       }
       if (rota === 'GET /api/foto') {
-        const foto = await fotoDe(url.searchParams.get('id'));
+        // Não segura a conexão esperando o WhatsApp: o navegador só abre ~6 conexões por vez e,
+        // com várias fotos esperando, a conversa clicada ficava na fila. Sem a foto pronta em 1,2s,
+        // devolve uma imagem vazia e o painel tenta de novo daqui a pouco.
+        const pendente = Symbol('pendente');
+        const foto = await Promise.race([fotoDe(url.searchParams.get('id')), new Promise((r) => setTimeout(() => r(pendente), 1200))]);
+        if (foto === pendente) { res.writeHead(200, { 'Content-Type': 'image/gif', 'Cache-Control': 'no-store' }); return res.end(GIF_VAZIO); }
         if (!foto) { res.writeHead(404, { 'Cache-Control': 'private, max-age=3600' }); return res.end(); }
         res.writeHead(200, { 'Content-Type': foto.tipo, 'Cache-Control': 'private, max-age=21600' });
         return res.end(foto.dados);

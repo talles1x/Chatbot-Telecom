@@ -1221,7 +1221,17 @@ const dataBR = (d) => { const m = String(d || '').match(/(\d{4})-(\d{2})-(\d{2})
 const iniciais = (nome) => String(nome || '?').replace(/[^\p{L}\s]/gu, '').trim().split(/\s+/).slice(0, 2).map((p) => p[0] || '').join('').toUpperCase() || '#';
 // Avatar: iniciais por baixo e a foto do WhatsApp por cima (some sozinha se não houver foto)
 const fotosOk = new Set(), fotosSem = new Set();
-window.fotoCarregou = (img) => { img.classList.add('ok'); fotosOk.add(img.dataset.id); };
+window.fotoCarregou = (img) => {
+  // Imagem vazia = a foto ainda está sendo buscada no WhatsApp: tenta de novo em alguns segundos (até 3 vezes)
+  if (img.naturalWidth <= 1) {
+    const vez = Number(img.dataset.vez || 0) + 1;
+    if (vez > 3) return img.remove();
+    img.dataset.vez = vez;
+    setTimeout(() => { if (img.isConnected) img.src = `/api/foto?id=${encodeURIComponent(img.dataset.id)}&v=${vez}`; }, 4000 * vez);
+    return;
+  }
+  img.classList.add('ok'); fotosOk.add(img.dataset.id);
+};
 window.fotoFalhou = (img) => { fotosSem.add(img.dataset.id); img.remove(); };
 const avatarHtml = (id, nome, classe = '') => `<div class="avatar ${classe}">${esc(iniciais(nome))}${id && !fotosSem.has(id) ? `<img alt="" data-id="${esc(id)}" class="${fotosOk.has(id) ? 'ok' : ''}" loading="lazy" src="/api/foto?id=${encodeURIComponent(id)}" onload="fotoCarregou(this)" onerror="fotoFalhou(this)">` : ''}</div>`;
 const TIPOS = { image: '📷 Foto', audio: '🎤 Áudio', ptt: '🎤 Áudio', video: '🎬 Vídeo', document: '📄 Documento', sticker: '🙂 Figurinha', location: '📍 Localização', vcard: '👤 Contato', poll_creation: '📊 Enquete' };
@@ -1959,7 +1969,12 @@ function desenharLista() {
       ${partes.length ? `<div class="l3">${partes.join('<span class="sep">·</span>')}</div>` : ''}
     </div>`;
   }).join('') : `<div class="vazio"><div class="ico-grande">${ic('chat')}</div><b>${!conversas.length ? 'Nenhuma conversa ainda' : filtro === 'aguardando' ? 'Ninguém esperando 🎉' : filtro === 'atendimento' ? 'Nenhum atendimento em andamento' : 'Nada neste filtro'}</b>${conversas.length ? 'Veja as outras abas acima.' : 'O WhatsApp precisa estar conectado.'}</div>`;
-  $$('.item').forEach((el) => el.addEventListener('click', () => abrirConversa(el.dataset.id)));
+  $$('.item').forEach((el) => {
+    el.addEventListener('click', () => abrirConversa(el.dataset.id));
+    // Começa a buscar a conversa quando o mouse passa por cima: ao clicar ela já está pronta
+    el.addEventListener('pointerenter', () => preCarregarConversa(el.dataset.id));
+    el.addEventListener('pointerdown', () => preCarregarConversa(el.dataset.id));
+  });
 }
 let tBusca = null;
 $('#busca').addEventListener('input', () => {
@@ -1978,7 +1993,28 @@ $('#busca').addEventListener('input', () => {
 });
 
 // ================= Conversa aberta =================
-async function abrirConversa(id, manter) {
+// Conversas já abertas ficam guardadas: ao voltar nelas aparecem na hora e se atualizam logo em seguida
+const conversasGuardadas = new Map(); // id -> { c, em }
+const conversasBuscando = new Map(); // id -> pedido em andamento (não pede a mesma conversa duas vezes)
+function buscarConversa(id) {
+  if (conversasBuscando.has(id)) return conversasBuscando.get(id);
+  const pedido = api(`/api/conversa?id=${encodeURIComponent(id)}`)
+    .then((c) => {
+      conversasGuardadas.delete(id);
+      conversasGuardadas.set(id, { c, em: Date.now() });
+      if (conversasGuardadas.size > 40) conversasGuardadas.delete(conversasGuardadas.keys().next().value);
+      return c;
+    })
+    .finally(() => conversasBuscando.delete(id));
+  conversasBuscando.set(id, pedido);
+  return pedido;
+}
+function preCarregarConversa(id) {
+  const g = id && conversasGuardadas.get(id);
+  if (!id || id === aberta || (g && Date.now() - g.em < 15000)) return;
+  buscarConversa(id).catch(() => {});
+}
+async function abrirConversa(id, manter, pronta) {
   if (aberta && aberta !== id) { pararGravacao(false); marcarLida(aberta); }
   aberta = id;
   document.body.classList.add('tem-conversa');
@@ -1993,13 +2029,20 @@ async function abrirConversa(id, manter) {
     $('#conversa').innerHTML = '<div class="carregando"><i></i>Abrindo conversa…</div>';
     $('#lado').dataset.id = '';
   }
-  let c;
-  try { c = await api(`/api/conversa?id=${encodeURIComponent(id)}`); } catch (e) {
-    if (aberta === id) $('#conversa').innerHTML = `<div class="vazio" style="margin:auto"><div class="ico-grande">${ic('alerta')}</div><b>Não consegui abrir a conversa</b>${esc(e.message)}</div>`;
-    return;
+  let c = pronta;
+  let atualizarDepois = false;
+  const guardada = !c && !manter && conversasGuardadas.get(id);
+  if (guardada) { c = guardada.c; atualizarDepois = Date.now() - guardada.em > 1500; }
+  if (!c) {
+    try { c = await buscarConversa(id); } catch (e) {
+      if (aberta === id && !manter) $('#conversa').innerHTML = `<div class="vazio" style="margin:auto"><div class="ico-grande">${ic('alerta')}</div><b>Não consegui abrir a conversa</b>${esc(e.message)}</div>`;
+      return;
+    }
   }
   if (aberta !== id) return;
   conversaAtual = c;
+  // Mostrou a versão guardada: busca a atual e redesenha quando chegar (sem piscar a tela)
+  if (atualizarDepois) buscarConversa(id).then((nova) => { if (aberta === id) abrirConversa(id, true, nova); }).catch(() => {});
   const rascunho = manter && $('#texto') ? $('#texto').value : '';
   // Se estava digitando, volta o cursor para a caixa de texto depois de redesenhar
   const caixaTexto = $('#texto');
