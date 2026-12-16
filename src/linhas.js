@@ -126,7 +126,17 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
     if (linhas.has('2')) return info();
     const l = createLinha2();
     registrar('[whatsapp] abrindo a linha 2…');
-    l.client.initialize().catch((e) => { l.estado = 'desconectado'; registrar(`[whatsapp] linha 2 não abriu: ${e.message}`); aoMudar(info()); });
+    l.client.initialize().catch(async (e) => {
+      // O WhatsApp Web às vezes demora mais de 30s para carregar: tenta mais uma vez sozinho antes de desistir
+      registrar(`[whatsapp] linha 2 não abriu (${e.message}); tentando de novo…`);
+      if (linhas.get('2') !== l) return;
+      linhas.delete('2');
+      try { await Promise.race([l.client.destroy(), new Promise((r) => setTimeout(r, 8000))]); } catch {}
+      if (!config.linha2 || linhas.has('2')) return;
+      const n = createLinha2();
+      aoMudar(info());
+      n.client.initialize().catch((e2) => { n.estado = 'desconectado'; registrar(`[whatsapp] linha 2 não abriu: ${e2.message}`); aoMudar(info()); });
+    });
     aoMudar(info());
     return info();
   }

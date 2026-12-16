@@ -582,6 +582,8 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
       if (rota === 'POST /api/whatsapp') {
         if (!linhas) return responder(res, 400, { erro: 'indisponível' });
         const { acao, linha, nome } = await corpo(req);
+        const QUEM_FEZ = { ligar: 'ligou a linha 2', desligar: 'desligou a linha 2', esquecer: 'desconectou e esqueceu a linha 2 (vai precisar de QR code de novo)', sair1: 'desconectou o número 1' };
+        if (QUEM_FEZ[acao]) registrar(`[painel] ${eu || 'computador do bot'} ${QUEM_FEZ[acao]}`);
         if (acao === 'ligar') return responder(res, 200, await linhas.ligarLinha2());
         if (acao === 'desligar') return responder(res, 200, await linhas.desligarLinha2());
         if (acao === 'esquecer') return responder(res, 200, await linhas.desligarLinha2({ sair: true }));
