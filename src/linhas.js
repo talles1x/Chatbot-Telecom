@@ -59,6 +59,8 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
     const client = new Client({
       authStrategy: new LocalAuth({ dataPath, ...(id === '1' ? {} : { clientId: `linha${id}` }) }),
       puppeteer,
+      // O padrão é 30s para o WhatsApp Web carregar; sessão nova (sem QR lido ainda) com dois números no PC passava disso
+      authTimeoutMs: 120000,
     });
     const l = { id, client, estado: 'iniciando', qr: '', desde: Date.now() };
     // Antes de tudo: anota por qual linha a conversa está
@@ -152,7 +154,7 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
       aoMudar(info());
       l.client.initialize().catch(async (e) => {
         if (linhas.get('2') !== l) return;
-        registrar(`[whatsapp] linha 2 não abriu: ${(e && e.message) || 'o WhatsApp Web não carregou'}`);
+        registrar(`[whatsapp] linha 2 não abriu: ${(e && e.message) || String(e || 'o WhatsApp Web não carregou')}`);
         try { await Promise.race([l.client.destroy(), new Promise((r) => setTimeout(r, 8000))]); } catch {}
         if (tentativa < 2 && config.linha2) { abrindo2 = false; return abrirLinha2(tentativa + 1); }
         l.estado = 'desconectado';
