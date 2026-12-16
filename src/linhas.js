@@ -9,6 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const QRCode = require('qrcode');
+const { execFile } = require('child_process');
 
 const EVENTOS_CONEXAO = new Set(['qr', 'authenticated', 'loading_screen', 'change_state', 'auth_failure', 'ready', 'disconnected']);
 
@@ -123,22 +124,41 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
   async function ligarLinha2() {
     config.linha2 = true;
     salvarConfig();
-    if (linhas.has('2')) return info();
-    const l = createLinha2();
-    registrar('[whatsapp] abrindo a linha 2…');
-    l.client.initialize().catch(async (e) => {
-      // O WhatsApp Web às vezes demora mais de 30s para carregar: tenta mais uma vez sozinho antes de desistir
-      registrar(`[whatsapp] linha 2 não abriu (${e.message}); tentando de novo…`);
-      if (linhas.get('2') !== l) return;
-      linhas.delete('2');
-      try { await Promise.race([l.client.destroy(), new Promise((r) => setTimeout(r, 8000))]); } catch {}
-      if (!config.linha2 || linhas.has('2')) return;
-      const n = createLinha2();
-      aoMudar(info());
-      n.client.initialize().catch((e2) => { n.estado = 'desconectado'; registrar(`[whatsapp] linha 2 não abriu: ${e2.message}`); aoMudar(info()); });
-    });
-    aoMudar(info());
+    if (linhas.has('2') && linhas.get('2').estado !== 'desconectado') return info();
+    abrirLinha2();
     return info();
+  }
+  // Chrome da linha 2 que ficou aberto de uma tentativa anterior (ou de antes de reiniciar) segura a pasta
+  // da sessão e o próximo não abre ("Não abriu"). Fecha esses Chrome antes de abrir de novo.
+  function fecharChromeSobrando() {
+    if (process.platform !== 'win32') return Promise.resolve();
+    const pasta = pastaLinha2().replace(/'/g, "''");
+    const ps = `Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine -like '*${pasta}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
+    return new Promise((r) => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 20000, windowsHide: true }, () => r()))
+      .then(() => new Promise((r) => setTimeout(r, 1500)))
+      .then(() => fs.promises.rm(path.join(pastaLinha2(), 'lockfile'), { force: true }).catch(() => {}));
+  }
+  let abrindo2 = false;
+  async function abrirLinha2(tentativa = 1) {
+    if (abrindo2 && tentativa === 1) return;
+    abrindo2 = true;
+    try {
+      const velha = linhas.get('2');
+      if (velha) { linhas.delete('2'); try { await Promise.race([velha.client.destroy(), new Promise((r) => setTimeout(r, 8000))]); } catch {} }
+      await fecharChromeSobrando();
+      if (!config.linha2) return;
+      const l = createLinha2();
+      registrar(`[whatsapp] abrindo a linha 2${tentativa > 1 ? ' (tentando de novo)' : ''}…`);
+      aoMudar(info());
+      l.client.initialize().catch(async (e) => {
+        if (linhas.get('2') !== l) return;
+        registrar(`[whatsapp] linha 2 não abriu: ${(e && e.message) || 'o WhatsApp Web não carregou'}`);
+        try { await Promise.race([l.client.destroy(), new Promise((r) => setTimeout(r, 8000))]); } catch {}
+        if (tentativa < 2 && config.linha2) { abrindo2 = false; return abrirLinha2(tentativa + 1); }
+        l.estado = 'desconectado';
+        aoMudar(info());
+      });
+    } finally { abrindo2 = false; }
   }
   function createLinha2() { return criarCliente('2'); }
   const pastaLinha2 = () => path.join(dataPath, 'session-linha2');
@@ -160,9 +180,7 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
       const ok = await apagarSessao2();
       registrar(`[whatsapp] linha 2: sessão antiga ${ok ? 'apagada' : 'não apagada'}; abrindo de novo para um QR code limpo…`);
       if (!config.linha2) return;
-      const n = createLinha2();
-      aoMudar(info());
-      n.client.initialize().catch((e) => { n.estado = 'desconectado'; registrar(`[whatsapp] linha 2 não abriu: ${e.message}`); aoMudar(info()); });
+      abrirLinha2();
     } finally { recomecando = false; }
   }
   async function desligarLinha2({ sair = false } = {}) {
@@ -173,6 +191,7 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
     linhas.delete('2');
     try { if (sair) await Promise.race([l.client.logout(), new Promise((r) => setTimeout(r, 8000))]); } catch {}
     try { await Promise.race([l.client.destroy(), new Promise((r) => setTimeout(r, 8000))]); } catch {}
+    await fecharChromeSobrando();
     if (sair) { await new Promise((r) => setTimeout(r, 1500)); await apagarSessao2(); }
     registrar(`[whatsapp] linha 2 ${sair ? 'desconectada e esquecida' : 'desligada'}`);
     aoMudar(info());
@@ -232,7 +251,8 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
         for (const l of linhas.values()) {
           if (l.id === '1') continue;
           registrar(`[whatsapp] número 1 ${motivo}; abrindo agora a linha ${l.id}…`);
-          l.client.initialize().catch((e) => { l.estado = 'desconectado'; registrar(`[whatsapp] linha ${l.id} não abriu: ${e.message}`); aoMudar(info()); });
+          if (l.id === '2') abrirLinha2();
+          else l.client.initialize().catch((e) => { l.estado = 'desconectado'; registrar(`[whatsapp] linha ${l.id} não abriu: ${e.message}`); aoMudar(info()); });
         }
       };
       const limite = setTimeout(() => abrirOutras('ainda carregando depois de 3 minutos'), 3 * 60000);
