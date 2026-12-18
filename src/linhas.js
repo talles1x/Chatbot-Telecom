@@ -35,10 +35,10 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
 
   // Conversas que são o outro WhatsApp da própria empresa (o @lid nem sempre revela o número):
   // quando uma linha manda mensagem e a outra recebe a mesma mensagem, quem mandou é o outro escritório
-  const outrosEscritorios = new Set(estado.ler('chatsOutroEscritorio', []) || []);
+  const outrosEscritorios = new Set((estado.ler('chatsOutroEscritorio', []) || []).filter((c) => !/@(broadcast|g\.us|newsletter)$/.test(c)));
   const enviadasPor = new Map(); // id da mensagem -> linha que mandou (últimas 300)
   const marcarOutro = (chatId) => {
-    if (!chatId || outrosEscritorios.has(chatId)) return;
+    if (!chatId || outrosEscritorios.has(chatId) || /@(broadcast|g\.us|newsletter)$/.test(chatId)) return;
     outrosEscritorios.add(chatId);
     estado.gravar('chatsOutroEscritorio', [...outrosEscritorios]);
     registrar(`[whatsapp] conversa ${chatId} reconhecida como o outro número da empresa (equipe)`);
@@ -91,7 +91,16 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
         if (l.estado !== 'qr') registrar('[whatsapp] linha 2 aguardando a leitura do QR code (aba WhatsApp do painel, no computador do bot)');
         mudar('qr', await QRCode.toDataURL(qr, { width: 320 }).catch(() => ''));
       });
-      client.on('loading_screen', (pct) => { if (l.estado !== 'carregando') mudar('carregando'); l.pct = pct; });
+      // A tela de carregamento também aparece quando o WhatsApp Web ressincroniza já conectado: aí não muda o estado
+      client.on('loading_screen', (pct) => { if (l.estado !== 'carregando' && l.estado !== 'conectado') mudar('carregando'); l.pct = pct; });
+      client.on('change_state', (st) => { if (st === 'CONNECTED' && l.estado !== 'conectado') mudar('conectado'); });
+      // Rede de segurança: se ficou em "Carregando" mas o WhatsApp já está conectado, corrige o status
+      const conferir = setInterval(async () => {
+        if (linhas.get(id) !== l) return clearInterval(conferir);
+        if (['conectado', 'qr', 'desconectado'].includes(l.estado) || Date.now() - l.desde < 60000) return;
+        const st = await Promise.race([client.getState().catch(() => null), new Promise((r) => setTimeout(() => r(null), 10000))]);
+        if (st === 'CONNECTED') { mudar('conectado'); registrar('[whatsapp] linha 2 estava conectada (status corrigido)'); }
+      }, 60000);
       client.on('authenticated', () => mudar('sincronizando'));
       client.on('ready', () => { mudar('conectado'); registrar(`[whatsapp] linha 2 conectada (${numeroDe(l)})`); });
       client.on('auth_failure', () => mudar('desconectado'));
