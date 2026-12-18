@@ -256,6 +256,7 @@ async function enviarPdf(chatId, html, nomeArquivo, legenda) {
 }
 
 const fluxo = criarFluxo({
+  daEmpresa: (chatId) => linhas.ehOutroEscritorio(chatId),
   ultimoAtendimento: (chatId) => atendimento.ultimoEncerrado(chatId),
   aoAvaliar: (chatId, avaliacao) => atendimento.avaliar(chatId, avaliacao),
   aoComprovante: (chatId, dados) => (painel && painel.conferirComprovante ? painel.conferirComprovante(chatId, dados) : null),
@@ -468,7 +469,17 @@ client.on('message', async (msg) => {
     // Mensagem do outro WhatsApp da própria empresa (ex.: Riachão falando com o Juarez Távora): é conversa
     // entre a equipe, o bot não responde
     const meus = linhas.meus().map((n) => String(n).replace(/\D/g, '').slice(-8)).filter((n) => n.length === 8);
-    if (linhas.ehOutroEscritorio(msg.from)) { registrar(`[ignorada] mensagem do outro número da empresa - o bot não responde`); return; }
+    if (linhas.ehOutroEscritorio(msg.from)) {
+      // Pedido da equipe vindo do outro escritório (ex.: "fecha o caixa"): o número 1 atende como equipe
+      if (msg._linha === '1' && msg.type === 'chat' && fluxo.querEquipe(msg.from, msg.body)) {
+        if (fluxo.estaPausado(msg.from)) fluxo.retomar(msg.from);
+        registrar(`[equipe] pedido do outro escritório: ${resumo(ocultarDocs(msg.body), 80)}`);
+        naFila(msg.from, () => fluxo.receber(msg.from, msg.body, { tipo: msg.type }));
+        return;
+      }
+      registrar(`[ignorada] conversa entre os escritórios - o bot não responde`);
+      return;
+    }
     if (meus.length > 1) {
       const deQuem = String(await numeroReal(msg.from, msg).catch(() => '') || numeroDe(msg.from)).replace(/\D/g, '').slice(-8);
       if (meus.includes(deQuem)) { registrar(`[ignorada] mensagem do outro número da empresa - o bot não responde`); return; }
@@ -628,6 +639,7 @@ client.on('message_create', async (msg) => {
   }
   const chatId = msg.to;
   if (!chatId || chatId.endsWith('@g.us') || chatId.endsWith('@broadcast')) return;
+  if (linhas.ehOutroEscritorio(chatId)) return; // conversa entre os escritórios: não pausa o bot nem abre atendimento
 
   const k = chave(chatId, msg.body || '');
   const qtd = enviandoAgora.get(k);

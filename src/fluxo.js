@@ -320,6 +320,8 @@ function criarFluxo({
   enviar, enviarImagem, perguntar, aoTransferir = async () => {}, aoOcorrencia = async () => {}, aoPendencia = async () => {}, log = console.log, estado = criarEstado(),
   // Número de telefone real da conversa (no WhatsApp, IDs @lid precisam ser convertidos)
   numeroDoChat = async (chatId) => String(chatId).split('@')[0].replace(/\D/g, ''),
+  // Conversa com o outro WhatsApp da própria empresa: conta como equipe (pode fechar qualquer caixa)
+  daEmpresa = () => false,
   // (opcional) Transforma um HTML em PDF e envia como documento: (chatId, html, nomeArquivo, legenda)
   enviarPdf = null,
   // (opcional) Último atendimento humano encerrado dessa conversa: { encerradoEm, como } ou null
@@ -1267,6 +1269,7 @@ function criarFluxo({
   const cacheEquipe = new Map();
   // Número da equipe: está em ATENDENTE_NUMEROS ou em algum caixa de CAIXAS
   async function ehEquipe(chatId) {
+    if (daEmpresa(chatId)) return true;
     const numerosCaixas = cfg.caixas.flatMap((c) => c.numeros);
     if (!cfg.atendentesNumeros.length && !numerosCaixas.length) return false;
     if (!cacheEquipe.has(chatId)) {
@@ -1278,6 +1281,7 @@ function criarFluxo({
 
   // Caixas que este número pode fechar (caixa sem números = qualquer pessoa da equipe)
   async function caixasDe(chatId) {
+    if (daEmpresa(chatId)) return cfg.caixas;
     const numero = await Promise.resolve(numeroDoChat(chatId)).catch(() => '');
     return cfg.caixas.filter((c) => !c.numeros.length || c.numeros.some((n) => u.mesmoNumero(n, numero)));
   }
@@ -2311,7 +2315,16 @@ function criarFluxo({
   // Depois de reiniciar, volta a agendar os lembretes das conversas que estavam no meio
   for (const id of sessoes.keys()) agendarLembrete(id);
 
-  return { receber, pausar, retomar, estaPausado, pesquisar, marcarChegada };
+  // O outro escritório conversa com a gente pelo mesmo chat: o bot só entra quando é um pedido da equipe
+  // (ex.: "fecha o caixa") ou quando já está no meio de um menu da equipe com ele
+  function querEquipe(chatId, texto) {
+    const s = sessoes.get(chatId);
+    if (s && s.etapa && s.etapa.startsWith('equipe') && Date.now() - (s.visto || 0) < 10 * 60000) return true;
+    // Só caixa e cadastro: "falar", "ajuda" etc. aparecem demais na conversa normal entre os escritórios
+    return /\b(caixa|fechamento|pre ?-?cadastro|cadastr\w*)\b/.test(u.normalizar(texto));
+  }
+
+  return { receber, pausar, retomar, estaPausado, pesquisar, marcarChegada, querEquipe };
 }
 
 // Ao carregar do arquivo, devolve as palavras-chave (regex não vai para o JSON) às opções
