@@ -2128,7 +2128,10 @@ function criarFluxo({
       s.avisouSenhaCurta = true;
       return enviar(chatId, 'A senha do Wi-Fi precisa ter *no mínimo 8 caracteres* 🔒 Me manda outra, por favor.');
     }
-    if (bruto.length < 4) return enviar(chatId, 'Me manda a *nova senha* (e o novo nome da rede, se quiser trocar). 🔑');
+    if (!senha && !s.pediuSenha) {
+      s.pediuSenha = true;
+      return enviar(chatId, 'Qual vai ser a *nova senha*? 🔑 Pode mandar só ela (e o novo nome da rede, se quiser trocar).');
+    }
     s.ocorrencia.orientacao = 'Troca de nome/senha do Wi-Fi';
     return finalizarSuporte(chatId, s, `Dados novos do Wi-Fi: ${bruto}`);
   }
