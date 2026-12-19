@@ -731,7 +731,7 @@ function criarFluxo({
     }
     if (QUER_FINALIZAR.test(t)) return finalizar(chatId);
     // Pediu uma pessoa, ou algo que só uma pessoa resolve ("já paguei", "mudar de plano")
-    const etapaDeTexto = ['suporte_desc', 'venda_local', 'venda_nome'].includes(s.etapa);
+    const etapaDeTexto = ['suporte_desc', 'suporte_wifi', 'venda_local', 'venda_nome'].includes(s.etapa);
     if (t === '9' || ent.querAtendente(texto) || (!etapaDeTexto && ent.detectarIntencao(texto) === 'atendente')) {
       await transferir(chatId, true, { motivo: 'pediu atendente no meio do atendimento', categoria: categoriaDe(s) });
       return;
@@ -771,6 +771,8 @@ function criarFluxo({
           return await etapaSuporteReiniciou(chatId, s, t);
         case 'suporte_resolveu':
           return await etapaSuporteResolveu(chatId, s, t);
+        case 'suporte_wifi':
+          return await etapaSuporteWifi(chatId, s, texto);
         case 'suporte_desc':
           // Resposta curta demais ("2", "ok"): pede para explicar melhor uma vez
           if (!audio && String(texto).trim().length < 6 && !s.pediuMais) {
@@ -2100,11 +2102,35 @@ function criarFluxo({
       s.etapa = 'suporte_luz';
       return perguntar(chatId, 'Dá uma olhada no aparelho da internet (o que tem o fio fino da fibra). Tem alguma luz *vermelha*, acesa ou piscando?', OP.luz);
     }
+    if (t === '4') {
+      // Troca de nome/senha do Wi-Fi: pede logo os dados novos (não é defeito, não precisa da descrição)
+      s.etapa = 'suporte_wifi';
+      return enviar(
+        chatId,
+        'Certo! 🔑 Me manda como você quer que fique:\n\n' +
+          '*Nova senha* do Wi-Fi (no mínimo *8 caracteres*)\n' +
+          '*Novo nome* da rede (se quiser trocar também)\n\n' +
+          'Ex.: _senha: casa2026 / nome: Wi-Fi da Maria_'
+      );
+    }
     if (t === '2' || t === '3') {
       s.etapa = 'suporte_reiniciou';
       return perguntar(chatId, 'Você já tirou o aparelho da internet da tomada, esperou *30 segundos* e ligou de novo?', OP.reiniciou);
     }
     return pedirDescricao(chatId, s);
+  }
+
+  async function etapaSuporteWifi(chatId, s, texto) {
+    const bruto = String(texto || '').trim();
+    // Senha é o maior "pedaço" sem espaço depois de "senha", ou a mensagem inteira quando vem só a senha
+    const senha = (bruto.match(/senha\s*(?:nova)?\s*[:=-]?\s*(\S+)/i) || [])[1] || (!/\s/.test(bruto) ? bruto : '');
+    if (senha && senha.length < 8 && !s.avisouSenhaCurta) {
+      s.avisouSenhaCurta = true;
+      return enviar(chatId, 'A senha do Wi-Fi precisa ter *no mínimo 8 caracteres* 🔒 Me manda outra, por favor.');
+    }
+    if (bruto.length < 4) return enviar(chatId, 'Me manda a *nova senha* (e o novo nome da rede, se quiser trocar). 🔑');
+    s.ocorrencia.orientacao = 'Troca de nome/senha do Wi-Fi';
+    return finalizarSuporte(chatId, s, `Dados novos do Wi-Fi: ${bruto}`);
   }
 
   async function etapaSuporteLuz(chatId, s, t) {
