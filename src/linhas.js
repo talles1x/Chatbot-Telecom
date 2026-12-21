@@ -130,6 +130,24 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
     return l && (l.id === '1' || l.estado === 'conectado') ? l : linhas.get('1');
   }
   const clientDo = (chatId) => linhaDo(chatId).client;
+  // O WhatsApp Web às vezes recarrega a página sozinho e apaga as funções que o bot coloca nela
+  // ("Cannot read properties of undefined (reading 'getChat')"). Nesse caso coloca de novo e repete uma vez.
+  const SEM_FUNCOES = /WWebJS|reading '(getChat|sendMessage|getMessageModel|getChatModel)'|window\.Store/;
+  const reinjetando = new WeakMap();
+  async function comReparo(client, fn) {
+    try { return await fn(); } catch (e) {
+      if (!SEM_FUNCOES.test(String((e && e.message) || e))) throw e;
+      if (!reinjetando.has(client)) {
+        registrar('[whatsapp] o WhatsApp Web recarregou e perdeu as funções do bot; reinstalando…');
+        reinjetando.set(client, Promise.resolve()
+          .then(() => client.pupPage.evaluate(require('whatsapp-web.js/src/util/Injected/Utils').LoadUtils))
+          .catch((er) => registrar(`[whatsapp] não consegui reinstalar: ${er.message}`))
+          .finally(() => setTimeout(() => reinjetando.delete(client), 5000)));
+      }
+      await reinjetando.get(client);
+      return fn();
+    }
+  }
   // ID de mensagem: "true_5583...@c.us_ABC" -> conversa
   const chatDaMensagem = (msgId) => { const p = String(msgId || '').split('_'); return p.length >= 3 ? p[1] : ''; };
 
@@ -278,9 +296,9 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
     get pupBrowser() { return principal().pupBrowser; },
     get pupPage() { return principal().pupPage; },
     getState() { return principal().getState(); },
-    sendMessage(chatId, ...r) { return clientDo(chatId).sendMessage(chatId, ...r); },
-    getChatById(chatId) { return clientDo(chatId).getChatById(chatId); },
-    sendSeen(chatId) { return clientDo(chatId).sendSeen(chatId); },
+    sendMessage(chatId, ...r) { const c = clientDo(chatId); return comReparo(c, () => c.sendMessage(chatId, ...r)); },
+    getChatById(chatId) { const c = clientDo(chatId); return comReparo(c, () => c.getChatById(chatId)); },
+    sendSeen(chatId) { const c = clientDo(chatId); return comReparo(c, () => c.sendSeen(chatId)); },
     // Marca como lida em todo número conectado que tenha essa conversa com mensagem não lida
     async marcarLida(chatId) {
       let feitas = 0;
