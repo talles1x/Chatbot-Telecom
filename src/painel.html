@@ -1309,7 +1309,7 @@ function toast(texto, tipo = 'info') {
   setTimeout(() => { el.style.transition = 'opacity .3s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 320); }, tipo === 'erro' ? 6000 : 3200);
 }
 // Confirmação
-function confirmar(titulo, texto, { botao = 'Confirmar', perigo = false, campo = null, valor = '', tipoCampo = '' } = {}) {
+function confirmar(titulo, texto, { botao = 'Confirmar', perigo = false, campo = null, valor = '', tipoCampo = '', seguro = false } = {}) {
   return new Promise((ok) => {
     $('#modal-titulo').textContent = titulo;
     $('#modal-texto').textContent = texto;
@@ -1323,9 +1323,13 @@ function confirmar(titulo, texto, { botao = 'Confirmar', perigo = false, campo =
     $('#modal-sim').textContent = botao;
     $('#modal-sim').className = `botao ${perigo ? 'perigo cheio' : 'primario'}`;
     $('#modal').classList.add('aberto');
-    $('#modal-sim').focus();
+    // seguro: o foco fica em "Cancelar" e o botão só aceita clique depois de 0,8s
+    // (um Enter ou clique duplo sem querer não confirma uma ação que avisa o cliente)
+    const abertoEm = Date.now();
+    (seguro ? $('#modal-nao') : $('#modal-sim')).focus();
     const fechar = (v) => { $('#modal').classList.remove('aberto'); $('#modal-sim').onclick = $('#modal-nao').onclick = null; ok(v); };
     $('#modal-sim').onclick = () => {
+      if (seguro && Date.now() - abertoEm < 800) return;
       if (campo === null) return fechar(true);
       const v = entrada.value.trim();
       if (!v && !senha) { entrada.focus(); return; }
@@ -1780,7 +1784,7 @@ async function passarNumero(c) {
     toast(`O número "${nomeLinha(destino)}" ainda não está conectado. ${sessao.admin !== false ? 'Leia o QR code na aba WhatsApp, no computador do bot.' : 'Peça a um administrador para conectar.'}`, 'erro');
     return;
   }
-  const ok = await confirmar(`Passar para ${nomeLinha(destino)}?`, `O cliente recebe um aviso pelo número atual e uma mensagem pelo ${nomeLinha(destino)}${destino.numero && destino.nome ? ` · ${fone(destino.numero)}` : ''}. Daqui em diante a conversa (bot e atendentes) continua por esse número.`, { botao: 'Passar conversa' });
+  const ok = await confirmar(`Passar ${c.nome || fone(c.numero) || 'esta conversa'} para ${nomeLinha(destino)}?`, `O cliente recebe um aviso pelo número atual e uma mensagem pelo ${nomeLinha(destino)}${destino.numero && destino.nome ? ` · ${fone(destino.numero)}` : ''}. Daqui em diante a conversa (bot e atendentes) continua por esse número.`, { botao: 'Sim, passar conversa', seguro: true });
   if (!ok) return;
   try {
     const r = await api('/api/transferir-numero', { id: c.id, para: destino.id, atendente: atendenteAtual });
