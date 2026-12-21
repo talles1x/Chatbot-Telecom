@@ -314,7 +314,7 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
     if (guardada && Date.now() - guardada.em < 120000) return guardada;
     const inicio = Date.now();
     const [chat, numero] = await Promise.all([client.getChatById(id), Promise.resolve(numeroDeChat(id)).catch(() => '')]);
-    const msgs = await chat.fetchMessages({ limit: 50 });
+    const msgs = await chat.fetchMessages({ limit: 30 }) // 30 em vez de 50: menos idas ao celular para buscar mensagens antigas;
     const pronta = {
       em: Date.now(),
       nome: chat.name || '',
@@ -447,7 +447,8 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
   const hostAceito = (host, local) => ['localhost', '127.0.0.1'].includes(host) || (!local && rede.ativo && (enderecos.ips.includes(host) || (rede.enderecos || []).includes(host) || host === enderecos.nome || host === `${enderecos.nome}.local`));
   const sseAbertas = new Map(); // ip -> quantas conexões ao vivo
   const avisosIp = new Map();
-  const avisarIp = (ip, motivo) => { if (Date.now() - (avisosIp.get(ip + motivo) || 0) > 600000) { avisosIp.set(ip + motivo, Date.now()); registrar(`[segurança] acesso recusado de ${ip}: ${motivo}`); } };
+  // Certificado não instalado repete o dia todo (o navegador tenta de novo sozinho): avisa a cada 6h, o resto a cada 10 min
+  const avisarIp = (ip, motivo) => { if (Date.now() - (avisosIp.get(ip + motivo) || 0) > (/CERTIFICATE_UNKNOWN/.test(motivo) ? 21600000 : 600000)) { avisosIp.set(ip + motivo, Date.now()); registrar(`[segurança] acesso recusado de ${ip}: ${motivo}`); } };
 
   // Acesso remoto: IPs liberados à mão em Configurações › Acesso remoto (só no computador do bot)
   const ipsLib = seg.criarIpsLiberados(registrar);
@@ -1097,7 +1098,7 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
       // Falha na conexão segura (ex.: navegador que não aceitou o certificado): fica no log para achar o motivo
       servidorRede.on('tlsClientError', (e, sock) => {
         const ip = seg.limparIp((sock && sock.remoteAddress) || '');
-        if (ip && seg.ipValido(ip)) avisarIp(ip, `conexão HTTPS não completou (${String(e.code || e.message || 'erro').slice(0, 80)})`);
+        if (ip && seg.ipValido(ip)) avisarIp(ip, `conexão HTTPS não completou (${String(e.code || e.message || 'erro').slice(0, 80)})${/CERTIFICATE_UNKNOWN/.test(String(e.code || e.message)) ? ' - esse aparelho ainda não instalou o certificado do painel' : ''}`);
       });
       servidorRede.listen(rede.porta, '0.0.0.0', () => {
         const principais = (seg.enderecosDaMaquina().principais || c.ips);
