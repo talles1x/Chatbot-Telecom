@@ -471,10 +471,12 @@ client.on('message', async (msg) => {
     const meus = linhas.meus().map((n) => String(n).replace(/\D/g, '').slice(-8)).filter((n) => n.length === 8);
     if (linhas.ehOutroEscritorio(msg.from)) {
       // Pedido da equipe vindo do outro escritório (ex.: "fecha o caixa"): o número 1 atende como equipe
-      if (msg._linha === '1' && msg.type === 'chat' && fluxo.querEquipe(msg.from, msg.body)) {
+      // Mensagem mandada pelo painel do outro escritório chega com a assinatura ("*ewerton:*\n1"): tira para o bot entender
+      const textoEquipe = String(msg.body || '').replace(/^\s*\*[^*\n]{1,40}:\*\s*/, '').trim().replace(/^\*([^*\s]+)\*$/, '$1'); // "*1*" vira "1"
+      if (msg._linha === '1' && msg.type === 'chat' && fluxo.querEquipe(msg.from, textoEquipe)) {
         if (fluxo.estaPausado(msg.from)) fluxo.retomar(msg.from);
-        registrar(`[equipe] pedido do outro escritório: ${resumo(ocultarDocs(msg.body), 80)}`);
-        naFila(msg.from, () => fluxo.receber(msg.from, msg.body, { tipo: msg.type }));
+        registrar(`[equipe] pedido do outro escritório: ${resumo(ocultarDocs(textoEquipe), 80)}`);
+        naFila(msg.from, () => fluxo.receber(msg.from, textoEquipe, { tipo: msg.type }));
         return;
       }
       registrar(`[ignorada] conversa entre os escritórios - o bot não responde`);
