@@ -36,6 +36,7 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
   // Conversas que são o outro WhatsApp da própria empresa (o @lid nem sempre revela o número):
   // quando uma linha manda mensagem e a outra recebe a mesma mensagem, quem mandou é o outro escritório
   const outrosEscritorios = new Set((estado.ler('chatsOutroEscritorio', []) || []).filter((c) => !/@(broadcast|g\.us|newsletter)$/.test(c)));
+  const cacheChats = { valor: null, em: 0, pedido: null };
   const enviadasPor = new Map(); // id da mensagem -> linha que mandou (últimas 300)
   const marcarOutro = (chatId) => {
     if (!chatId || outrosEscritorios.has(chatId) || /@(broadcast|g\.us|newsletter)$/.test(chatId)) return;
@@ -306,7 +307,19 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
       return r || [];
     },
     // Conversas das duas linhas juntas (a mesma pessoa nas duas: fica a da linha por onde falou por último)
-    async getChats() {
+    // A lista de conversas é a consulta mais pesada no WhatsApp Web (serializa centenas de conversas) e cada painel
+    // aberto pedia a sua a cada mensagem, deixando tudo lento (inclusive enviar). Agora pedidos ao mesmo tempo
+    // compartilham a mesma consulta e o resultado vale por 4 segundos.
+    getChats() {
+      const agora = Date.now();
+      if (cacheChats.pedido) return cacheChats.pedido;
+      if (cacheChats.valor && agora - cacheChats.em < 4000) return Promise.resolve(cacheChats.valor);
+      cacheChats.pedido = zap._getChats()
+        .then((v) => { cacheChats.valor = v; cacheChats.em = Date.now(); return v; })
+        .finally(() => { cacheChats.pedido = null; });
+      return cacheChats.pedido;
+    },
+    async _getChats() {
       const listas = await Promise.all(prontas().map((l) => l.client.getChats().then((cs) => cs.map((c) => ({ c, l: l.id }))).catch(() => [])));
       const porId = new Map();
       for (const { c, l } of listas.flat()) {
