@@ -193,7 +193,7 @@
     return '';
   }
   (() => {
-    let ligado = true; try { ligado = localStorage.getItem('tema-epoca') !== 'nao'; } catch {}
+    let ligado = false; try { ligado = localStorage.getItem('tema-epoca') === 'sim'; } catch {}
     const t = ligado && TEMAS_EPOCA[temaDaEpoca()];
     if (!t) return;
     const r = document.documentElement;

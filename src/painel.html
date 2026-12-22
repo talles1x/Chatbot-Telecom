@@ -870,16 +870,6 @@
   }
   .cab-conversa .quem b { flex-wrap: wrap; row-gap: 2px; white-space: normal; }
   .cab-conversa .quem b .nome-cab { white-space: nowrap; max-width: 100%; }
-  /* 3. Cores: o tema da época fica no menu, fundos e enfeites; botões, abas e links voltam à cor da marca.
-     Vermelho volta a significar só "atenção" (espera longa, fatura vencida) */
-  :root[data-saz]:not([data-tema="escuro"]) {
-    --azul: #1F6FEB; --azul-2: #4C8DF6; --azul-claro: #E8F1FE; --azul-mclaro: #F3F8FF; --azul-texto: #1550B8;
-    --info: #1F6FEB; --info-fundo: #E8F1FE; --anel: 0 0 0 3px rgba(31,111,235,.22);
-  }
-  :root[data-tema="escuro"][data-saz] {
-    --azul: #58A6FF; --azul-2: #79B8FF; --azul-claro: #16304F; --azul-mclaro: #12253D; --azul-texto: #A5CBFF;
-    --info: #58A6FF; --info-fundo: #16304F; --anel: 0 0 0 3px rgba(88,166,255,.35);
-  }
   /* Aba Equipe com mensagem nova: pontinho discreto em vez do botão inteiro vermelho piscando */
   .seg-lista button.equipe-nova { background: none; color: var(--texto); animation: none; }
   .seg-lista button.equipe-nova .n.equipe { background: var(--alerta); color: #fff; animation: pulsar-equipe 1.6s ease-in-out infinite; }
@@ -889,13 +879,22 @@
   /* 5. Visão geral: nomes completos nas barras e enfeite sem invadir os cards */
   .barras-h div { grid-template-columns: minmax(150px, 42%) 1fr 40px; }
   .barras-h span { white-space: normal; line-height: 1.25; }
-  .cena-pagina .ilustra { height: min(60vh, 520px); right: -60px; bottom: -60px; opacity: .45; }
   #aba-inicio .bloco, #aba-inicio .kpi { position: relative; z-index: 1; }
   /* 7. Celular: caixa de mensagem maior */
   @media (max-width: 900px) {
     .escrever { padding: 8px 10px 10px; }
     .escrever textarea { font-size: 16px; min-height: 44px; }
   }
+
+  /* ================= Visual padrão sóbrio (sem tema da época) ================= */
+  /* Ferramenta de trabalho: superfícies lisas, uma fonte, sem efeitos decorativos */
+  :root:not([data-saz]) { --display: var(--fonte); }
+  :root:not([data-saz]) .conversa { background-image: none; }
+  :root:not([data-saz]) .faixa-marca { background: none; color: var(--texto); padding: 0 0 4px; border-radius: 0; }
+  :root:not([data-saz]) .faixa-marca::after, :root:not([data-saz]) .faixa-marca::before { display: none; }
+  :root:not([data-saz]) .faixa-marca h2 { font-size: 22px; font-weight: 650; letter-spacing: -.01em; color: var(--texto); }
+  :root:not([data-saz]) .faixa-marca p { color: var(--texto-2); }
+  :root:not([data-saz]) .kpi .num { font-weight: 650; }
 </style>
 </head>
 <body>
@@ -1511,7 +1510,8 @@ function desenho(chave, t, rnd) {
   return `<div class="ilustra emoji">${t.deco}</div>`;
 }
 function aplicarEpoca() {
-  const ligado = lerLocal('tema-epoca') !== 'nao';
+  // Temático da época é opcional (botão no menu): o padrão é o visual sóbrio
+  const ligado = lerLocal('tema-epoca') === 'sim';
   const chave = ligado ? temaDaEpoca() : '';
   const t = TEMAS_EPOCA[chave];
   const raiz = document.documentElement;
@@ -1533,7 +1533,7 @@ function aplicarEpoca() {
     montarCena(chave, t, $('#saz-cena-pag'));
     raiz.style.setProperty('--saz-texto', JSON.stringify(t.msg));
   }
-  $('#txt-saz').textContent = ligado ? `Tema da época${t ? `: ${t.nome}` : ''}` : 'Tema da época: desligado';
+  $('#txt-saz').textContent = ligado ? `Tema: ${t ? t.nome : 'da época'}` : 'Tema: padrão';
 }
 // A aba de Conversas fica com as cores de sempre (o tema da época vale no resto do sistema)
 const VARS_CORES = ['--azul', '--azul-2', '--azul-claro', '--azul-mclaro', '--azul-texto', '--info', '--info-fundo', '--anel', '--marca', '--marca-2',
@@ -1554,10 +1554,10 @@ aplicarEpoca();
 conversasSemEpoca();
 setInterval(() => { aplicarEpoca(); conversasSemEpoca(); }, 3600000); // vira sozinho na troca de data
 $('#saz-botao').addEventListener('click', () => {
-  gravarLocal('tema-epoca', lerLocal('tema-epoca') === 'nao' ? 'sim' : 'nao');
+  gravarLocal('tema-epoca', lerLocal('tema-epoca') === 'sim' ? 'nao' : 'sim');
   aplicarEpoca();
   conversasSemEpoca();
-  toast(lerLocal('tema-epoca') === 'nao' ? 'Tema da época desligado.' : 'Tema da época ligado.', 'ok');
+  toast(lerLocal('tema-epoca') === 'sim' ? 'Tema temático da época ligado.' : 'Tema padrão.', 'ok');
 });
 if (lerLocal('menu') === 'recolhido') document.body.classList.add('recolhido');
 $('#recolher').addEventListener('click', () => {
@@ -1962,7 +1962,7 @@ function desenharFiltros() {
   const ne = filtrarLinha(conversas).filter((c) => c.equipe && c.naoLidas > 0).length;
   const abas = [['aguardando', 'Fila', nf, 'alerta'], ['equipe', 'Equipe', ne, 'equipe'], ['atendimento', 'Atendendo', na, 'info'], ['clientes', 'Todas', 0, '']];
   // O resto fica guardado no "⋯": não polui a tela, mas está a um clique
-  const mais = [['meus', 'Meus atendimentos'], ['bot', 'Com o bot'], ['encerradas', 'Encerradas'], ...config.etiquetas.map((e) => [`etq:${e.nome}`, `🏷 ${e.nome}`])];
+  const mais = [['meus', 'Meus atendimentos'], ['bot', 'Com o bot'], ['encerradas', 'Encerradas'], ...config.etiquetas.map((e) => [`etq:${e.nome}`, `Etiqueta: ${e.nome}`])];
   const noMais = mais.some(([v]) => v === filtro);
   $('#filtros').innerHTML = `<div class="seg-lista">${abas.map(([v, t, q, cor]) => `<button data-f="${v}" class="${filtro === v ? 'ativo' : ''}${v === 'equipe' && q ? ' equipe-nova' : ''}">${t}${q ? `<span class="n ${cor}">${q}</span>` : ''}</button>`).join('')}</div>`;
   $('#mais-filtros').innerHTML = `<select class="mais-filtros${noMais ? ' ativo' : ''}" title="Mais filtros"><option value="">${noMais ? '' : '⋯'}</option>${mais.map(([v, t]) => `<option value="${esc(v)}"${filtro === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
@@ -3304,7 +3304,7 @@ function conferirEsperas() {
     if (vezes < 1 || (alertasEspera.get(c.ticket.protocolo) || 0) >= vezes) continue;
     alertasEspera.set(c.ticket.protocolo, vezes);
     alarme(); // toca mesmo com os avisos desligados: cliente esperando demais é prioridade
-    const titulo = `⏰ ${c.nome || c.nomeSgp || fone(c.numero)} esperando há ${duracao(agora - c.ticket.abertoEm)}`;
+    const titulo = `${c.nome || c.nomeSgp || fone(c.numero)} esperando há ${duracao(agora - c.ticket.abertoEm)}`;
     if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
       const n = new Notification(titulo, { body: 'Cliente na fila sem resposta', tag: `espera-${c.ticket.protocolo}` });
       n.onclick = () => { window.focus(); abrirAba('conversas'); abrirConversa(c.id); n.close(); };
@@ -3312,7 +3312,7 @@ function conferirEsperas() {
   }
   const ativos = new Set(esperando.map((c) => c.ticket.protocolo));
   for (const p of alertasEspera.keys()) if (!ativos.has(p)) alertasEspera.delete(p);
-  document.title = esperando.some((c) => agora - c.ticket.abertoEm > ESPERA_LIMITE) ? `(⏰ ${esperando.length}) Central de atendimento` : 'Central de atendimento';
+  document.title = esperando.some((c) => agora - c.ticket.abertoEm > ESPERA_LIMITE) ? `(${esperando.length}) Central de atendimento` : 'Central de atendimento';
 }
 setInterval(conferirEsperas, 20000);
 
