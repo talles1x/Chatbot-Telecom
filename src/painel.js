@@ -278,10 +278,17 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
   // ---------- Conversas ----------
   async function listarConversas() {
     const chats = await client.getChats();
-    const lista = chats
+    const todas = chats
       .filter((c) => !c.isGroup && !String(c.id._serialized).includes('status') && !String(c.id._serialized).endsWith('@newsletter'))
-      .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
-      .slice(0, 80);
+      .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    const lista = todas.slice(0, 80);
+    // A equipe aparece toda na aba Equipe, mesmo quem não conversa há tempo (antes só entrava quem estava entre as 80 mais recentes)
+    const daEquipe = (c) => {
+      const id = c.id._serialized;
+      const direto = id.endsWith('@c.us') ? id.split('@')[0] : '';
+      return ehEquipe(id) || outroEscritorio('', id) || Boolean(direto && papelDe(direto));
+    };
+    for (const c of todas.slice(80, 600)) if (daEquipe(c)) lista.push(c);
     // Quem está na fila aparece mesmo se a conversa for antiga
     for (const t of atendimento.fila()) {
       if (!lista.some((c) => c.id._serialized === t.chatId)) {
