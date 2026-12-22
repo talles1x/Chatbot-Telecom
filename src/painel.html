@@ -851,6 +851,51 @@
   .ia-texto h5 { margin: 10px 0 4px; font-size: 14px; font-family: var(--display); }
   .ia-texto ul { margin: 4px 0 8px; padding-left: 20px; }
   .ia-texto small { display: block; margin-top: 10px; font-size: 11.5px; }
+
+  /* ================= Ajustes de UX (dez/2026) ================= */
+  /* 1. Caixa de mensagem: quando a conversa é estreita, o texto ocupa a linha toda e os botões vão para baixo */
+  .conversa { container-type: inline-size; container-name: conv; }
+  .escrever textarea { min-height: 44px; max-height: 132px; line-height: 1.45; }
+  @container conv (max-width: 720px) {
+    .escrever { flex-wrap: wrap; row-gap: 8px; }
+    .escrever textarea { order: -1; flex: 1 1 100%; }
+    .escrever #relogio { margin-left: auto; }
+  }
+  /* Avisos no canto de cima: não cobrem mais o botão Enviar */
+  .toasts { left: 20px; right: auto; bottom: 20px; }
+  @media (max-width: 900px) { .toasts { left: 12px; right: 12px; bottom: auto; top: 64px; } .tem-conversa .toasts { top: auto; bottom: 150px; } }
+  /* 2. Cabeçalho da conversa: nome inteiro; botões viram só ícone quando falta espaço */
+  @container conv (max-width: 760px) {
+    .cab-conversa .acoes .botao { font-size: 0; gap: 0; width: 38px; padding: 0; justify-content: center; }
+  }
+  .cab-conversa .quem b { flex-wrap: wrap; row-gap: 2px; white-space: normal; }
+  .cab-conversa .quem b .nome-cab { white-space: nowrap; max-width: 100%; }
+  /* 3. Cores: o tema da época fica no menu, fundos e enfeites; botões, abas e links voltam à cor da marca.
+     Vermelho volta a significar só "atenção" (espera longa, fatura vencida) */
+  :root[data-saz]:not([data-tema="escuro"]) {
+    --azul: #1F6FEB; --azul-2: #4C8DF6; --azul-claro: #E8F1FE; --azul-mclaro: #F3F8FF; --azul-texto: #1550B8;
+    --info: #1F6FEB; --info-fundo: #E8F1FE; --anel: 0 0 0 3px rgba(31,111,235,.22);
+  }
+  :root[data-tema="escuro"][data-saz] {
+    --azul: #58A6FF; --azul-2: #79B8FF; --azul-claro: #16304F; --azul-mclaro: #12253D; --azul-texto: #A5CBFF;
+    --info: #58A6FF; --info-fundo: #16304F; --anel: 0 0 0 3px rgba(88,166,255,.35);
+  }
+  /* Aba Equipe com mensagem nova: pontinho discreto em vez do botão inteiro vermelho piscando */
+  .seg-lista button.equipe-nova { background: none; color: var(--texto); animation: none; }
+  .seg-lista button.equipe-nova .n.equipe { background: var(--alerta); color: #fff; animation: pulsar-equipe 1.6s ease-in-out infinite; }
+  .seg-lista button.equipe-nova.ativo { background: var(--marca); color: #fff; }
+  /* 4. Abas da lista: a selecionada fica clara, as outras discretas */
+  .seg-lista button { font-size: 12.5px; }
+  /* 5. Visão geral: nomes completos nas barras e enfeite sem invadir os cards */
+  .barras-h div { grid-template-columns: minmax(150px, 42%) 1fr 40px; }
+  .barras-h span { white-space: normal; line-height: 1.25; }
+  .cena-pagina .ilustra { height: min(60vh, 520px); right: -60px; bottom: -60px; opacity: .45; }
+  #aba-inicio .bloco, #aba-inicio .kpi { position: relative; z-index: 1; }
+  /* 7. Celular: caixa de mensagem maior */
+  @media (max-width: 900px) {
+    .escrever { padding: 8px 10px 10px; }
+    .escrever textarea { font-size: 16px; min-height: 44px; }
+  }
 </style>
 </head>
 <body>
@@ -927,7 +972,7 @@
     <section class="aba" id="aba-conversas">
       <div class="lista">
         <div class="topo-lista">
-          <div class="linha-busca"><div class="busca"><svg class="ic" data-i="busca"></svg><input class="campo" id="busca" placeholder="Buscar nome, número ou mensagem" autocomplete="off"></div><span id="mais-filtros"></span></div>
+          <div class="linha-busca"><div class="busca"><svg class="ic" data-i="busca"></svg><input class="campo" id="busca" placeholder="Buscar conversa…" title="Busca por nome, número ou texto da mensagem" autocomplete="off"></div><span id="mais-filtros"></span></div>
           <div class="abas-lista" id="filtros"></div>
           <div class="filtro-linha" id="filtro-linha" hidden><button class="ativo" data-fl="1">Linha 1</button><button data-fl="2">Linha 2</button></div>
         </div>
@@ -1675,6 +1720,9 @@ function abrirAba(nome) {
   if (!souAdmin() && SO_ADMIN.includes(nome)) nome = 'inicio';
   abaAtual = nome;
   document.body.classList.remove('menu-aberto');
+  // Em telas até 1600px, as Conversas usam o menu recolhido (só ícones) para sobrar espaço para a conversa,
+  // a não ser que a pessoa tenha aberto o menu de propósito
+  document.body.classList.toggle('recolhido', lerLocal('menu') === 'recolhido' || (nome === 'conversas' && innerWidth <= 1600 && lerLocal('menu') !== 'aberto'));
   $$('#nav button').forEach((b) => b.classList.toggle('ativo', b.dataset.aba === nome));
   $$('.aba').forEach((a) => a.classList.toggle('ativa', a.id === `aba-${nome}`));
   $('#titulo-pagina').textContent = TITULOS[nome] || '';
@@ -2119,7 +2167,7 @@ async function abrirConversa(id, manter, pronta) {
         <button class="botao icone" id="anexar" title="Enviar foto, áudio ou PDF">${ic('clipe')}</button>
         <input type="file" id="arquivo" hidden>
         <button class="botao icone" id="microfone" title="Gravar áudio (mensagem de voz)">${ic('mic')}</button>
-        <textarea class="campo" id="texto" rows="1" placeholder="Escreva uma mensagem · / para respostas rápidas"></textarea>
+        <textarea class="campo" id="texto" rows="1" placeholder="${innerWidth < 600 ? 'Mensagem' : 'Escreva uma mensagem · / para respostas rápidas'}"></textarea>
         <button class="botao icone" id="relogio" title="Agendar esta mensagem">${ic('relogio')}</button>
         <button class="botao primario" id="enviar">${ic('enviar')}<span>Enviar</span></button>
       </div>
