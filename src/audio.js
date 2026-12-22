@@ -34,7 +34,11 @@ function decodificar(arquivo) {
   return new Promise((resolve, reject) => {
     execFile(
       ffmpeg,
-      ['-hide_banner', '-loglevel', 'error', '-i', arquivo, '-t', String(cfg.audio.maxSegundos), '-ar', '16000', '-ac', '1', '-f', 'f32le', 'pipe:1'],
+      // Limpa o áudio antes de transcrever: corta ruído grave (vento, motor) e agudo, tira chiado e
+      // nivela o volume (áudio baixo ou estourado era a principal causa de palavras trocadas)
+      ['-hide_banner', '-loglevel', 'error', '-i', arquivo, '-t', String(cfg.audio.maxSegundos),
+        '-af', 'highpass=f=90,lowpass=f=7000,afftdn=nf=-25,dynaudnorm=f=150:g=15',
+        '-ar', '16000', '-ac', '1', '-f', 'f32le', 'pipe:1'],
       { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 },
       (erro, saida) => {
         if (erro) return reject(erro);
@@ -43,6 +47,17 @@ function decodificar(arquivo) {
     );
   });
 }
+
+// Palavras do dia a dia do provedor que o Whisper costuma errar
+const TERMOS = [
+  [/\b(wi ?fi|uai ?fai|wai ?fai|uaifai)\b/gi, 'Wi-Fi'],
+  [/\b(roteado|roteadô|rotiador)\b/gi, 'roteador'],
+  [/\b(super ?net|super nete|supernete)\b/gi, 'SuperNet'],
+  [/\b(pics|piques|pixe)\b/gi, 'Pix'],
+  [/\b(bole?to)\b/gi, 'boleto'],
+  [/\b(internete|interneti)\b/gi, 'internet'],
+];
+function corrigirTermos(t) { return TERMOS.reduce((acc, [re, certo]) => acc.replace(re, certo), t); }
 
 // dados: Buffer do áudio. Retorna o texto, ou null se não deu para entender.
 function transcrever(dados) {
@@ -54,8 +69,10 @@ function transcrever(dados) {
       if (amostras.length < 16000 * 0.5) return null; // menos de meio segundo
       const asr = await carregarModelo();
       const inicio = Date.now();
-      const r = await asr(amostras, { language: 'portuguese', task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 });
-      const texto = String((r && r.text) || '').trim();
+      // no_repeat_ngram_size evita o Whisper repetir a mesma frase em loop; num_beams escolhe a frase mais provável
+      const base = { language: 'portuguese', task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 };
+      const r = await asr(amostras, { ...base, no_repeat_ngram_size: 4, num_beams: 2 }).catch(() => asr(amostras, base));
+      const texto = corrigirTermos(String((r && r.text) || '').trim());
       if (cfg.debug) console.log(`[áudio] transcrito em ${((Date.now() - inicio) / 1000).toFixed(1)}s`);
       // Whisper às vezes "inventa" frases em silêncio/ruído
       if (!texto || /^(\[.*\]|\(.*\)|legendas? (pela|por)|obrigad[oa]\.?)$/i.test(texto)) return null;

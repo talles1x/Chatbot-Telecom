@@ -144,7 +144,7 @@ module.exports = {
   limiteDocsDia: num(process.env.LIMITE_CPFS_DIA, 3),
   audio: {
     ativo: process.env.TRANSCREVER_AUDIO !== 'false',
-    modelo: process.env.WHISPER_MODELO || 'Xenova/whisper-base',
+    modelo: process.env.WHISPER_MODELO || 'Xenova/whisper-small', // "small" erra bem menos em português que o "base" (baixa ~250 MB na 1ª vez)
     maxSegundos: num(process.env.AUDIO_MAX_SEGUNDOS, 90),
   },
 };
