@@ -1082,6 +1082,10 @@
   .corretor-lista { display: flex; flex-wrap: wrap; gap: 8px; }
   .corretor-pessoa { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--superficie-2); cursor: pointer; font-weight: 600; }
   .corretor-pessoa small { color: var(--texto-3); font-weight: 500; }
+
+  /* Menus suspensos (Encerrar etc.) sempre sólidos: dentro de barras de vidro o desfoque não funciona e o texto de trás aparecia */
+  .menu-suspenso { background: var(--superficie) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+    border: 1px solid var(--borda-forte) !important; box-shadow: 0 16px 40px rgba(0,0,0,.28) !important; opacity: 1; }
 </style>
 </head>
 <body>
