@@ -1,5 +1,7 @@
 # Chatbot Telecom (WhatsApp por QR code + SGP)
 
+<p align="center"><img src="assets/readme/capa.jpg" alt="Capa do case do Chatbot Telecom: painel de atendimento" width="520"></p>
+
 > Desenvolvido por **Talles Oliveira** ([github.com/talles1x](https://github.com/talles1x)). Licença MIT, veja [Autor e licença](#autor-e-licença).
 
 ## Objetivo
