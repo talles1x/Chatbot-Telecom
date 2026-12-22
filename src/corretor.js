@@ -3,7 +3,7 @@
 
 const TROCAS = [
   ['vc', 'você'], ['vcs', 'vocês'], ['voce', 'você'], ['voces', 'vocês'], ['tbm', 'também'], ['tb', 'também'], ['tambem', 'também'],
-  ['nao', 'não'], ['eh', 'é'], ['q', 'que'], ['pq', 'porque'], ['porq', 'porque'], ['oq', 'o que'], ['blz', 'beleza'],
+  ['nao', 'não'], ['en', 'em'], ['necessario', 'necessário'], ['nesesario', 'necessário'], ['tambem', 'também'], ['eh', 'é'], ['q', 'que'], ['pq', 'porque'], ['porq', 'porque'], ['oq', 'o que'], ['blz', 'beleza'],
   ['obg', 'obrigado'], ['brigado', 'obrigado'], ['msg', 'mensagem'], ['msm', 'mesmo'], ['td', 'tudo'], ['tds', 'todos'], ['hj', 'hoje'],
   ['amanha', 'amanhã'], ['entao', 'então'], ['so', 'só'], ['ja', 'já'], ['ate', 'até'], ['esta', 'está'], ['estao', 'estão'],
   ['sao', 'são'], ['voces', 'vocês'], ['ai', 'aí'], ['la', 'lá'], ['tecnico', 'técnico'], ['tecnicos', 'técnicos'], ['servico', 'serviço'],
@@ -14,6 +14,50 @@ const TROCAS = [
   ['pagamento', 'pagamento'], ['ligacao', 'ligação'], ['previsao', 'previsão'], ['regiao', 'região'], ['vamo', 'vamos'],
 ].filter(([a, b]) => a !== b);
 const MAPA = new Map(TROCAS);
+
+
+// ----- Palavras escritas errado (s/z, m/n, ç/ss, x/ch, g/j, i/e no fim, acento...) -----
+// Usa uma lista de ~190 mil palavras do português (carrega em ~0,1s, uma vez). Só troca quando acha a
+// palavra certa com 1 ou 2 desses erros; se não achar, deixa como está (não inventa).
+let dic;
+function dicionario() {
+  if (dic !== undefined) return dic;
+  try { dic = new Set(require('an-array-of-portuguese-words')); } catch { dic = null; }
+  return dic;
+}
+const ACENTOS = { a: ['á', 'â', 'ã', 'à'], e: ['é', 'ê'], i: ['í'], o: ['ó', 'ô', 'õ'], u: ['ú'], c: ['ç'] };
+function variantes(w) {
+  const out = new Set();
+  const troca = (re, por) => { let m; const r = new RegExp(re, 'g'); while ((m = r.exec(w))) out.add(w.slice(0, m.index) + por + w.slice(m.index + m[0].length)); };
+  troca('(?<=[aeiouáéíóú])s(?=[aeiouáéíóú])', 'ss'); troca('z', 's'); troca('s', 'z'); troca('ss', 's'); troca('ss', 'ç'); troca('ç', 'ss'); troca('ç', 's'); troca('s', 'ç');
+  troca('c(?=[ei])', 's'); troca('s(?=[ei])', 'c'); troca('sc', 's'); troca('s(?=[ei])', 'sc');
+  troca('n(?=[pb])', 'm'); troca('m(?=[^pb\\s])', 'n'); troca('n$', 'm'); troca('m$', 'n');
+  troca('x', 'ch'); troca('ch', 'x'); troca('j(?=[ei])', 'g'); troca('g(?=[ei])', 'j');
+  troca('i$', 'e'); troca('u$', 'o'); troca('l$', 'u'); troca('u$', 'l');
+  if (/^h/.test(w)) out.add(w.slice(1)); else out.add('h' + w);
+  troca('rr', 'r'); troca('(?<=[aeiou])r(?=[aeiou])', 'rr');
+  troca('ao$', 'ão'); troca('oes$', 'ões'); troca('aes$', 'ães');
+  for (let i = 0; i < w.length; i++) for (const a of ACENTOS[w[i]] || []) out.add(w.slice(0, i) + a + w.slice(i + 1));
+  out.delete(w);
+  return [...out];
+}
+function corrigirPalavra(p) {
+  const w = p.toLowerCase();
+  const S = dicionario();
+  if (!S || w.length < 3 || S.has(w)) return p;
+  let achou = variantes(w).filter((v) => S.has(v));
+  if (!achou.length) { // dois erros na mesma palavra (ex.: "nesesario")
+    const dois = new Set();
+    for (const v of variantes(w)) for (const v2 of variantes(v)) if (S.has(v2)) dois.add(v2);
+    achou = [...dois];
+  }
+  if (!achou.length) return p;
+  const semAcento = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  // Várias opções que só diferem no acento: fica a acentuada. Senão, a primeira pela ordem dos erros mais comuns
+  const base = semAcento(achou[0]);
+  const c = achou.filter((x) => semAcento(x) === base).sort((a, b) => (b !== semAcento(b)) - (a !== semAcento(a)))[0];
+  return p[0] === p[0].toUpperCase() ? c[0].toUpperCase() + c.slice(1) : c;
+}
 
 function corrigir(texto) {
   let t = String(texto || '');
@@ -31,7 +75,7 @@ function corrigir(texto) {
   t = t.replace(/(https?:\/\/\S+|\S+@\S+)|([A-Za-zÀ-ÿ]+)/g, (tudo, link, palavra) => {
     if (link) return link;
     const certo = MAPA.get(palavra.toLowerCase());
-    if (!certo) return palavra;
+    if (!certo) return corrigirPalavra(palavra);
     return /^[A-ZÀ-Þ]/.test(palavra) ? certo[0].toUpperCase() + certo.slice(1) : certo;
   });
   // "eu" sozinho e começo de cada frase/linha em maiúscula
