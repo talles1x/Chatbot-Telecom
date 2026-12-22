@@ -137,6 +137,8 @@
     :root:not([data-saz]) .lado h1 { font-size: 28px; }
     :root:not([data-saz]) .form-lado form { padding: 28px 24px; }
   }
+  .erro:empty { display: none; }
+  :root[data-saz] .rodape { margin-top: 24px; }
 </style>
 </head>
 <body>
@@ -222,7 +224,8 @@
     return '';
   }
   (() => {
-    let ligado = false; try { ligado = localStorage.getItem('tema-epoca') === 'sim'; } catch {}
+    // A tela de login sempre usa o tema da época (muda sozinho pela data); o botão do painel vale só para o painel
+    const ligado = true;
     const t = ligado && TEMAS_EPOCA[temaDaEpoca()];
     if (!t) return;
     const r = document.documentElement;
