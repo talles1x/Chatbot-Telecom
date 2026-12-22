@@ -108,6 +108,35 @@
   @keyframes brilho { from { opacity: .3; } to { opacity: .8; } }
   @media (prefers-reduced-motion: reduce) { .neve { animation: none !important; } }
   @media (max-width: 760px) { body { grid-template-columns: 1fr; } .lado { padding: 28px 20px; min-height: 220px; } .lado h1 { font-size: 30px; } .saz-deco { font-size: 56px; right: 20px; top: 24px; } }
+
+  /* ================= Visual padrão (sem tema da época): alinhado numa grade de 8px ================= */
+  :root:not([data-saz]) { --display: var(--fonte); }
+  :root:not([data-saz]) body { display: flex; align-items: center; justify-content: center; gap: 96px; padding: 64px; min-height: 100vh;
+    background: var(--marca); }
+  :root:not([data-saz]) body::after, :root:not([data-saz]) body::before { display: none; }
+  :root:not([data-saz]) .lado { flex: 0 1 460px; padding: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 32px; overflow: visible; }
+  :root:not([data-saz]) .logo { width: 64px; height: 64px; box-shadow: none; }
+  :root:not([data-saz]) .lado h1 { font: 700 40px/1.12 var(--fonte); letter-spacing: -.02em; }
+  :root:not([data-saz]) .lado p { margin: 16px 0 0; max-width: 400px; font-size: 16px; line-height: 1.5; color: rgba(255,255,255,.7); }
+  :root:not([data-saz]) .form-lado { flex: 0 0 400px; padding: 0; display: block; overflow: visible; }
+  :root:not([data-saz]) .form-lado form { max-width: none; padding: 40px; border-radius: 16px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
+    box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  :root:not([data-saz]) form h2 { font: 700 24px/1.2 var(--fonte); margin: 0 0 8px; letter-spacing: -.01em; }
+  :root:not([data-saz]) form .sub { margin: 0 0 32px; font-size: 14px; line-height: 1.5; }
+  :root:not([data-saz]) label { margin: 0 0 8px; font-size: 13px; }
+  :root:not([data-saz]) input { height: 48px; margin: 0 0 24px; border-radius: 10px; border-width: 1px; }
+  :root:not([data-saz]) button#entrar { height: 48px; margin: 8px 0 0; border-radius: 10px; font-size: 15px; }
+  :root:not([data-saz]) .erro { margin-top: 16px; min-height: 0; }
+  :root:not([data-saz]) .erro:empty { display: none; }
+  :root:not([data-saz]) .rodape { margin-top: 24px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,.12); font-size: 13px; line-height: 1.5; }
+  :root:not([data-saz]) .cert { margin-top: 16px; padding: 16px; border-radius: 10px; font-size: 13px; line-height: 1.5; }
+  @media (max-width: 900px) {
+    :root:not([data-saz]) body { flex-direction: column; align-items: stretch; gap: 40px; padding: 40px 20px; justify-content: flex-start; }
+    :root:not([data-saz]) .lado, :root:not([data-saz]) .form-lado { flex: none; max-width: 440px; width: 100%; margin: 0 auto; }
+    :root:not([data-saz]) .lado { gap: 24px; }
+    :root:not([data-saz]) .lado h1 { font-size: 28px; }
+    :root:not([data-saz]) .form-lado form { padding: 28px 24px; }
+  }
 </style>
 </head>
 <body>
@@ -135,18 +164,18 @@
       <div class="erro" id="erro" role="alert"></div>
       <div class="rodape">Esqueceu a senha? Peça a quem já tem acesso para criar uma nova em Configurações › Atendentes.</div>
       <div class="cert" id="cert" hidden>
-        <div data-so="win">🔒 O navegador mostra "Não seguro"? Instale o certificado do painel neste computador (uma vez só):
+        <div data-so="win">O navegador mostra "Não seguro"? Instale o certificado do painel neste computador (uma vez só):
           <a href="/instalar-certificado.bat" download>baixar o instalador</a>, abra o arquivo, aceite o pedido de administrador e reabra o navegador.</div>
-        <div data-so="ios" hidden>🔒 <b>iPhone / iPad (Safari):</b> instale o certificado do painel (uma vez só):<br>
+        <div data-so="ios" hidden><b>iPhone / iPad (Safari):</b> instale o certificado do painel (uma vez só):<br>
           1. <a href="/certificado-painel.cer">Baixar o certificado</a> e toque em <b>Permitir</b>.<br>
           2. Ajustes › <b>Perfil Baixado</b> › Instalar.<br>
           3. Ajustes › Geral › Sobre › <b>Ajustes de Confiança de Certificados</b> › ligue o "Painel do bot".<br>
           4. Feche e abra o Safari de novo.</div>
-        <div data-so="mac" hidden>🔒 <b>Mac (Safari):</b> instale o certificado do painel (uma vez só):<br>
+        <div data-so="mac" hidden><b>Mac (Safari):</b> instale o certificado do painel (uma vez só):<br>
           1. <a href="/certificado-painel.cer">Baixar o certificado</a> e abra o arquivo (vai para o Acesso às Chaves).<br>
           2. No Acesso às Chaves, dê dois cliques em "Painel do bot" › Confiança › <b>Confiar sempre</b>, e digite a senha do Mac.<br>
           3. Feche e abra o Safari de novo.</div>
-        <div data-so="android" hidden>🔒 <b>Android:</b> <a href="/certificado-painel.cer">baixar o certificado</a>, depois Configurações › Segurança › Criptografia e credenciais › Instalar certificado › Certificado CA, e escolha o arquivo baixado.</div>
+        <div data-so="android" hidden><b>Android:</b> <a href="/certificado-painel.cer">baixar o certificado</a>, depois Configurações › Segurança › Criptografia e credenciais › Instalar certificado › Certificado CA, e escolha o arquivo baixado.</div>
       </div>
     </form>
   </div>
