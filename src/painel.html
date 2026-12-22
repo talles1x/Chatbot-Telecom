@@ -1089,6 +1089,10 @@
   /* O cabeçalho da conversa (vidro) cria uma camada própria: fica acima das mensagens para o menu de Encerrar abrir por cima */
   .cab-conversa { position: relative; z-index: 30; }
   .menu-suspenso { z-index: 40; }
+
+  /* Barra de cima acima de tudo da página: o seletor de atendente e outros menus dela abrem por cima da conversa */
+  header.topo { position: relative; z-index: 60 !important; }
+  header.topo .menu-suspenso, header.topo [class*="lista"], header.topo .pop { z-index: 70; }
 </style>
 </head>
 <body>
