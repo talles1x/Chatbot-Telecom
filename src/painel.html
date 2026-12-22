@@ -990,10 +990,10 @@
   /* ===== Personalidade própria por cima da base iOS =====
      - títulos e números numa grotesca com caráter (Bricolage Grotesque)
      - rótulos pequenos em mono, maiúsculos e espaçados (assinatura "de ferramenta")
-     - um segundo tom, laranja, usado com parcimônia: nome na saudação, marcador do menu, foco
+     - um segundo tom, verde WhatsApp, usado com parcimônia: nome na saudação, marcador do menu, foco
      - fundo da conversa com grade de pontos e um fio de cor na barra de cima */
-  :root:not([data-saz]) { --assinatura: #FF5A1F; --titulo: "Bricolage Grotesque", var(--display); --mono: "JetBrains Mono", ui-monospace, monospace; }
-  :root:not([data-saz])[data-tema="escuro"] { --assinatura: #FF7A45; }
+  :root:not([data-saz]) { --assinatura: #25D366; --titulo: "Bricolage Grotesque", var(--display); --mono: "JetBrains Mono", ui-monospace, monospace; }
+  :root:not([data-saz])[data-tema="escuro"] { --assinatura: #2EE57A; }
   :root:not([data-saz]) .faixa-marca h2, :root:not([data-saz]) header.topo h1, :root:not([data-saz]) #titulo-pagina,
   :root:not([data-saz]) .kpi .num, :root:not([data-saz]) .bloco .cab h3, :root:not([data-saz]) .cab-conversa .quem b, :root:not([data-saz]) .marca .nome b {
     font-family: var(--titulo); font-optical-sizing: auto; }
@@ -1003,11 +1003,11 @@
   :root:not([data-saz]) .kpi .num { font-size: 30px; font-weight: 700; letter-spacing: -.03em; }
   :root:not([data-saz]) .kpi .rot, :root:not([data-saz]) aside.menu .grupo, :root:not([data-saz]) .grupo-lista, :root:not([data-saz]) .item-grupo {
     font-family: var(--mono); font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .14em; }
-  /* Marcador do menu: um traço laranja no item ativo */
+  /* Marcador do menu: um ponto verde no item ativo */
   :root:not([data-saz]) aside.menu nav button.ativo { position: relative; }
   :root:not([data-saz]) aside.menu nav button.ativo::after { content: ""; position: absolute; right: 12px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--assinatura); box-shadow: 0 0 0 3px rgba(255,255,255,.9); }
   :root:not([data-saz])[data-tema="escuro"] aside.menu nav button.ativo::after { box-shadow: 0 0 0 3px rgba(0,0,0,.35); }
-  /* Fio de cor sob a barra de cima: azul do sistema indo para o laranja da assinatura */
+  /* Fio de cor sob a barra de cima: azul do sistema indo para o verde da assinatura */
   :root:not([data-saz]) header.topo { box-shadow: inset 0 -2px 0 0 transparent; background-image: linear-gradient(90deg, var(--azul), var(--assinatura)); background-size: 100% 2px; background-repeat: no-repeat; background-position: bottom; }
   /* Conversa: grade de pontos discreta no fundo */
   :root:not([data-saz]) .conversa { background-image: radial-gradient(color-mix(in srgb, var(--texto) 9%, transparent) 1px, transparent 1.2px); background-size: 18px 18px; }
