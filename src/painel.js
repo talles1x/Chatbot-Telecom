@@ -224,10 +224,30 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
   }, 1000);
   client.on('message_create', (m) => { if (!m.isStatus && !String(m.from || '').endsWith('@g.us')) emitir('mensagem', { chat: m.fromMe ? m.to : m.from }); });
   // Ligação recebida no WhatsApp: entra no histórico e avisa o painel na hora
+  const chamadasVistas = new Set();
+  function anotarChamada({ id, chatId, em, video, origem }) {
+    const chave = `${chatId}|${Math.floor((em || Date.now()) / 60000)}`; // a mesma ligação pode chegar pelos dois caminhos
+    if (chamadasVistas.has(chave) || chamadasVistas.has(id)) return;
+    chamadasVistas.add(chave); if (id) chamadasVistas.add(id);
+    if (chamadasVistas.size > 400) chamadasVistas.delete(chamadasVistas.values().next().value);
+    atendimento.registrarChamada({ id: id || chave, chatId, em: em || Date.now(), video: Boolean(video) });
+    registrar(`[ligação] ${video ? 'chamada de vídeo' : 'ligação'} recebida pelo WhatsApp${origem ? ` (${origem})` : ''}`);
+    emitir('chamada', { chat: chatId, nome: nomes.get(chatId) || '', video: Boolean(video) });
+  }
+  // O aviso direto de ligação do WhatsApp Web parou de chegar nas versões novas. Toda ligação também deixa
+  // um registro na conversa ("Ligação de voz perdida", tipo call_log): usamos esse registro como garantia.
+  client.on('message', (m) => {
+    try {
+      if (!m || m.type !== 'call_log' || m.fromMe || String(m.from || '').endsWith('@g.us')) return;
+      const video = /video/i.test(String((m._data && (m._data.callType || m._data.subtype)) || m.body || ''));
+      anotarChamada({ id: m.id && m.id._serialized, chatId: m.from, em: (m.timestamp ? m.timestamp * 1000 : Date.now()), video, origem: 'registro na conversa' });
+    } catch (e) { registrar(`[ligação] erro ao registrar: ${e.message}`); }
+  });
   client.on('call', (call) => {
     try {
       const chatId = call.from;
       if (!chatId || call.isGroup || call.fromMe) return;
+      return anotarChamada({ id: call.id, chatId, em: (call.timestamp ? call.timestamp * 1000 : Date.now()), video: call.isVideo });
       atendimento.registrarChamada({ id: call.id, chatId, em: (call.timestamp ? call.timestamp * 1000 : Date.now()), video: call.isVideo });
       registrar(`[ligação] ${call.isVideo ? 'chamada de vídeo' : 'ligação'} recebida pelo WhatsApp`);
       emitir('chamada', { chat: chatId, nome: nomes.get(chatId) || '', video: Boolean(call.isVideo) });
