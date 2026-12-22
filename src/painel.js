@@ -608,7 +608,7 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
       // Administrador: com papéis definidos (Configurações › Atendentes), vale o papel de quem entrou, de qualquer
       // computador. Sem nenhum administrador definido, continua como antes: só no computador do bot.
       const ehAdmin = eu && login.temAdmin() ? login.papel(eu) === 'admin' : noPc;
-      if (!ehAdmin && ['POST /api/senha', 'POST /api/config', 'GET /api/config', 'POST /api/reiniciar', 'GET /api/acesso-remoto', 'POST /api/acesso-remoto', 'POST /api/whatsapp', 'POST /api/papel',
+      if (!ehAdmin && ['POST /api/senha', 'POST /api/config', 'GET /api/config', 'POST /api/reiniciar', 'GET /api/acesso-remoto', 'POST /api/acesso-remoto', 'GET /api/corretor', 'POST /api/corretor', 'POST /api/whatsapp', 'POST /api/papel',
         // Relatórios e fechamento de caixa: só administradores
         'GET /api/relatorio', 'POST /api/analise-ia', 'GET /api/caixas', 'GET /api/caixa/pagamentos'].includes(rota)) {
         return responder(res, 403, { erro: login.temAdmin() ? 'só administradores podem fazer isso' : 'isso só pode ser feito no computador do bot' });
@@ -640,6 +640,13 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
           return responder(res, 200, linhas.info());
         }
         return responder(res, 400, { erro: 'ação inválida' });
+      }
+      if (rota === 'GET /api/corretor') return responder(res, 200, { pessoas: corretor.pessoas(), doEnv: corretor.doEnv(), usuarios: login.comSenha() });
+      if (rota === 'POST /api/corretor') {
+        const { pessoas } = await corpo(req);
+        const lista = corretor.definirPessoas(pessoas);
+        registrar(`[painel] ${eu || 'computador do bot'} mudou quem tem correção de texto (${lista.length} pessoa(s))`);
+        return responder(res, 200, { ok: true, pessoas: lista });
       }
       if (rota === 'GET /api/acesso-remoto') {
         return responder(res, 200, {

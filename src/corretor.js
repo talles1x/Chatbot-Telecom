@@ -36,7 +36,26 @@ function corrigir(texto) {
   return t;
 }
 
-const nomesCorrigir = () => String(process.env.CORRIGIR_TEXTO_DE || '').split(',').map((n) => n.trim().toLowerCase()).filter(Boolean);
-const deveCorrigir = (...quem) => { const l = nomesCorrigir(); return quem.some((q) => q && l.includes(String(q).trim().toLowerCase())); };
+// Quem tem a correção ligada: escolhido em Configurações › Correção de texto e salvo em dados/corretor.json
+// (fica só no PC; a pasta dados/ não vai para o GitHub). CORRIGIR_TEXTO_DE no .env continua valendo.
+const fs = require('fs');
+const path = require('path');
+const ARQ = path.join(__dirname, '..', 'dados', 'corretor.json');
+let salvos = null;
+function lerSalvos() {
+  if (salvos) return salvos;
+  try { salvos = JSON.parse(fs.readFileSync(ARQ, 'utf-8')); } catch { salvos = {}; }
+  if (!Array.isArray(salvos.pessoas)) salvos.pessoas = [];
+  return salvos;
+}
+const doEnv = () => String(process.env.CORRIGIR_TEXTO_DE || '').split(',').map((n) => n.trim().toLowerCase()).filter(Boolean);
+const pessoas = () => [...new Set([...doEnv(), ...lerSalvos().pessoas.map((n) => String(n).trim().toLowerCase())])];
+function definirPessoas(lista) {
+  salvos = { ...lerSalvos(), pessoas: [...new Set((lista || []).map((n) => String(n).trim().toLowerCase()).filter(Boolean))].slice(0, 50) };
+  fs.mkdirSync(path.dirname(ARQ), { recursive: true });
+  fs.writeFileSync(ARQ, JSON.stringify(salvos, null, 2));
+  return pessoas();
+}
+const deveCorrigir = (...quem) => { const l = pessoas(); return quem.some((q) => q && l.includes(String(q).trim().toLowerCase())); };
 
-module.exports = { corrigir, deveCorrigir };
+module.exports = { corrigir, deveCorrigir, pessoas, definirPessoas, doEnv };

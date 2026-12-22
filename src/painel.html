@@ -1078,6 +1078,10 @@
     .item { min-height: 64px; }
     button, .botao { touch-action: manipulation; }
   }
+
+  .corretor-lista { display: flex; flex-wrap: wrap; gap: 8px; }
+  .corretor-pessoa { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--superficie-2); cursor: pointer; font-weight: 600; }
+  .corretor-pessoa small { color: var(--texto-3); font-weight: 500; }
 </style>
 </head>
 <body>
@@ -1248,6 +1252,7 @@
           <button data-sec="etiquetas">Etiquetas e encerramento</button>
           <button data-sec="atendentes">Atendentes</button>
           <button data-sec="remoto">Acesso remoto</button>
+          <button data-sec="corretor">Correção de texto</button>
           <button data-sec="textos">Textos do bot</button>
           <button data-sec="bot">Configurações do bot</button>
         </div>
@@ -1292,6 +1297,20 @@
           <div class="bloco">
             <div class="cab"><h3>Tentaram entrar e foram barrados</h3><span class="msg acao">desde que o bot ligou · quem tentar vê o próprio IP na tela e pode te passar</span></div>
             <div class="corpo" id="ip-recusados"></div>
+          </div>
+        </div>
+        <div class="secao" id="sec-corretor">
+          <div class="bloco">
+            <div class="cab"><h3>Correção automática de português</h3><span class="msg acao">vale na hora · fica salvo só neste computador</span></div>
+            <div class="corpo">
+              <p class="msg" style="margin:0 0 16px">Para quem estiver marcado, o painel corrige a mensagem antes de enviar: tira o <b>TUDO EM MAIÚSCULO</b> (deixa só o começo das frases), troca abreviações (vc, tbm, nao, obg…) e põe os acentos mais comuns. Links, números e protocolos não mudam.</p>
+              <div id="corretor-lista" class="corretor-lista"></div>
+              <div class="linha-form" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
+                <input class="campo" id="corretor-novo" placeholder="Outro nome de usuário" style="max-width:260px">
+                <button class="botao" id="corretor-add">Adicionar</button>
+              </div>
+              <div class="msg" style="margin-top:16px">Teste: <input class="campo" id="corretor-teste" placeholder="ESCREVA ALGO AQUI, VC VAI VER COMO FICA" style="margin-top:8px"><div id="corretor-saida" style="margin-top:8px;font-weight:600"></div></div>
+            </div>
           </div>
         </div>
         <div class="secao" id="sec-textos">
@@ -3251,6 +3270,7 @@ function desenharCaixa() {
 function abrirSecao(sec) {
   $$('#tabs button').forEach((x) => x.classList.toggle('ativo', x.dataset.sec === sec));
   $$('.secao').forEach((s) => s.classList.toggle('ativa', s.id === `sec-${sec}`));
+  if (sec === 'corretor') carregarCorretor();
 }
 $$('#tabs button').forEach((b) => b.addEventListener('click', () => abrirSecao(b.dataset.sec)));
 const CORES = [['green', 'Verde'], ['blue', 'Azul'], ['purple', 'Roxo'], ['teal', 'Turquesa'], ['red', 'Vermelho'], ['orange', 'Laranja'], ['pink', 'Rosa'], ['gray', 'Cinza']];
@@ -3274,6 +3294,37 @@ async function carregarConfig() {
 // ---------- Acesso remoto (IPs liberados à mão) ----------
 const TIPO_IP = { interna: 'Rede interna', provedor: 'Rede do provedor', internet: 'Internet' };
 const quandoIp = (t) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+// ----- Correção de texto -----
+let corretorPessoas = [];
+async function carregarCorretor() {
+  const box = $('#corretor-lista');
+  if (!box) return;
+  try {
+    const d = await api('/api/corretor');
+    corretorPessoas = d.pessoas;
+    const nomes = [...new Set([...d.usuarios.map((n) => n.toLowerCase()), ...d.pessoas])].sort();
+    box.innerHTML = nomes.length ? nomes.map((n) => {
+      const fixo = d.doEnv.includes(n);
+      return `<label class="corretor-pessoa"><input type="checkbox" data-n="${esc(n)}" ${d.pessoas.includes(n) ? 'checked' : ''} ${fixo ? 'disabled title="Definido no .env"' : ''}><span>${esc(n.replace(/^./, (x) => x.toUpperCase()))}</span>${fixo ? '<small>(.env)</small>' : ''}</label>`;
+    }).join('') : '<div class="msg">Nenhum usuário com senha ainda. Adicione pelo nome abaixo.</div>';
+    box.querySelectorAll('input[type=checkbox]').forEach((c) => c.addEventListener('change', salvarCorretor));
+  } catch (e) { box.innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
+}
+async function salvarCorretor(extra) {
+  const marcados = [...$$('#corretor-lista input[type=checkbox]:checked:not(:disabled)')].map((c) => c.dataset.n);
+  if (typeof extra === 'string' && extra) marcados.push(extra.toLowerCase());
+  try { await api('/api/corretor', { pessoas: marcados }); toast('Correção de texto atualizada.', 'ok'); carregarCorretor(); }
+  catch (e) { toast(e.message, 'erro'); }
+}
+$('#corretor-add').addEventListener('click', () => { const n = $('#corretor-novo').value.trim(); if (!n) return; $('#corretor-novo').value = ''; salvarCorretor(n); });
+// Prévia local (mesmas regras do servidor, versão resumida para o teste)
+$('#corretor-teste').addEventListener('input', (e) => {
+  let t = e.target.value; const letras = t.replace(/[^A-Za-zÀ-ÿ]/g, ''); const up = t.replace(/[^A-ZÀ-Þ]/g, '').length;
+  if (letras.length >= 4 && up / letras.length > 0.7) t = t.toLowerCase();
+  const T = { vc: 'você', vcs: 'vocês', tbm: 'também', tb: 'também', nao: 'não', obg: 'obrigado', q: 'que', pq: 'porque', hj: 'hoje', ja: 'já', so: 'só', amanha: 'amanhã', tecnico: 'técnico', conexao: 'conexão', entao: 'então', voce: 'você', esta: 'está' };
+  t = t.replace(/[A-Za-zÀ-ÿ]+/g, (w) => T[w.toLowerCase()] || w).replace(/(^|[.!?]\s+|\n\s*)([a-zà-ÿ])/g, (_, a, l) => a + l.toUpperCase());
+  $('#corretor-saida').textContent = t ? `Vai sair assim: ${t}` : '';
+});
 async function carregarAcessoRemoto() {
   let d;
   try { d = await api('/api/acesso-remoto'); } catch (e) {
