@@ -548,11 +548,13 @@ client.on('message', async (msg) => {
         return fluxo.receber(chatId, '', { audioFalhou: true });
       }
       // Imagem: o fluxo pode pedir para ler o texto dela (ficha do cliente mandada pelo técnico)
+      // Lê uma vez só: o fluxo (para decidir se é comprovante) e o painel (para conferir o valor) usam o mesmo texto
+      let leitura = null;
       const lerImagem = msg.type === 'image'
-        ? async () => {
+        ? () => (leitura = leitura || (async () => {
           const m = await baixarMidia(msg);
           return m && m.data ? ocr.lerTexto(Buffer.from(m.data, 'base64'), registrar) : null;
-        }
+        })())
         : null;
       await fluxo.receber(chatId, msg.body, { naoTexto, tipo: msg.type, encaminhada: !!(msg.isForwarded || msg.forwardingScore), lerImagem, msgId: msg.id && msg.id._serialized });
     });

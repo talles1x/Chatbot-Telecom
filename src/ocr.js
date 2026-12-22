@@ -89,7 +89,11 @@ const paraNumero = (txt) => Number(String(txt).replace(/\s/g, '').replace(/\.(?=
 function dadosComprovante(texto) {
   const bruto = String(texto || '');
   const t = bruto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const pareceComprovante = /comprovante|pix|transferencia|pagamento (efetuado|realizado)|pago com sucesso|autenticacao|id da transacao|recebedor|favorecido|destino/.test(t);
+  // Palavras fortes de comprovante. "pix" ou "destino" sozinhos aparecem em print de boleto, de app e de conversa,
+  // então só contam junto com outra palavra de pagamento
+  const forte = /comprovante|pagamento (efetuado|realizado|concluido|aprovado)|pago com sucesso|transferencia (realizada|efetuada|enviada|concluida)|pix (enviado|realizado|efetuado|concluido)|id da transacao|autenticacao|codigo de autenticacao/.test(t);
+  const fracas = ['pix', 'transferencia', 'recebedor', 'favorecido', 'pagador', 'destino', 'instituicao', 'chave'].filter((w) => t.includes(w)).length;
+  const pareceComprovante = forte || fracas >= 2;
   // Valor: de preferência na linha que fala "valor"/"total"; se não, o primeiro "R$"
   const linhas = t.split('\n');
   const RE_VALOR = /r\s?\$\s*(\d{1,3}(?:[.\s]?\d{3})*,\d{2})|(\d{1,3}(?:\.\d{3})*,\d{2})/;

@@ -674,7 +674,18 @@ function criarFluxo({
       }
       // Tem cara de comprovante: legenda de pagamento, PDF, cliente no meio do boleto ou foto sem legenda que não foi encaminhada
       const noFinanceiro = s && !expirou && (s.destino === 'financeiro' || ['financeiro', 'contrato', 'doc', 'verificar', 'confirmar_doc'].includes(s.etapa));
-      const comprovante = RE_PAGAMENTO.test(legenda) || tipo === 'document' || noFinanceiro || (!legenda && !encaminhada);
+      // Legenda de pagamento ou PDF: é comprovante. Foto sem legenda: lê o texto da imagem antes de decidir
+      // (antes toda foto sem legenda virava "comprovante", até selfie e foto do roteador)
+      let comprovante = RE_PAGAMENTO.test(legenda) || tipo === 'document';
+      if (!comprovante && tipo === 'image' && lerImagem && !encaminhada) {
+        const texto = await Promise.race([Promise.resolve(lerImagem()).catch(() => null), new Promise((r) => setTimeout(() => r(undefined), 20000))]);
+        if (texto === undefined) comprovante = noFinanceiro; // leitura demorou: no meio do financeiro, trata como comprovante
+        else {
+          const c = ocr.dadosComprovante(texto || '');
+          comprovante = c.pareceComprovante && (Boolean(c.valor) || noFinanceiro);
+          registrar(`[imagem] ${chatId}: ${comprovante ? 'parece comprovante' : 'não parece comprovante'}${c.valor ? ` (valor ${c.valor})` : ''}`);
+        }
+      } else if (!comprovante && tipo === 'image' && !lerImagem) comprovante = noFinanceiro;
       if (comprovante) await enviar(chatId, u.dentroDoHorario() ? MSG.comprovanteDentro : MSG.comprovanteFora());
       // Confere o comprovante com as faturas em segundo plano (o resultado aparece no painel para o atendente)
       if (comprovante && tipo === 'image' && lerImagem) {
