@@ -1042,6 +1042,42 @@
     background: color-mix(in srgb, var(--superficie) 62%, transparent);
     border-color: rgba(140,180,240,.14) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 14px 40px rgba(0,0,0,.30) !important; }
   :root:not([data-saz]):not([data-tema="escuro"]) .bloco, :root:not([data-saz]):not([data-tema="escuro"]) .kpi { border-color: rgba(255,255,255,.7) !important; }
+
+  /* ================= Celular: ajustes de uso ================= */
+  @media (max-width: 700px) {
+    /* Barra de cima: título não empurra os botões; o seletor de atendente vira só o avatar */
+    header.topo { gap: 8px; }
+    header.topo h1, :root:not([data-saz]) header.topo h1 { font-size: 18px !important; min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; }
+    header.topo .direita { gap: 6px; flex: none; }
+    /* Na página, o título grande repetido some (já está na barra de cima); fica só a explicação */
+    .titulo-pag h2 { display: none; }
+    .titulo-pag p { margin-top: 0; font-size: 13px; }
+    /* Avisos: embaixo, compactos, sem cobrir busca, abas e título */
+    .toasts, .tem-conversa .toasts { top: auto !important; bottom: calc(12px + env(safe-area-inset-bottom)); left: 12px; right: 12px; }
+    .tem-conversa .toasts { bottom: calc(132px + env(safe-area-inset-bottom)); }
+    .toast { font-size: 13px; padding: 10px 12px; }
+    /* Conversa: cabeçalho enxuto (sem a linha do motivo), botões menores, sem a dica do Enter */
+    .cab-conversa { padding: 8px 10px; gap: 8px; }
+    .cab-conversa .quem > span[style] { display: none !important; }
+    .cab-conversa .acoes { gap: 4px; }
+    .cab-conversa .acoes .botao { width: 36px; height: 36px; }
+    .aviso-envio { display: none; }
+    .escrever { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+    /* Abas e filtros que não cabem: rolam para o lado em vez de estourar a tela */
+    .seg, .seg-lista, .tabs, .filtros-periodo { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; max-width: 100%; }
+    .seg::-webkit-scrollbar, .seg-lista::-webkit-scrollbar { display: none; }
+    .seg button, .tabs button { flex: none; }
+    /* Rótulos em mono: menos espaçados para caber em uma linha */
+    :root:not([data-saz]) .kpi .rot { letter-spacing: .06em; font-size: 9.5px; }
+    :root:not([data-saz]) .kpi .num { font-size: 26px; }
+    :root:not([data-saz]) .faixa-marca h2 { font-size: 30px !important; }
+    :root:not([data-saz]) .faixa-marca p { letter-spacing: .06em; }
+    /* Tabelas largas: rolam dentro do cartão */
+    .bloco table { display: block; overflow-x: auto; white-space: nowrap; }
+    /* Toques confortáveis */
+    .item { min-height: 64px; }
+    button, .botao { touch-action: manipulation; }
+  }
 </style>
 </head>
 <body>
@@ -2549,7 +2585,7 @@ async function enviarVoz(conversa, blob) {
   try {
     await api('/api/enviar', { id: conversa, texto: '', arquivo: { voz: true, nome: `audio-${Date.now()}`, tipo: blob.type, base64 }, atendente: atendenteAtual, chave: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` });
     if (previa) previa.querySelector('.meta').textContent = 'enviada ✓';
-    setTimeout(() => { if (aberta === conversa) abrirConversa(aberta, true); }, 600);
+    setTimeout(() => { if (aberta === conversa) abrirConversa(aberta, true); }, 150);
   } catch (e) {
     if (previa) previa.remove();
     toast(`Não enviou o áudio: ${e.message}`, 'erro');
@@ -2760,7 +2796,7 @@ async function enviar() {
   try {
     await api('/api/enviar', pedido);
     if (previa) previa.querySelector('.meta').textContent = 'enviada ✓';
-    setTimeout(() => { if (aberta === conversaDoEnvio) abrirConversa(aberta, true); }, 600);
+    setTimeout(() => { if (aberta === conversaDoEnvio) abrirConversa(aberta, true); }, 150);
   } catch (e) {
     if (previa) previa.remove();
     // Não foi: devolve o texto para a caixa, sem perder nada
@@ -3578,6 +3614,7 @@ const contarChamadas = () => api('/api/chamadas?dias=1').then((l) => mostrarCont
 $('#ch-dias').addEventListener('change', carregarChamadas);
 $$('#ch-filtro button').forEach((b) => b.addEventListener('click', () => { filtroChamadas = b.dataset.f; $$('#ch-filtro button').forEach((x) => x.classList.toggle('ativo', x === b)); carregarChamadas(); }));
 
+let redesenharAberta = null;
 function conectarEventos() {
   const ev = new EventSource('/api/eventos');
   ev.addEventListener('status', () => { carregarStatus(); carregarConversas(); });
@@ -3586,7 +3623,9 @@ function conectarEventos() {
     const d = JSON.parse(e.data);
     clearTimeout(recarregar);
     recarregar = setTimeout(atualizarTelas, 600);
-    if (d.chat && d.chat === aberta) setTimeout(() => abrirConversa(aberta, true), 400);
+    // Conversa aberta: redesenha logo (a resposta já vem do cache do servidor); junta rajadas de mensagens
+    if (d.chat && d.chat === aberta) { clearTimeout(redesenharAberta); redesenharAberta = setTimeout(() => abrirConversa(aberta, true), 120); }
+    else if (d.chat) conversasGuardadas.delete(d.chat);
     if (d.cliente && d.naFila) avisar(`Nova mensagem de ${nomeDe(d.chat)}`, 'Cliente na fila de atendimento', d.chat);
   });
   ev.addEventListener('fila', (e) => {
