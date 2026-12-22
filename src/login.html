@@ -139,6 +139,32 @@
   }
   .erro:empty { display: none; }
   :root[data-saz] .rodape { margin-top: 24px; }
+
+  /* ===== Aparência inspirada no iOS atual (vidro líquido): cartão translúcido com desfoque forte,
+     cantos bem arredondados, borda de luz, campos e botão em pílula, fonte do sistema da Apple quando houver ===== */
+  :root { --ios: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; }
+  body, button, input { font-family: var(--ios); }
+  .lado h1 { font-family: var(--ios) !important; font-weight: 700 !important; letter-spacing: -.03em !important; }
+  form h2 { font-family: var(--ios) !important; font-weight: 700 !important; letter-spacing: -.02em; }
+  .form-lado form, :root[data-saz] .form-lado form {
+    border-radius: 32px; padding: 36px 32px;
+    background: linear-gradient(160deg, rgba(255,255,255,.16), rgba(255,255,255,.05) 45%, rgba(255,255,255,.08));
+    border: 1px solid rgba(255,255,255,.22);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.06), 0 30px 80px rgba(0,0,0,.45);
+    backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%);
+  }
+  .form-lado input, :root[data-saz] .form-lado input {
+    height: 50px; border-radius: 999px; padding: 0 20px; border: 1px solid rgba(255,255,255,.18);
+    background: rgba(255,255,255,.10); box-shadow: inset 0 1px 2px rgba(0,0,0,.25);
+  }
+  .form-lado input:focus { border-color: rgba(255,255,255,.55); box-shadow: inset 0 1px 2px rgba(0,0,0,.25), 0 0 0 4px rgba(255,255,255,.12); }
+  .form-lado label { padding-left: 20px; font-weight: 600; font-size: 13px; color: rgba(255,255,255,.85); }
+  button#entrar, :root[data-saz] button#entrar {
+    height: 52px; border-radius: 999px; text-transform: none; letter-spacing: 0; font-size: 16px; font-weight: 600;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 10px 30px color-mix(in srgb, var(--saz-acento, #000) 35%, transparent);
+  }
+  .form-lado .cert { border-radius: 20px; background: rgba(255,255,255,.08); }
+  .logo { box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 10px 30px rgba(0,0,0,.35); }
 </style>
 </head>
 <body>
