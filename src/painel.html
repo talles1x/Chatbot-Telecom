@@ -2369,7 +2369,7 @@ async function abrirConversa(id, manter, pronta) {
         <button class="botao icone" id="anexar" title="Enviar foto, áudio ou PDF">${ic('clipe')}</button>
         <input type="file" id="arquivo" hidden>
         <button class="botao icone" id="microfone" title="Gravar áudio (mensagem de voz)">${ic('mic')}</button>
-        <textarea class="campo" id="texto" rows="1" placeholder="${innerWidth < 600 ? 'Mensagem' : 'Escreva uma mensagem · / para respostas rápidas'}"></textarea>
+        <textarea class="campo" id="texto" rows="1" spellcheck="true" lang="pt-BR" autocapitalize="sentences" placeholder="${innerWidth < 600 ? 'Mensagem' : 'Escreva uma mensagem · / para respostas rápidas'}"></textarea>
         <button class="botao icone" id="relogio" title="Agendar esta mensagem">${ic('relogio')}</button>
         <button class="botao primario" id="enviar">${ic('enviar')}<span>Enviar</span></button>
       </div>

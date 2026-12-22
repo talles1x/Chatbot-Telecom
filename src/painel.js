@@ -8,6 +8,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const u = require('./util');
 const ocr = require('./ocr');
+const corretor = require('./corretor');
 const { criarLogin } = require('./login');
 const seg = require('./seguranca');
 const analise = require('./analise');
@@ -719,6 +720,8 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         let { texto } = pedido;
         if (!id || (!String(texto || '').trim() && !arquivo)) return responder(res, 400, { erro: 'faltou a conversa ou o texto' });
         // Assinatura com o nome de quem está atendendo (opção em Configurações › Atendentes)
+        // Correção automática de português para quem está em CORRIGIR_TEXTO_DE (.env)
+        if (String(texto || '').trim() && corretor.deveCorrigir(atendente, eu)) texto = corretor.corrigir(texto);
         if (atendente && atendimento.assinar() && String(texto || '').trim()) texto = `*${String(atendente).trim()}:*\n${String(texto).trim()}`;
         // Mensagem do atendente: o bot sai de cena nessa conversa (igual responder pelo celular)
         // Uma conversa de cada vez, na ordem em que o atendente mandou (várias mensagens seguidas não trocam de ordem)
