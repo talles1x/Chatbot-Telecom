@@ -509,8 +509,15 @@ function criarFluxo({
   const comentarioValido = (t) => String(t || '').replace(/[^\p{L}\p{N}]/gu, '').length >= 4;
   async function etapaPesquisa(chatId, s, texto, { naoTexto, audioFalhou }) {
     if (s.etapa === 'pesquisa_coment') {
-      sessoes.delete(chatId);
       const t = String(texto || '').trim();
+      // Corrigiu a nota logo depois (mandou "1", apagou e mandou "5"): vale a nota nova, não vira comentário
+      const outra = !naoTexto && !audioFalhou && t.length <= 12 ? notaDe(t) : null;
+      if (outra && !outra.resto && Date.now() - (s.visto || 0) < 3 * 60000) {
+        registrar(`[pesquisa] ${chatId}: corrigiu a nota de ${s.nota} para ${outra.nota}`);
+        s.etapa = 'pesquisa';
+        return etapaPesquisa(chatId, s, t, { naoTexto, audioFalhou });
+      }
+      sessoes.delete(chatId);
       if (naoTexto || audioFalhou || !t) return 'nao_era_nota';
       // Comentário opcional (nota 4 ou 5): pedido, agradecimento ou outro assunto não vira comentário
       if (s.comentOpcional && (ent.detectarIntencao(t) || ent.querAtendente(t) || ent.ehAgradecimento(t) || ent.ehCumprimento(t) || !comentarioValido(t))) {
