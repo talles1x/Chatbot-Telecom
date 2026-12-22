@@ -202,7 +202,6 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
   const cacheConversas = new Map(); // mensagens de cada conversa já buscadas no WhatsApp: id -> { em, nome, numero, msgs }
   function emitir(tipo, dados) {
     if (tipo === 'linhas') dados = semQr(dados);
-    if (tipo === 'mensagem' && dados && dados.chat) esquecerConversa(dados.chat);
     const linha = `event: ${tipo}\ndata: ${JSON.stringify(dados)}\n\n`;
     for (const res of clientes) res.write(linha);
   }
@@ -306,12 +305,48 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
   // Cache das mensagens de cada conversa: abrir de novo (ou atualizar sem nada novo) não pede tudo ao WhatsApp outra vez.
   // Some quando chega, sai, muda de visto, é apagada ou editada uma mensagem da conversa, ou depois de 2 minutos.
   function esquecerConversa(id) { if (id) cacheConversas.delete(String(id)); }
-  for (const ev of ['message', 'message_create', 'message_ack', 'message_revoke_everyone', 'message_edit']) {
+  // Mensagem nova ou visto: atualiza o cache na hora (sem perguntar de novo ao WhatsApp).
+  // Assim, quando o painel redesenha a conversa aberta, a resposta sai da memória em milissegundos.
+  const mapearMsg = (m) => ({
+    id: m.id && m.id._serialized,
+    apagada: m.type === 'revoked',
+    editada: Boolean(m.latestEditMsgKey || (m._data && (m._data.latestEditMsgKey || m._data.latestEditSenderTimestampMs))),
+    citada: citadaDe(m),
+    midia: Boolean(m.hasMedia),
+    arquivo: m._data && (m._data.filename || ''),
+    mime: m._data && (m._data.mimetype || ''),
+    deMim: m.fromMe,
+    corpo: textoDaMensagem(m),
+    tipo: m.type,
+    hora: m.timestamp,
+    ack: m.ack,
+  });
+  const IGNORAR_TIPO = new Set(['e2e_notification', 'notification_template']);
+  function anotarNova(m) {
+    if (!m || IGNORAR_TIPO.has(m.type)) return;
+    const chat = m.fromMe ? m.to : m.from;
+    const c = cacheConversas.get(chat);
+    if (!c) return;
+    try {
+      const nova = mapearMsg(m);
+      if (!nova.id || c.msgs.some((x) => x.id === nova.id)) return;
+      c.msgs.push(nova);
+      if (c.msgs.length > 60) c.msgs.splice(0, c.msgs.length - 60);
+      c.em = Date.now();
+    } catch { esquecerConversa(chat); }
+  }
+  client.on('message_create', anotarNova); // pega as recebidas e as enviadas (painel, bot e celular)
+  client.on('message_ack', (m, ack) => {
+    const c = m && cacheConversas.get(m.fromMe ? m.to : m.from);
+    const x = c && c.msgs.find((y) => y.id === (m.id && m.id._serialized));
+    if (x) x.ack = ack;
+  });
+  for (const ev of ['message_revoke_everyone', 'message_edit']) {
     client.on(ev, (m) => { if (m) { esquecerConversa(m.from); esquecerConversa(m.to); } });
   }
   async function mensagensDoWhatsApp(id) {
     const guardada = cacheConversas.get(id);
-    if (guardada && Date.now() - guardada.em < 120000) return guardada;
+    if (guardada && Date.now() - guardada.em < 300000) return guardada;
     const inicio = Date.now();
     const [chat, numero] = await Promise.all([client.getChatById(id), Promise.resolve(numeroDeChat(id)).catch(() => '')]);
     const msgs = await chat.fetchMessages({ limit: 30 }) // 30 em vez de 50: menos idas ao celular para buscar mensagens antigas;
@@ -319,20 +354,7 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
       em: Date.now(),
       nome: chat.name || '',
       numero,
-      msgs: msgs.filter((m) => m.type !== 'e2e_notification' && m.type !== 'notification_template').map((m) => ({
-        id: m.id && m.id._serialized,
-        apagada: m.type === 'revoked',
-        editada: Boolean(m.latestEditMsgKey || (m._data && (m._data.latestEditMsgKey || m._data.latestEditSenderTimestampMs))),
-        citada: citadaDe(m),
-        midia: Boolean(m.hasMedia),
-        arquivo: m._data && (m._data.filename || ''),
-        mime: m._data && (m._data.mimetype || ''),
-        deMim: m.fromMe,
-        corpo: textoDaMensagem(m),
-        tipo: m.type,
-        hora: m.timestamp,
-        ack: m.ack,
-      })),
+      msgs: msgs.filter((m) => !IGNORAR_TIPO.has(m.type)).map(mapearMsg),
     };
     cacheConversas.set(id, pronta);
     if (cacheConversas.size > 60) cacheConversas.delete(cacheConversas.keys().next().value);
@@ -694,7 +716,7 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
             await client.sendMessage(id, media, { caption: (!ehAudio && String(texto || '').trim()) || undefined, sendMediaAsDocument: ehDoc, ...(citar ? { quotedMessageId: citar } : {}) });
             if (ehAudio && String(texto || '').trim()) await client.sendMessage(id, String(texto).trim());
           } else {
-            await client.sendMessage(id, String(texto).trim(), citar ? { quotedMessageId: citar } : {});
+            await client.sendMessage(id, String(texto).trim(), { sendSeen: false, ...(citar ? { quotedMessageId: citar } : {}) }); // sem marcar visto antes: uma ida a menos ao WhatsApp
           }
         };
         const anterior = filaEnvio.get(id) || Promise.resolve();
