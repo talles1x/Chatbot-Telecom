@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Central de atendimento</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <script>
   // Tema salvo (ou o do sistema) antes de desenhar, para não piscar
   (function () {
@@ -987,6 +987,61 @@
   html.trocando-tema, html.trocando-tema * { transition: background-color .4s ease, color .4s ease, border-color .4s ease, fill .4s ease !important; }
   /* Logo visível no menu claro do iOS */
   :root:not([data-saz]):not([data-tema="escuro"]) aside.menu .marca .logo { background: #000; color: #fff; }
+
+  /* ===== Personalidade própria por cima da base iOS =====
+     - títulos e números numa grotesca com caráter (Bricolage Grotesque)
+     - rótulos pequenos em mono, maiúsculos e espaçados (assinatura "de ferramenta")
+     - um segundo tom, laranja, usado com parcimônia: nome na saudação, marcador do menu, foco
+     - fundo da conversa com grade de pontos e um fio de cor na barra de cima */
+  :root:not([data-saz]) { --assinatura: #FF5A1F; --titulo: "Bricolage Grotesque", var(--display); --mono: "JetBrains Mono", ui-monospace, monospace; }
+  :root:not([data-saz])[data-tema="escuro"] { --assinatura: #FF7A45; }
+  :root:not([data-saz]) .faixa-marca h2, :root:not([data-saz]) header.topo h1, :root:not([data-saz]) #titulo-pagina,
+  :root:not([data-saz]) .kpi .num, :root:not([data-saz]) .bloco .cab h3, :root:not([data-saz]) .cab-conversa .quem b, :root:not([data-saz]) .marca .nome b {
+    font-family: var(--titulo); font-optical-sizing: auto; }
+  :root:not([data-saz]) .faixa-marca h2 { font-weight: 800 !important; letter-spacing: -.035em !important; }
+  :root:not([data-saz]) .faixa-marca h2 em { font-style: normal; color: var(--assinatura); }
+  :root:not([data-saz]) .faixa-marca p { font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--texto-2); margin-top: 8px; }
+  :root:not([data-saz]) .kpi .num { font-size: 30px; font-weight: 700; letter-spacing: -.03em; }
+  :root:not([data-saz]) .kpi .rot, :root:not([data-saz]) aside.menu .grupo, :root:not([data-saz]) .grupo-lista, :root:not([data-saz]) .item-grupo {
+    font-family: var(--mono); font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .14em; }
+  /* Marcador do menu: um traço laranja no item ativo */
+  :root:not([data-saz]) aside.menu nav button.ativo { position: relative; }
+  :root:not([data-saz]) aside.menu nav button.ativo::after { content: ""; position: absolute; right: 12px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--assinatura); box-shadow: 0 0 0 3px rgba(255,255,255,.9); }
+  :root:not([data-saz])[data-tema="escuro"] aside.menu nav button.ativo::after { box-shadow: 0 0 0 3px rgba(0,0,0,.35); }
+  /* Fio de cor sob a barra de cima: azul do sistema indo para o laranja da assinatura */
+  :root:not([data-saz]) header.topo { box-shadow: inset 0 -2px 0 0 transparent; background-image: linear-gradient(90deg, var(--azul), var(--assinatura)); background-size: 100% 2px; background-repeat: no-repeat; background-position: bottom; }
+  /* Conversa: grade de pontos discreta no fundo */
+  :root:not([data-saz]) .conversa { background-image: radial-gradient(color-mix(in srgb, var(--texto) 9%, transparent) 1px, transparent 1.2px); background-size: 18px 18px; }
+  /* Foco do teclado com a cor da assinatura */
+  :root:not([data-saz]) :focus-visible { outline: 2px solid var(--assinatura); outline-offset: 2px; }
+
+  /* Modo escuro com a cara da SuperNet: azul-marinho em vez de preto/cinza, e o azul da marca como destaque */
+  :root:not([data-saz])[data-tema="escuro"] {
+    --fundo: #081426; --superficie: #0F2140; --superficie-2: #152C52; --hover: #1A3460; --borda: rgba(120,165,230,.16); --borda-forte: rgba(120,165,230,.30);
+    --texto: #F2F6FC; --texto-2: rgba(205,220,245,.68); --texto-3: rgba(205,220,245,.42);
+    --azul: #3DA0F5; --azul-2: #6BB8F8; --azul-claro: rgba(61,160,245,.18); --azul-mclaro: rgba(61,160,245,.10); --azul-texto: #8CC8FA; --info: #3DA0F5; --info-fundo: rgba(61,160,245,.16);
+    --balao: #17305A; --balao-mim: #1685D9; --fundo-chat: #0A1830; --marca: #0C1C36; --vidro: rgba(12,28,54,.74);
+  }
+  :root:not([data-saz])[data-tema="escuro"] .seg-lista button.ativo { background: #24467A; }
+  :root:not([data-saz])[data-tema="escuro"] .avatar { background: linear-gradient(180deg, #4C6FA3, #2E4D7E); }
+  /* Claro também puxando para o azul SuperNet no destaque */
+  :root:not([data-saz]):not([data-tema="escuro"]) { --azul: #1477D4; --azul-2: #3D93E2; --azul-texto: #0E5FAE; --info: #1477D4; --balao-mim: #1477D4; --azul-claro: rgba(20,119,212,.12); --azul-mclaro: rgba(20,119,212,.06); --info-fundo: rgba(20,119,212,.10); }
+
+  /* Caixas em vidro fosco: atrás das páginas há manchas suaves do azul SuperNet, e os cartões
+     deixam passar só um pouco (translúcido opaco), com desfoque forte */
+  :root:not([data-saz]) .pagina { background:
+      radial-gradient(60% 50% at 85% 0%, color-mix(in srgb, var(--azul) 22%, transparent), transparent 70%),
+      radial-gradient(50% 45% at 0% 100%, color-mix(in srgb, var(--azul) 16%, transparent), transparent 70%),
+      var(--fundo); background-attachment: local, local, local; }
+  :root:not([data-saz]) .bloco, :root:not([data-saz]) .kpi {
+    background: color-mix(in srgb, var(--superficie) 72%, transparent);
+    backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
+    border: 1px solid color-mix(in srgb, #fff 14%, transparent) !important;
+    box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent), 0 10px 30px rgba(8,20,38,.10) !important; }
+  :root:not([data-saz])[data-tema="escuro"] .bloco, :root:not([data-saz])[data-tema="escuro"] .kpi {
+    background: color-mix(in srgb, var(--superficie) 62%, transparent);
+    border-color: rgba(140,180,240,.14) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 14px 40px rgba(0,0,0,.30) !important; }
+  :root:not([data-saz]):not([data-tema="escuro"]) .bloco, :root:not([data-saz]):not([data-tema="escuro"]) .kpi { border-color: rgba(255,255,255,.7) !important; }
 </style>
 </head>
 <body>
@@ -1764,7 +1819,7 @@ async function carregarSessao() {
   $$('#nav [data-aba]').forEach((b) => { if (SO_ADMIN.includes(b.dataset.aba)) b.hidden = !admin; });
   if ($('#bloco-semana')) $('#bloco-semana').hidden = !admin;
   if (!admin && SO_ADMIN.includes(abaAtual)) abrirAba('inicio');
-  if (abaAtual === 'inicio' && $('#ola')) { const t = $('#ola').textContent; const q = String(sessao.nome || atendenteAtual || '').trim(); if (q && !t.includes(',')) $('#ola').textContent = t.replace(/!.*$/, `, ${q.split(/\s+/)[0].replace(/^./, (x) => x.toUpperCase())}! Bem-vindo`); }
+  if (abaAtual === 'inicio' && $('#ola')) { const t = $('#ola').textContent; const q = String(sessao.nome || atendenteAtual || '').trim(); if (q && !t.includes(',')) $('#ola').innerHTML = `${esc(t.replace(/[.!].*$/, ''))}, <em>${esc(q.split(/\s+/)[0].replace(/^./, (x) => x.toUpperCase()))}</em>.`; }
 }
 async function sairDoPainel() {
   await api('/api/sair', {}).catch(() => {});
@@ -2008,7 +2063,7 @@ async function carregarInicio() {
   // Saudação com o nome de quem está logado (ou do atendente escolhido, sem login)
   const quem = String((sessao && sessao.nome) || atendenteAtual || '').trim();
   const nomeOla = quem ? quem.split(/\s+/)[0].replace(/^./, (x) => x.toUpperCase()) : '';
-  $('#ola').textContent = `${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}${nomeOla ? `, ${nomeOla}` : ''}! Bem-vindo`;
+  $('#ola').innerHTML = `${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}${nomeOla ? `, <em>${esc(nomeOla)}</em>` : ''}.`;
   $('#hoje-txt').textContent = `${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })} · resumo do atendimento`;
   const [dia, fila, rel] = await Promise.all([api('/api/dia').catch(() => null), api('/api/fila').catch(() => []), api('/api/relatorio?dias=7').catch(() => null)]);
   const m = (k) => ((dia && dia.metricas.find((x) => x.chave === k)) || {}).valor || 0;
