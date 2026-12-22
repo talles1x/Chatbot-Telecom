@@ -933,6 +933,60 @@
   .modal { border-radius: 28px; background: var(--vidro); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); border: 1px solid var(--vidro-borda); box-shadow: var(--luz), 0 30px 80px rgba(0,0,0,.3); }
   /* Avisos (toasts) em vidro */
   .toast { border-radius: 18px; background: var(--vidro); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border: 1px solid var(--vidro-borda); }
+
+  /* ===== iOS de verdade: cores do sistema (só no visual padrão; o tema da época mantém as cores dele) ===== */
+  :root:not([data-saz]):not([data-tema="escuro"]) {
+    --azul: #007AFF; --azul-2: #3395FF; --azul-claro: rgba(0,122,255,.12); --azul-mclaro: rgba(0,122,255,.06); --azul-texto: #0062CC; --info: #007AFF; --info-fundo: rgba(0,122,255,.10);
+    --fundo: #F2F2F7; --superficie: #FFFFFF; --superficie-2: #F2F2F7; --hover: #E9E9EE; --borda: rgba(60,60,67,.14); --borda-forte: rgba(60,60,67,.24);
+    --texto: #000; --texto-2: rgba(60,60,67,.62); --texto-3: rgba(60,60,67,.42);
+    --ok: #34C759; --alerta: #FF9500; --erro: #FF3B30;
+    --balao: #E9E9EB; --balao-mim: #007AFF; --fundo-chat: #FFFFFF; --marca: #F2F2F7; --vidro: rgba(249,249,251,.78);
+  }
+  :root:not([data-saz])[data-tema="escuro"] {
+    --azul: #0A84FF; --azul-2: #409CFF; --azul-claro: rgba(10,132,255,.18); --azul-mclaro: rgba(10,132,255,.10); --azul-texto: #64B0FF; --info: #0A84FF; --info-fundo: rgba(10,132,255,.18);
+    --fundo: #000; --superficie: #1C1C1E; --superficie-2: #2C2C2E; --hover: #2C2C2E; --borda: rgba(84,84,88,.6); --borda-forte: rgba(84,84,88,.9);
+    --texto: #fff; --texto-2: rgba(235,235,245,.6); --texto-3: rgba(235,235,245,.38);
+    --ok: #30D158; --alerta: #FF9F0A; --erro: #FF453A;
+    --balao: #26252A; --balao-mim: #0A84FF; --fundo-chat: #000; --marca: #1C1C1E; --vidro: rgba(28,28,30,.72);
+  }
+  /* Menu lateral como a barra lateral do iPad/Mac: clara, translúcida, item ativo em azul */
+  :root:not([data-saz]) aside.menu { background: var(--vidro); color: var(--texto); border-right: 1px solid var(--borda); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); }
+  :root:not([data-saz]) aside.menu .marca { border-bottom-color: var(--borda); }
+  :root:not([data-saz]) aside.menu .marca .nome b { color: var(--texto); }
+  :root:not([data-saz]) aside.menu .marca .nome span, :root:not([data-saz]) aside.menu .grupo { color: var(--texto-2); }
+  :root:not([data-saz]) aside.menu .marca .logo { box-shadow: 0 0 0 1px var(--borda); }
+  :root:not([data-saz]) aside.menu nav button, :root:not([data-saz]) aside.menu .rodape button { color: var(--texto); }
+  :root:not([data-saz]) aside.menu nav button:hover, :root:not([data-saz]) aside.menu .rodape button:hover { background: var(--hover); color: var(--texto); }
+  :root:not([data-saz]) aside.menu nav button.ativo { background: var(--azul); color: #fff; }
+  :root:not([data-saz]) aside.menu nav button.ativo::before { display: none; }
+  :root:not([data-saz]) aside.menu .rodape { border-top-color: var(--borda); }
+  /* Título grande das páginas, como os "Large Titles" do iOS */
+  :root:not([data-saz]) header.topo h1, :root:not([data-saz]) #titulo-pagina { font-size: 22px; font-weight: 700; letter-spacing: -.025em; }
+  :root:not([data-saz]) .faixa-marca h2 { font-size: 34px !important; font-weight: 700 !important; letter-spacing: -.03em !important; }
+  /* Balões do iMessage: os meus azuis com texto branco, os do cliente cinza */
+  :root:not([data-saz]) .balao.mim { background: var(--balao-mim); color: #fff; border-radius: 20px 20px 6px 20px; }
+  :root:not([data-saz]) .balao.mim .meta { color: rgba(255,255,255,.7); }
+  :root:not([data-saz]) .balao.mim a { color: #fff; text-decoration: underline; }
+  :root:not([data-saz]) .balao:not(.mim) { background: var(--balao); border-color: transparent; border-radius: 20px 20px 20px 6px; }
+  :root:not([data-saz]) .conversa { background: var(--fundo-chat); }
+  /* Avatares redondos com o degradê cinza dos contatos do iPhone */
+  :root:not([data-saz]) .avatar { border-radius: 50%; background: linear-gradient(180deg, #A5ABB8, #858994); }
+  /* Lista: seleção azul clara e separadores finos recuados, como no app Mensagens */
+  :root:not([data-saz]) .item.ativo, :root:not([data-saz]) .item.aberta { background: var(--azul-claro); }
+  /* Botões "tintados" do iOS: fundo azul claro com texto azul; o principal fica azul cheio */
+  :root:not([data-saz]) .botao:not(.primario):not(.perigo) { background: var(--superficie-2); border-color: transparent; color: var(--azul); }
+  :root:not([data-saz]) .botao.primario { background: var(--azul); border-color: var(--azul); color: #fff; }
+  :root:not([data-saz]) .seg-lista button.equipe-nova.ativo { background: var(--superficie); color: var(--texto); }
+  /* Etiquetas/selos mais discretos, sem contorno */
+  :root:not([data-saz]) .kpi, :root:not([data-saz]) .bloco { border-color: transparent; }
+  :root:not([data-saz])[data-tema="escuro"] .kpi, :root:not([data-saz])[data-tema="escuro"] .bloco { border-color: transparent; box-shadow: none; }
+
+  /* Transição de tema */
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+  ::view-transition-old(root) { z-index: 1; } ::view-transition-new(root) { z-index: 2; }
+  html.trocando-tema, html.trocando-tema * { transition: background-color .4s ease, color .4s ease, border-color .4s ease, fill .4s ease !important; }
+  /* Logo visível no menu claro do iOS */
+  :root:not([data-saz]):not([data-tema="escuro"]) aside.menu .marca .logo { background: #000; color: #fff; }
 </style>
 </head>
 <body>
@@ -1432,11 +1486,31 @@ function aplicarTema(t) {
   desenharIcones($('#tema'));
 }
 aplicarTema(document.documentElement.dataset.tema);
-$('#tema').addEventListener('click', () => {
+// Troca de tema com transição suave: a nova aparência se abre em círculo a partir do botão clicado
+// (View Transitions); onde o navegador não tem isso, as cores mudam num esmaecer rápido
+function trocarComTransicao(evento, mudar) {
+  const semMovimento = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!document.startViewTransition || semMovimento) {
+    document.documentElement.classList.add('trocando-tema');
+    mudar();
+    setTimeout(() => document.documentElement.classList.remove('trocando-tema'), 450);
+    return;
+  }
+  const r = evento && evento.currentTarget ? evento.currentTarget.getBoundingClientRect() : null;
+  const x = r ? r.left + r.width / 2 : innerWidth / 2, y = r ? r.top + r.height / 2 : innerHeight / 2;
+  const raio = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const t = document.startViewTransition(mudar);
+  t.ready.then(() => {
+    document.documentElement.animate(
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${raio}px at ${x}px ${y}px)`] },
+      { duration: 550, easing: 'cubic-bezier(.2,.7,.2,1)', pseudoElement: '::view-transition-new(root)' }
+    );
+  }).catch(() => {});
+}
+$('#tema').addEventListener('click', (e) => {
   const novo = document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro';
   gravarLocal('tema', novo);
-  aplicarTema(novo);
-  conversasSemEpoca();
+  trocarComTransicao(e, () => { aplicarTema(novo); conversasSemEpoca(); });
   som('tema');
 });
 // ---------- Tema da época: muda sozinho pela data ----------
@@ -1591,10 +1665,9 @@ function conversasSemEpoca() {
 aplicarEpoca();
 conversasSemEpoca();
 setInterval(() => { aplicarEpoca(); conversasSemEpoca(); }, 3600000); // vira sozinho na troca de data
-$('#saz-botao').addEventListener('click', () => {
+$('#saz-botao').addEventListener('click', (e) => {
   gravarLocal('tema-epoca', lerLocal('tema-epoca') === 'sim' ? 'nao' : 'sim');
-  aplicarEpoca();
-  conversasSemEpoca();
+  trocarComTransicao(e, () => { aplicarEpoca(); conversasSemEpoca(); });
   toast(lerLocal('tema-epoca') === 'sim' ? 'Tema temático da época ligado.' : 'Tema padrão.', 'ok');
 });
 if (lerLocal('menu') === 'recolhido') document.body.classList.add('recolhido');
