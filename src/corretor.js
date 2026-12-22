@@ -21,7 +21,12 @@ function corrigir(texto) {
   // Tudo (ou quase tudo) em maiúsculo: passa para minúsculo; as maiúsculas certas voltam abaixo
   const letras = t.replace(/[^A-Za-zÀ-ÿ]/g, '');
   const maiusc = t.replace(/[^A-ZÀ-Þ]/g, '').length;
-  if (letras.length >= 4 && maiusc / letras.length > 0.7) t = t.toLocaleLowerCase('pt-BR');
+  // Código Pix copia-e-cola, linha digitável ou só números: não mexe em nada (mudar uma letra estraga o código)
+  if (/^\s*000201/.test(t) || /^[\d\s.,/-]+$/.test(t)) return t;
+  // Só palavras de letras viram minúsculas; códigos, siglas com número e textos longos sem espaço ficam iguais
+  if (letras.length >= 4 && maiusc / letras.length > 0.7) {
+    t = t.replace(/\S+/g, (w) => (/^[A-Za-zÀ-ÿ]{1,19}[,.!?:;]*$/.test(w) ? w.toLocaleLowerCase('pt-BR') : w));
+  }
   // Palavra a palavra (não mexe em links, e-mails, números e protocolos)
   t = t.replace(/(https?:\/\/\S+|\S+@\S+)|([A-Za-zÀ-ÿ]+)/g, (tudo, link, palavra) => {
     if (link) return link;
