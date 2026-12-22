@@ -895,6 +895,44 @@
   :root:not([data-saz]) .faixa-marca h2 { font-size: 22px; font-weight: 650; letter-spacing: -.01em; color: var(--texto); }
   :root:not([data-saz]) .faixa-marca p { color: var(--texto-2); }
   :root:not([data-saz]) .kpi .num { font-weight: 650; }
+
+  /* ================= Aparência inspirada no iOS atual ================= */
+  /* Fonte do sistema da Apple (SF) quando houver, cantos maiores, vidro translúcido nas barras e
+     no menu, controles em pílula, cartões com borda de luz suave. Funciona nos dois modos (claro/escuro). */
+  :root {
+    --fonte: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI Variable", "Segoe UI", system-ui, Roboto, sans-serif;
+    --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    --r-peq: 12px; --r: 22px; --r-grande: 28px;
+    --vidro: rgba(255,255,255,.72); --vidro-borda: rgba(0,0,0,.08); --luz: inset 0 1px 0 rgba(255,255,255,.9);
+  }
+  :root[data-tema="escuro"] { --vidro: rgba(22,30,46,.68); --vidro-borda: rgba(255,255,255,.10); --luz: inset 0 1px 0 rgba(255,255,255,.08); }
+  body { -webkit-font-smoothing: antialiased; letter-spacing: -.005em; }
+  h1, h2, h3, .titulo-pag h2, header.topo h1, .kpi .num, .cab-conversa .quem b { letter-spacing: -.02em; }
+  /* Barras e menu em vidro */
+  header.topo { background: var(--vidro); border-bottom: 1px solid var(--vidro-borda); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); position: relative; z-index: 15; }
+  .cab-conversa { background: var(--vidro); border-bottom: 1px solid var(--vidro-borda); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); }
+  .compositor { background: var(--vidro); border-top: 1px solid var(--vidro-borda); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); }
+  /* Cartões: cantos grandes, borda fina e luz no topo */
+  .bloco, .kpi { border-radius: var(--r); border-color: var(--vidro-borda); box-shadow: var(--luz), 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.04); }
+  :root[data-tema="escuro"] .bloco, :root[data-tema="escuro"] .kpi { box-shadow: var(--luz), 0 8px 24px rgba(0,0,0,.25); }
+  /* Controles em pílula, como no iOS */
+  .botao { height: 40px; padding: 0 18px; font-weight: 600; border-color: var(--vidro-borda); }
+  .botao.primario { box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
+  .campo { border-radius: var(--r-peq); border-color: var(--vidro-borda); }
+  .escrever textarea { border-radius: 22px; padding: 11px 18px; }
+  /* Controle segmentado (Fila / Equipe / Atendendo / Todas) igual ao do iOS */
+  .seg-lista { border-radius: 12px; padding: 2px; background: color-mix(in srgb, var(--texto) 7%, transparent); }
+  .seg-lista button { border-radius: 10px; height: 30px; }
+  .seg-lista button.ativo { background: var(--superficie); color: var(--texto); box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 1px 1px rgba(0,0,0,.04); }
+  :root[data-tema="escuro"] .seg-lista button.ativo { background: #3A4556; color: #fff; }
+  /* Lista de conversas: linhas com cantos de 16px e seleção suave */
+  .item { border-radius: 16px; }
+  /* Balões com o raio grande do iMessage */
+  .balao { border-radius: 20px; }
+  /* Janelas (modais) em vidro com cantos grandes */
+  .modal { border-radius: 28px; background: var(--vidro); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); border: 1px solid var(--vidro-borda); box-shadow: var(--luz), 0 30px 80px rgba(0,0,0,.3); }
+  /* Avisos (toasts) em vidro */
+  .toast { border-radius: 18px; background: var(--vidro); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border: 1px solid var(--vidro-borda); }
 </style>
 </head>
 <body>
