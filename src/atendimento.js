@@ -46,6 +46,22 @@ function criarAtendimento({ aoMudar = () => {} } = {}) {
   } catch (e) {
     console.error(`[atendimento] não consegui ler ${ARQ}: ${e.message}`);
   }
+  // Correção de notas da pesquisa feita à mão: dados/corrigir-notas.json = { "protocolo": nota }.
+  // Aplica ao ligar o bot (com ele desligado nada sobrescreve) e apaga o arquivo.
+  const ARQ_NOTAS = path.join(path.dirname(ARQ), 'corrigir-notas.json');
+  try {
+    if (fs.existsSync(ARQ_NOTAS)) {
+      const fix = JSON.parse(fs.readFileSync(ARQ_NOTAS, 'utf-8'));
+      let n = 0;
+      for (const t of dados.encerrados || []) {
+        const nota = fix[t.protocolo];
+        if (nota >= 1 && nota <= 5) { t.nota = nota; if (/^[1-5]$/.test(String(t.comentario || '').trim())) delete t.comentario; n++; }
+      }
+      fs.writeFileSync(ARQ, JSON.stringify(dados));
+      fs.rmSync(ARQ_NOTAS, { force: true });
+      console.log(`[atendimento] ${n} nota(s) de pesquisa corrigida(s)`);
+    }
+  } catch (e) { console.error(`[atendimento] não consegui corrigir as notas: ${e.message}`); }
   let timerSalvar = null;
   function salvar(evento) {
     clearTimeout(timerSalvar);
