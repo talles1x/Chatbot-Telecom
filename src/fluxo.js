@@ -500,10 +500,13 @@ function criarFluxo({
     if (n) return { nota: Number(n[1]), resto: n[2].trim() };
     const palavras = [
       [5, /^(otimo|excelente|perfeito|maravilhoso|nota (dez|10)|10|top|muito bom|show)\b/],
-      [4, /^(bom|boa|gostei|legal)\b/], [3, /^(regular|mais ou menos|razoavel|ok)\b/],
+      [4, /^(bom|boa|gostei|legal)\b/], [3, /^(regular|mais ou menos|razoavel)\b/],
       [2, /^(ruim|demorado|demorou)\b/], [1, /^(pessimo|horrivel|muito ruim)\b/],
     ];
-    for (const [nota, re] of palavras) if (re.test(t)) return { nota, resto: t.split(' ').length > 2 ? bruto : '' };
+    // Nota por palavra só em resposta curta e que não seja agradecimento/despedida
+    // ("Ok eu que agradeço", "bom dia, obrigado" não são nota: antes viravam 3 e 4)
+    if (t.split(' ').length > 3 || /\b(agradec\w*|obrigad\w*|valeu|vlw|tchau|ate mais|bom dia|boa tarde|boa noite|de nada|amem|deus)\b/.test(t)) return null;
+    for (const [nota, re] of palavras) if (re.test(t)) return { nota, resto: '' };
     return null;
   }
   const comentarioValido = (t) => String(t || '').replace(/[^\p{L}\p{N}]/gu, '').length >= 4;

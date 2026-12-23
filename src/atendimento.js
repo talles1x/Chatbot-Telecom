@@ -56,6 +56,7 @@ function criarAtendimento({ aoMudar = () => {} } = {}) {
       for (const t of dados.encerrados || []) {
         const nota = fix[t.protocolo];
         if (nota >= 1 && nota <= 5) { t.nota = nota; if (/^[1-5]$/.test(String(t.comentario || '').trim())) delete t.comentario; n++; }
+        else if (nota === 0 && t.nota) { delete t.nota; delete t.comentario; n++; } // 0 = não era nota: tira da pesquisa
       }
       fs.writeFileSync(ARQ, JSON.stringify(dados));
       fs.rmSync(ARQ_NOTAS, { force: true });
