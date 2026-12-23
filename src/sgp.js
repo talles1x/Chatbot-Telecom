@@ -14,13 +14,13 @@ const primeiro = (obj, chaves) => {
   return undefined;
 };
 
-async function post(caminho, dados) {
+async function post(caminho, dados, metodo = 'POST') {
   if (!cfg.sgp.url || !cfg.sgp.token || !cfg.sgp.app) {
     throw new Error('SGP_URL, SGP_TOKEN e SGP_APP precisam estar preenchidos no .env');
   }
   const corpo = { token: cfg.sgp.token, app: cfg.sgp.app, ...dados };
   const url = `${cfg.sgp.url}${caminho}`;
-  const opcoes = { method: 'POST', signal: AbortSignal.timeout(20000) };
+  const opcoes = { method: metodo, signal: AbortSignal.timeout(20000) };
 
   if (cfg.sgp.formato === 'form') {
     opcoes.body = new URLSearchParams(corpo);
@@ -294,7 +294,10 @@ async function criarChamado(contrato, conteudo, { contatoNome, contatoTelefone, 
       const l = await post('/api/ura/ocorrencia/list/', { contrato: Number(contrato) || contrato, limit: 5 });
       const lista = primeiro(l, ['ocorrencias', 'dados']) || [];
       const nova = (Array.isArray(lista) ? lista : [lista]).find((o) => !resultado.protocolo || String(o.numero) === String(resultado.protocolo)) || (Array.isArray(lista) ? lista[0] : null);
-      if (nova && !nova.data_agendamento) {
+      // A rota de abrir chamado ignora a data: grava o agendamento (hora em que abriu) direto na
+      // ocorrência e na O.S. que acabaram de nascer
+      if (nova && !nova.data_agendamento) resultado.agendado = await agendarAgora(contrato, resultado.protocolo, agendamento).catch((e) => { console.log(`[sgp] agendamento: ${e.message}`); return false; });
+      if (nova && !nova.data_agendamento && !resultado.agendado) {
         resultado.semAgendamento = true;
         // Para descobrir o campo certo: o que o SGP respondeu (sem dados do cliente)
         console.log(`[sgp] chamado sem agendamento · resposta do SGP: ${JSON.stringify(r).replace(/\d{6,}/g, '…').slice(0, 300)}`);
@@ -302,6 +305,32 @@ async function criarChamado(contrato, conteudo, { contatoNome, contatoTelefone, 
     } catch {}
   }
   return resultado;
+}
+
+// Coloca data e hora de agendamento na O.S. (e na ocorrência) recém-criadas pelo chamado
+async function agendarAgora(contrato, protocolo, quando = new Date()) {
+  const loc = new Date(quando.getTime() - 3 * 3600000).toISOString();
+  const data = loc.slice(0, 10), hora = loc.slice(11, 19);
+  const campos = { data_agendamento: data, hora_agendamento: hora, dataagendamento: data, horaagendamento: hora, agendamento: `${data} ${hora}` };
+  const l = await post('/api/ura/ordemservico/list/', { contrato: Number(contrato) || contrato, limit: 5 });
+  const lista = Array.isArray(l) ? l : primeiro(l, ['ordens', 'ordensservico', 'ordemservico', 'os', 'dados', 'results']) || [];
+  const arr = Array.isArray(lista) ? lista : [lista];
+  const os = arr.find((o) => o && protocolo && [o.protocolo, o.ocorrencia, o.ocorrencia_numero, o.numero_ocorrencia].map(String).includes(String(protocolo))) || arr.find((o) => o && !o.data_agendamento);
+  const idOs = os && (os.id || os.os_id || os.ordemservico_id);
+  const tentativas = [];
+  if (idOs) {
+    for (const metodo of ['PUT', 'POST']) {
+      try { const r = await post(`/api/os/update/id/${idOs}/`, campos, metodo); tentativas.push(`${metodo} ok ${JSON.stringify(r).slice(0, 120)}`); break; }
+      catch (e) { tentativas.push(`${metodo} ${e.message.slice(0, 80)}`); }
+    }
+  }
+  // Confere se gravou
+  const l2 = await post('/api/ura/ordemservico/list/', { contrato: Number(contrato) || contrato, limit: 5 }).catch(() => null);
+  const arr2 = l2 ? [].concat(Array.isArray(l2) ? l2 : primeiro(l2, ['ordens', 'ordensservico', 'ordemservico', 'os', 'dados', 'results']) || []) : [];
+  const depois = arr2.find((o) => o && (o.id || o.os_id) === idOs);
+  const ok = Boolean(depois && depois.data_agendamento);
+  console.log(`[sgp] agendamento da O.S. ${idOs || '(não achei a O.S.)'}: ${ok ? `gravado ${data} ${hora}` : 'não gravou'} · ${tentativas.join(' | ')}`.replace(/\d{11,}/g, '…'));
+  return ok;
 }
 
 // Ocorrências ainda abertas de um contrato (para avisar antes de abrir outra igual)
