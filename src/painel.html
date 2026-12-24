@@ -1093,6 +1093,20 @@
   /* Barra de cima acima de tudo da página: o seletor de atendente e outros menus dela abrem por cima da conversa */
   header.topo { position: relative; z-index: 60 !important; }
   header.topo .menu-suspenso, header.topo [class*="lista"], header.topo .pop { z-index: 70; }
+
+  /* Queda em massa */
+  .queda-aviso { margin: 14px 24px 0; padding: 12px 16px; border-radius: 14px; background: #FF3B30; color: #fff; display: flex; gap: 12px; align-items: center; font-weight: 600; box-shadow: 0 6px 20px rgba(255,59,48,.28); }
+  .queda-aviso small { display: block; font-weight: 500; opacity: .9; }
+  .queda-aviso .pulso { width: 10px; height: 10px; border-radius: 50%; background: #fff; flex: none; animation: qpulso 1.2s infinite; }
+  @keyframes qpulso { 50% { opacity: .3; transform: scale(.7); } }
+  /* Nota semana a semana */
+  .evol { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .evol th, .evol td { padding: 8px 6px; text-align: center; border-bottom: 1px solid var(--borda); }
+  .evol th:first-child, .evol td:first-child { text-align: left; font-weight: 600; }
+  .evol th { color: var(--texto-2, #888); font-weight: 600; font-size: 11px; }
+  .evol .n { display: inline-block; min-width: 34px; padding: 3px 6px; border-radius: 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .evol .bom { background: rgba(37,211,102,.16); color: #1a9e50; } .evol .medio { background: rgba(255,204,0,.2); color: #a37b00; } .evol .ruim { background: rgba(255,59,48,.15); color: #d1281f; }
+  .evol .vazio { color: var(--texto-2, #999); }
 </style>
 </head>
 <body>
@@ -1210,6 +1224,7 @@
           <div class="bloco"><div class="cab"><h3>Satisfação dos clientes</h3><span class="msg acao">nota de 1 a 5 depois do atendimento</span></div><div class="corpo" id="rel-satisfacao"></div></div>
           <div class="bloco"><div class="cab"><h3>Quem avaliou</h3><div class="seg-mini" id="aval-filtro"><button data-f="baixas" class="ativo">Notas 1 a 3</button><button data-f="altas">4 e 5</button><button data-f="todas">Todas</button></div></div><div class="corpo comentarios" id="rel-comentarios"></div></div>
         </div>
+        <div class="bloco"><div class="cab"><h3>Nota por atendente, semana a semana</h3><span class="msg acao">média das avaliações · verde 4,5+ · amarelo 3,5+ · vermelho abaixo</span></div><div class="corpo" id="rel-evolucao"></div></div>
         <div class="grade-2">
           <div class="bloco"><div class="cab"><h3>Por atendente</h3><span class="msg acao">quem assumiu ou respondeu pelo painel</span></div><div class="corpo"><div class="barras-h" id="rel-atendentes"></div></div></div>
           <div class="bloco"><div class="cab"><h3>Motivo do repasse</h3></div><div class="corpo"><div class="barras-h" id="rel-motivos"></div></div></div>
@@ -1269,7 +1284,7 @@
         </div>
         <div class="secao ativa" id="sec-respostas">
           <div class="bloco">
-            <div class="cab"><h3>Respostas rápidas</h3><span class="msg acao">botões em cima da caixa de texto e atalho <b>/</b> · use <b>{nome}</b>, <b>{protocolo}</b> e <b>{atendente}</b></span></div>
+            <div class="cab"><h3>Respostas rápidas</h3><span class="msg acao">botões em cima da caixa de texto e atalho <b>/</b> · use <b>{nome}</b>, <b>{saudacao}</b>, <b>{protocolo}</b> e <b>{atendente}</b></span></div>
             <div class="corpo" id="lista-respostas"></div>
             <div class="barra-acoes"><button class="botao" id="add-resposta"><svg class="ic" data-i="mais"></svg>Nova resposta</button><button class="botao primario" id="salvar-respostas">Salvar</button></div>
           </div>
@@ -2471,8 +2486,11 @@ function preencherVariaveis(texto) {
   return String(texto)
     .replace(/\s*\{nome\}/gi, primeiro ? (m) => m.replace(/\{nome\}/i, primeiro) : '')
     .replace(/\{protocolo\}/gi, (c.ticket && c.ticket.protocolo) || '')
-    .replace(/\{atendente\}/gi, atendenteAtual || '');
+    .replace(/\{atendente\}/gi, atendenteAtual || '')
+    .replace(/\{saudacao\}/gi, () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; });
 }
+// Respostas mais usadas primeiro (conta neste navegador)
+const usoRapidas = (() => { try { return JSON.parse(localStorage.getItem('uso-rapidas') || '{}'); } catch { return {}; } })();
 function ligarEscrever(id, rascunho, manter) {
   const t = $('#texto');
   t.value = rascunho;
@@ -2483,7 +2501,12 @@ function ligarEscrever(id, rascunho, manter) {
     const m = t.value.match(/^\/(\S*)$/);
     const box = $('#sugestoes');
     if (!m) { box.style.display = 'none'; return []; }
-    const lista = config.respostas.filter((r) => r.atalho.startsWith(m[1].toLowerCase()));
+    // Acha pelo começo do atalho, depois por qualquer parte do atalho ou do texto (sem acento)
+    const sa = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const q = sa(m[1]);
+    const peso = (r) => (sa(r.atalho).startsWith(q) ? 0 : sa(r.atalho).includes(q) ? 1 : 2);
+    const lista = config.respostas.filter((r) => !q || sa(r.atalho).includes(q) || (q.length >= 3 && sa(r.texto).includes(q)))
+      .sort((a, b) => peso(a) - peso(b) || (usoRapidas[b.atalho] || 0) - (usoRapidas[a.atalho] || 0)).slice(0, 8);
     if (!lista.length) { box.style.display = 'none'; return []; }
     sel = Math.min(sel, lista.length - 1);
     box.innerHTML = lista.map((r, i) => `<div class="${i === sel ? 'sel' : ''}" data-a="${esc(r.atalho)}"><b>/${esc(r.atalho)}</b>${esc(r.texto.slice(0, 90))}</div>`).join('');
@@ -2494,6 +2517,7 @@ function ligarEscrever(id, rascunho, manter) {
   const usar = (atalho) => {
     const r = config.respostas.find((x) => x.atalho === atalho);
     if (!r) return;
+    usoRapidas[atalho] = (usoRapidas[atalho] || 0) + 1; try { localStorage.setItem('uso-rapidas', JSON.stringify(usoRapidas)); } catch {}
     t.value = preencherVariaveis(r.texto);
     $('#sugestoes').style.display = 'none';
     ajustar();
@@ -3134,6 +3158,7 @@ async function carregarRelatorio() {
   $('#rel-etiquetas').innerHTML = barras(r.porEtiqueta);
   $('#rel-motivos').innerHTML = barras(r.porMotivo);
   $('#rel-atendentes').innerHTML = barras(r.porAtendente || []);
+  desenharEvolucao(r.evolucao);
   desenharSatisfacao(r.satisfacao || { respostas: 0, notas: [0, 0, 0, 0, 0], porAtendente: [], comentarios: [] });
   desenharMelhorias(r.melhorias);
 }
@@ -3728,6 +3753,25 @@ setTimeout(conferirEsperas, 4000);
 setInterval(carregarStatus, 15000);
 setInterval(() => { if (abaAtual === 'conversas' && !buscaAtiva()) desenharLista(); if (abaAtual === 'fila') carregarFila(); if (abaAtual === 'inicio') carregarInicio(); }, 30000);
 setInterval(() => { if (abaAtual === 'relatorios') carregarDia(); if (abaAtual === 'relatend') carregarRelatorio(); }, 60000);
+
+// Queda em massa: faixa vermelha no topo enquanto houver região com vários clientes sem internet
+async function verQuedas() {
+  const q = await api('/api/quedas').catch(() => null);
+  if (!q) return;
+  let el = $('#queda-aviso');
+  if (!q.length) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'queda-aviso'; el.className = 'queda-aviso'; el.setAttribute('role', 'alert'); (document.querySelector('main') || document.body).prepend(el); if (typeof tocar === 'function') try { tocar('alerta'); } catch {} }
+  el.innerHTML = `<span class="pulso"></span><div>Possível queda em massa · ${q.map((g) => `${esc(g.regiao)} (${g.clientes} clientes)`).join(' · ')}<small>O bot já avisa os clientes dessas regiões que a equipe está ciente. Some sozinho quando parar de chegar reclamação.</small></div>`;
+}
+verQuedas(); setInterval(verQuedas, 30000);
+
+function desenharEvolucao(ev) {
+  const el = $('#rel-evolucao'); if (!el) return;
+  if (!ev || !ev.atendentes.length) { el.innerHTML = '<p class="msg" style="margin:0">Ainda sem avaliações nas últimas 8 semanas.</p>'; return; }
+  const fmt = (ms) => new Date(ms + 86400000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  const cls = (m) => (m >= 4.5 ? 'bom' : m >= 3.5 ? 'medio' : 'ruim');
+  el.innerHTML = `<div class="tabela-wrap"><table class="evol"><thead><tr><th>Atendente</th>${ev.semanas.map((s, i) => `<th>${i === ev.semanas.length - 1 ? 'Esta semana' : fmt(s)}</th>`).join('')}</tr></thead><tbody>${ev.atendentes.map((a) => `<tr><td>${esc(a.nome)}</td>${a.medias.map((m, i) => (m == null ? '<td class="vazio">–</td>' : `<td><span class="n ${cls(m)}" title="${a.qtd[i]} avaliaç${a.qtd[i] > 1 ? 'ões' : 'ão'}">${String(m).replace('.', ',')}</span></td>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
 </script>
 </body>
 </html>

@@ -1056,6 +1056,7 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         const achados = atendimento.buscar(url.searchParams.get('q') || '');
         return responder(res, 200, achados.map((a) => ({ ...a, nome: nomes.get(a.chatId) || '' })));
       }
+      if (rota === 'GET /api/quedas') return responder(res, 200, require('./queda').ativas());
       if (rota === 'GET /api/fila') {
         return responder(res, 200, atendimento.fila().map((t) => ({ ...t, nome: t.nome || nomes.get(t.chatId) || atendimento.nomeSgp(t.chatId) || '', etiquetas: atendimento.etiquetasDe(t.chatId) })));
       }

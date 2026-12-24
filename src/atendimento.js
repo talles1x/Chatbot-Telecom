@@ -299,7 +299,24 @@ function criarAtendimento({ aoMudar = () => {} } = {}) {
     const mediaNota = (ts) => (ts.length ? Math.round((ts.reduce((a, t) => a + t.nota, 0) / ts.length) * 10) / 10 : null);
     const notaPorAtendente = {};
     for (const t of avaliados) { const a = t.atendente || 'Sem atendente definido'; (notaPorAtendente[a] = notaPorAtendente[a] || []).push(t); }
+    // Nota de cada atendente semana a semana (últimas 8 semanas, independe do período escolhido)
+    const SEM = 7 * 86400000, agora = Date.now();
+    const semanas = [...Array(8)].map((_, i) => { const fim = agora - i * SEM; return { de: fim - SEM, ate: fim }; }).reverse();
+    const evol = {};
+    for (const t of dados.encerrados) {
+      if (!t.nota || !t.atendente) continue;
+      const em = t.avaliadoEm || t.encerradoEm;
+      const i = semanas.findIndex((w) => em > w.de && em <= w.ate);
+      if (i < 0) continue;
+      const a = (evol[t.atendente] = evol[t.atendente] || semanas.map(() => []));
+      a[i].push(t.nota);
+    }
+    const evolucao = {
+      semanas: semanas.map((w) => w.de),
+      atendentes: Object.entries(evol).map(([nome, ws]) => ({ nome, medias: ws.map((v) => (v.length ? Math.round((v.reduce((x, y) => x + y, 0) / v.length) * 10) / 10 : null)), qtd: ws.map((v) => v.length) })).sort((a, b) => a.nome.localeCompare(b.nome)),
+    };
     return {
+      evolucao,
       satisfacao: {
         media: mediaNota(avaliados), respostas: avaliados.length,
         notas: [1, 2, 3, 4, 5].map((n) => avaliados.filter((t) => t.nota === n).length),

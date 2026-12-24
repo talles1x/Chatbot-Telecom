@@ -316,6 +316,7 @@ function perguntarComoTexto(enviar) {
     );
 }
 
+const queda = require('./queda');
 function criarFluxo({
   enviar, enviarImagem, perguntar, aoTransferir = async () => {}, aoOcorrencia = async () => {}, aoPendencia = async () => {}, log = console.log, estado = criarEstado(),
   // Número de telefone real da conversa (no WhatsApp, IDs @lid precisam ser convertidos)
@@ -2106,6 +2107,16 @@ function criarFluxo({
     if (['1', '2', '3'].includes(t)) {
       online = await sgp.verificarAcesso(s.contrato.id).catch((e) => { log(`[verificaacesso] ${e.message}`); return null; });
       if (online !== null) s.ocorrencia.conexao = online ? 'Online no SGP' : 'Offline no SGP';
+    }
+    // Queda em massa: vários clientes da mesma região sem internet ao mesmo tempo
+    if (t === '1' && online !== true) {
+      const regiao = regiaoLGPD((s.contrato || {}).endereco);
+      const q = queda.registrar({ chatId, regiao, offline: online });
+      if (q) {
+        log(`[queda] ${q.regiao}: ${q.clientes} clientes sem internet em poucos minutos`);
+        s.ocorrencia.queda = `Possível queda na região (${q.clientes} clientes)`;
+        await enviar(chatId, `⚠️ Identificamos uma *instabilidade na sua região* e nossa equipe técnica *já está trabalhando* para normalizar o quanto antes. Pedimos desculpas pelo transtorno! 🙏\n\nSe quiser, continuo seu atendimento abaixo para registrar o seu caso também.`);
+      }
     }
     if (t === '1' && online === true) {
       // Conexão chega até a casa: problema provavelmente no Wi-Fi ou no aparelho
