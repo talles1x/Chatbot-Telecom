@@ -104,6 +104,9 @@ module.exports = {
   horario: {
     dias: (process.env.HORARIO_DIAS || '1,2,3,4,5,6').split(',').map(Number),
     turnos: lerTurnos(process.env.HORARIO_TURNOS || '08:00-12:00,13:00-17:00'),
+    // Horário diferente num dia da semana: HORARIO_TURNOS_SABADO=08:00-17:24 (vale também _DOMINGO, _SEGUNDA...)
+    turnosDia: Object.fromEntries(['DOMINGO', 'SEGUNDA', 'TERCA', 'QUARTA', 'QUINTA', 'SEXTA', 'SABADO']
+      .map((n, i) => [i, process.env[`HORARIO_TURNOS_${n}`]]).filter(([, v]) => v).map(([i, v]) => [i, lerTurnos(v)])),
     texto: process.env.HORARIO_TEXTO || 'segunda a sábado, das 8h às 12h e das 13h às 17h',
   },
   fuso: process.env.FUSO || 'America/Fortaleza',

@@ -24,7 +24,7 @@ function agoraLocal(data = new Date()) {
 function dentroDoHorario(data = new Date()) {
   const { diaSemana, minutos } = agoraLocal(data);
   if (!cfg.horario.dias.includes(diaSemana)) return false;
-  return cfg.horario.turnos.some((t) => minutos >= t.ini && minutos < t.fim);
+  return ((cfg.horario.turnosDia || {})[diaSemana] || cfg.horario.turnos).some((t) => minutos >= t.ini && minutos < t.fim);
 }
 
 // Aceita "2026-10-10", "2026-10-10 00:00:00", "10/10/2026"
