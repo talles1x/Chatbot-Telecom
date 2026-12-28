@@ -108,6 +108,28 @@ function definirPessoas(lista) {
 const deveCorrigir = (...quem) => { const l = pessoas(); return quem.some((q) => q && l.includes(String(q).trim().toLowerCase())); };
 
 
+const LETRAS = 'abcdefghijklmnopqrstuvwxyzáâãàéêíóôõúç';
+function edicoes1(w) {
+  const out = new Set();
+  for (let i = 0; i <= w.length; i++) {
+    const a = w.slice(0, i), b = w.slice(i);
+    if (b) out.add(a + b.slice(1));
+    if (b.length > 1) out.add(a + b[1] + b[0] + b.slice(2));
+    for (const l of LETRAS) { if (b) out.add(a + l + b.slice(1)); out.add(a + l + b); }
+  }
+  out.delete(w);
+  return out;
+}
+const semAc = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function porEdicao(w, S) {
+  const e1 = edicoes1(w);
+  let achou = [...e1].filter((v) => S.has(v));
+  if (!achou.length && w.length >= 6) { const d = new Set(); for (const v of e1) for (const v2 of edicoes1(v)) if (S.has(v2)) d.add(v2); achou = [...d]; }
+  // Mais parecida primeiro: mesma primeira letra, tamanho mais próximo, mais letras em comum no começo
+  const comeco = (x) => { let i = 0; while (i < x.length && semAc(x[i]) === w[i]) i++; return i; };
+  return achou.filter((x) => x[0] === w[0] || semAc(x[0]) === w[0]).sort((a, b) => comeco(b) - comeco(a) || Math.abs(a.length - w.length) - Math.abs(b.length - w.length)).slice(0, 3);
+}
+
 // Corretor do teclado (estilo celular) no painel: sugestões para a palavra que está sendo digitada
 function sugerir(p) {
   const w = String(p || '').toLowerCase();
@@ -119,7 +141,10 @@ function sugerir(p) {
   if (!S || S.has(w)) return { certa: true, correcao: null, sugestoes: [] };
   let achou = variantes(w).filter((v) => S.has(v));
   if (!achou.length) { const d = new Set(); for (const v of variantes(w)) for (const v2 of variantes(v)) if (S.has(v2)) d.add(v2); achou = [...d]; }
-  const c = corrigirPalavra(p);
+  // Letra a mais, a menos, trocada ou invertida (ex.: "carreagor" → "carregador"): até 2 edições
+  if (!achou.length && w.length >= 4) achou = porEdicao(w, S);
+  let c = corrigirPalavra(p);
+  if (c === p && achou.length) c = capital(achou[0]);
   const sug = [...new Set([c !== p ? c : null, ...achou.map(capital)].filter(Boolean))].slice(0, 3);
   return { certa: false, correcao: c !== p ? c : null, sugestoes: sug };
 }

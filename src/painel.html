@@ -3375,12 +3375,19 @@ async function salvarCorretor(extra) {
 }
 $('#corretor-add').addEventListener('click', () => { const n = $('#corretor-novo').value.trim(); if (!n) return; $('#corretor-novo').value = ''; salvarCorretor(n); });
 // Prévia local (mesmas regras do servidor, versão resumida para o teste)
+let esperaTeste;
 $('#corretor-teste').addEventListener('input', (e) => {
-  let t = e.target.value; const letras = t.replace(/[^A-Za-zÀ-ÿ]/g, ''); const up = t.replace(/[^A-ZÀ-Þ]/g, '').length;
-  if (letras.length >= 4 && up / letras.length > 0.7) t = t.toLowerCase();
-  const T = { vc: 'você', vcs: 'vocês', tbm: 'também', tb: 'também', nao: 'não', obg: 'obrigado', q: 'que', pq: 'porque', hj: 'hoje', ja: 'já', so: 'só', amanha: 'amanhã', tecnico: 'técnico', conexao: 'conexão', entao: 'então', voce: 'você', esta: 'está' };
-  t = t.replace(/[A-Za-zÀ-ÿ]+/g, (w) => T[w.toLowerCase()] || w).replace(/(^|[.!?]\s+|\n\s*)([a-zà-ÿ])/g, (_, a, l) => a + l.toUpperCase());
-  $('#corretor-saida').textContent = t ? `Vai sair assim: ${t}` : '';
+  clearTimeout(esperaTeste);
+  esperaTeste = setTimeout(async () => {
+    // Usa o corretor de verdade do bot: maiúsculas, abreviações e palavras escritas erradas
+    let t = e.target.value; const letras = t.replace(/[^A-Za-zÀ-ÿ]/g, ''); const up = t.replace(/[^A-ZÀ-Þ]/g, '').length;
+    if (letras.length >= 4 && up / letras.length > 0.7) t = t.toLowerCase();
+    const ws = [...new Set(t.match(/[A-Za-zÀ-ÿ]{2,}/g) || [])];
+    const info = ws.length ? await api(`/api/palavras?p=${encodeURIComponent(ws.slice(0, 20).join(','))}`).catch(() => ({})) : {};
+    t = t.replace(/[A-Za-zÀ-ÿ]{2,}/g, (w) => (info[w] && (info[w].correcao || (info[w].sugestoes || [])[0] && !info[w].certa && info[w].sugestoes[0])) || w)
+      .replace(/(^|[.!?]\s+|\n\s*)([a-zà-ÿ])/g, (_, a, l) => a + l.toUpperCase());
+    $('#corretor-saida').textContent = t ? `Vai sair assim: ${t}` : '';
+  }, 250);
 });
 async function carregarAcessoRemoto() {
   let d;
