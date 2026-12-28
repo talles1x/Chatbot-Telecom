@@ -1063,6 +1063,14 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         return responder(res, 200, achados.map((a) => ({ ...a, nome: nomes.get(a.chatId) || '' })));
       }
       if (rota === 'GET /api/quedas') return responder(res, 200, require('./queda').ativas());
+      if (rota === 'GET /api/aviso-geral') { const q = require('./queda'); return responder(res, 200, { aviso: q.avisoGeral(), padrao: q.MSG_PADRAO, regioes: q.ativas() }); }
+      if (rota === 'POST /api/aviso-geral') {
+        const q = require('./queda');
+        const { ativo, mensagem, horas } = await corpo(req);
+        const a = q.definirAviso({ ativo: Boolean(ativo), mensagem, horas, por: eu || 'computador do bot' });
+        registrar(`[painel] ${eu || 'computador do bot'} ${a.ativo ? 'LIGOU' : 'desligou'} o aviso de problema geral`);
+        return responder(res, 200, { ok: true, aviso: a.ativo ? a : null });
+      }
       if (rota === 'GET /api/fila') {
         return responder(res, 200, atendimento.fila().map((t) => ({ ...t, nome: t.nome || nomes.get(t.chatId) || atendimento.nomeSgp(t.chatId) || '', etiquetas: atendimento.etiquetasDe(t.chatId) })));
       }

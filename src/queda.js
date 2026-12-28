@@ -34,4 +34,38 @@ function registrar({ chatId, regiao, offline = null }) {
 
 const naRegiao = (regiao) => ativas().find((g) => g.regiao === String(regiao || '').trim()) || null;
 
-module.exports = { registrar, ativas, naRegiao, aoDetectarQueda: (fn) => { aoDetectar = fn; }, MINIMO, JANELA_MS };
+// ----- Aviso geral (ligado à mão no painel): mensagem para quem reclamar que a internet caiu -----
+const fs = require('fs');
+const path = require('path');
+const ARQ_AVISO = path.join(__dirname, '..', 'dados', 'aviso-geral.json');
+const MSG_PADRAO = '⚠️ Estamos com uma *instabilidade geral* na rede e nossa equipe técnica *já está trabalhando* para normalizar o quanto antes. Pedimos desculpas pelo transtorno! 🙏';
+let aviso = null;
+try { aviso = JSON.parse(fs.readFileSync(ARQ_AVISO, 'utf-8')); } catch { aviso = null; }
+const jaAvisou = new Set();
+function avisoGeral() {
+  if (aviso && aviso.ativo && aviso.ate && Date.now() > aviso.ate) definirAviso({ ativo: false }, 'tempo acabou');
+  return aviso && aviso.ativo ? aviso : null;
+}
+function definirAviso({ ativo, mensagem, horas, por }) {
+  aviso = ativo
+    ? { ativo: true, id: Date.now(), mensagem: String(mensagem || '').trim().slice(0, 1000) || MSG_PADRAO, desde: Date.now(), ate: Number(horas) > 0 ? Date.now() + Number(horas) * 3600000 : null, por: por || '', enviados: 0 }
+    : { ...(aviso || {}), ativo: false, desligadoEm: Date.now() };
+  try { fs.mkdirSync(path.dirname(ARQ_AVISO), { recursive: true }); fs.writeFileSync(ARQ_AVISO, JSON.stringify(aviso, null, 2)); } catch {}
+  return aviso;
+}
+// Fala de internet caída/sem sinal
+const RECLAMA = /\b(caiu|cai(u|ndo) a (net|internet)|sem (internet|net|sinal|conexao)|(internet|net|wi-?fi) (caiu|parou|nao (funciona|pega|conecta|ta|esta))|nao (tem|to com|estou com) (internet|net)|parou de funcionar|ta off|esta off|luz vermelha|los vermelh)/;
+// Mensagem a mandar para essa conversa agora (uma vez por aviso), ou null
+function mensagemDoAviso(chatId, textoNormalizado, forcar = false) {
+  const a = avisoGeral();
+  if (!a) return null;
+  if (!forcar && !RECLAMA.test(textoNormalizado || '')) return null;
+  const k = `${a.id}:${chatId}`;
+  if (jaAvisou.has(k)) return null;
+  jaAvisou.add(k);
+  a.enviados = (a.enviados || 0) + 1;
+  try { fs.writeFileSync(ARQ_AVISO, JSON.stringify(a, null, 2)); } catch {}
+  return a.mensagem;
+}
+
+module.exports = { avisoGeral, definirAviso, mensagemDoAviso, MSG_PADRAO, registrar, ativas, naRegiao, aoDetectarQueda: (fn) => { aoDetectar = fn; }, MINIMO, JANELA_MS };

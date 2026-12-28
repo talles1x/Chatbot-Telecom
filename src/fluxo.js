@@ -594,6 +594,12 @@ function criarFluxo({
     // Número da equipe: menu próprio (fechar caixa, pré-cadastro, atendente), nunca o de cliente
     if (await ehEquipe(chatId)) return receberEquipe(chatId, s && !expirou ? s : null, texto, { naoTexto, audioFalhou });
 
+    // Aviso geral ligado no painel: quem reclamar que a internet caiu recebe a mensagem (uma vez) e o atendimento segue
+    if (!naoTexto && !audioFalhou && texto) {
+      const aviso = queda.mensagemDoAviso(chatId, u.normalizar(texto));
+      if (aviso) { log(`[aviso geral] ${chatId}: recebeu o aviso de problema geral`); await enviar(chatId, aviso); }
+    }
+
     // Pesquisa de satisfação depois do atendimento: espera a nota por 1 hora
     if (s && (s.etapa === 'pesquisa' || s.etapa === 'pesquisa_coment') && Date.now() - (s.pesquisaEm || 0) < 3600000) {
       const r = await etapaPesquisa(chatId, s, texto, { naoTexto, audioFalhou });
@@ -2108,8 +2114,13 @@ function criarFluxo({
       online = await sgp.verificarAcesso(s.contrato.id).catch((e) => { log(`[verificaacesso] ${e.message}`); return null; });
       if (online !== null) s.ocorrencia.conexao = online ? 'Online no SGP' : 'Offline no SGP';
     }
-    // Queda em massa: vários clientes da mesma região sem internet ao mesmo tempo
+    // Aviso geral ligado no painel: quem escolheu "sem internet" também recebe
     if (t === '1' && online !== true) {
+      const aviso = queda.mensagemDoAviso(chatId, '', true);
+      if (aviso) { log(`[aviso geral] ${chatId}: recebeu o aviso de problema geral`); s.ocorrencia.queda = 'Problema geral (aviso ligado no painel)'; await enviar(chatId, aviso); }
+    }
+    // Queda em massa: vários clientes da mesma região sem internet ao mesmo tempo
+    if (t === '1' && online !== true && !queda.avisoGeral()) {
       const regiao = regiaoLGPD((s.contrato || {}).endereco);
       const q = queda.registrar({ chatId, regiao, offline: online });
       if (q) {

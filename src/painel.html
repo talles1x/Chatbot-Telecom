@@ -1115,6 +1115,11 @@
   .teclado-sug button:last-child { border-right: 0; }
   .teclado-sug button.prin { font-weight: 700; color: var(--assinatura, #25D366); }
   .teclado-sug button:hover { background: rgba(127,127,127,.12); }
+
+  .aviso-geral-bloco.ligado { outline: 2px solid #FF3B30; }
+  .aviso-geral-bloco.ligado #ag-estado { color: #FF3B30; font-weight: 700; }
+  .queda-aviso.manual { background: #FF9500; box-shadow: 0 6px 20px rgba(255,149,0,.28); }
+  .queda-aviso button { margin-left: auto; border: 0; border-radius: 999px; padding: 6px 14px; background: rgba(255,255,255,.22); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -1164,6 +1169,19 @@
       <div class="pagina"><div class="conteudo">
         <div class="titulo-pag faixa-marca"><div><h2 id="ola">Olá!</h2><p id="hoje-txt">Resumo do atendimento de hoje.</p><span class="saz-msg" id="saz-msg" hidden></span></div><span class="saz-deco" id="saz-deco" aria-hidden="true"></span><div class="cena-faixa" id="saz-cena" aria-hidden="true"></div></div>
         <div class="kpis" id="kpis-inicio"></div>
+        <div class="bloco aviso-geral-bloco" id="aviso-geral-bloco">
+          <div class="cab"><h3>Problema geral na rede</h3><span class="msg acao" id="ag-estado">desligado</span></div>
+          <div class="corpo">
+            <p class="msg" style="margin:0 0 10px">Ligado, o bot manda esta mensagem (uma vez) para todo cliente que disser que a internet caiu, e segue o atendimento normalmente.</p>
+            <textarea class="campo" id="ag-texto" rows="3"></textarea>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
+              <select class="campo" id="ag-horas" style="width:auto;height:36px"><option value="1">Desligar sozinho em 1 hora</option><option value="2" selected>em 2 horas</option><option value="4">em 4 horas</option><option value="8">em 8 horas</option><option value="0">Só quando eu desligar</option></select>
+              <button class="botao primario" id="ag-ligar">Ligar aviso</button>
+              <button class="botao perigo" id="ag-desligar" hidden>Desligar aviso</button>
+              <span class="msg" id="ag-info"></span>
+            </div>
+          </div>
+        </div>
         <div class="grade-inicio">
           <div class="bloco">
             <div class="cab"><h3>Conversas novas por hora</h3><span class="msg acao" id="total-hoje"></span></div>
@@ -3789,9 +3807,42 @@ async function verQuedas() {
   let el = $('#queda-aviso');
   if (!q.length) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'queda-aviso'; el.className = 'queda-aviso'; el.setAttribute('role', 'alert'); (document.querySelector('main') || document.body).prepend(el); if (typeof tocar === 'function') try { tocar('alerta'); } catch {} }
-  el.innerHTML = `<span class="pulso"></span><div>Possível queda em massa · ${q.map((g) => `${esc(g.regiao)} (${g.clientes} clientes)`).join(' · ')}<small>O bot já avisa os clientes dessas regiões que a equipe está ciente. Some sozinho quando parar de chegar reclamação.</small></div>`;
+  el.innerHTML = `<span class="pulso"></span><div>Possível queda em massa · ${q.map((g) => `${esc(g.regiao)} (${g.clientes} clientes)`).join(' · ')}<small>O bot já avisa os clientes dessas regiões que a equipe está ciente. Some sozinho quando parar de chegar reclamação.</small></div><button type="button" id="queda-ligar-aviso">Avisar todos</button>`;
+  $('#queda-ligar-aviso').onclick = () => { if ($('#aviso-geral-bloco') && !$('#aviso-geral-bloco').classList.contains('ligado')) mudarAvisoGeral(true); };
 }
 verQuedas(); setInterval(verQuedas, 30000);
+
+// ----- Aviso de problema geral (ligado à mão) -----
+let agPadrao = '';
+async function carregarAvisoGeral() {
+  const d = await api('/api/aviso-geral').catch(() => null);
+  if (!d) return;
+  agPadrao = d.padrao;
+  const a = d.aviso, bloco = $('#aviso-geral-bloco');
+  if (bloco) {
+    bloco.classList.toggle('ligado', Boolean(a));
+    $('#ag-estado').textContent = a ? 'LIGADO' : 'desligado';
+    if (document.activeElement !== $('#ag-texto') && (a || !$('#ag-texto').value)) $('#ag-texto').value = a ? a.mensagem : agPadrao;
+    $('#ag-ligar').hidden = Boolean(a); $('#ag-desligar').hidden = !a; $('#ag-horas').hidden = Boolean(a);
+    $('#ag-info').textContent = a ? `por ${a.por || '—'} às ${new Date(a.desde).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ${a.enviados || 0} cliente(s) avisado(s)${a.ate ? ` · desliga às ${new Date(a.ate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}` : '';
+  }
+  // Faixa laranja no topo de todas as telas enquanto estiver ligado
+  let f = $('#aviso-geral-faixa');
+  if (!a) { if (f) f.remove(); return; }
+  if (!f) { f = document.createElement('div'); f.id = 'aviso-geral-faixa'; f.className = 'queda-aviso manual'; (document.querySelector('main') || document.body).prepend(f); }
+  f.innerHTML = `<span class="pulso"></span><div>Aviso de problema geral LIGADO<small>${a.enviados || 0} cliente(s) já receberam a mensagem</small></div><button type="button" id="ag-faixa-desligar">Desligar</button>`;
+  $('#ag-faixa-desligar').onclick = () => mudarAvisoGeral(false);
+}
+async function mudarAvisoGeral(ativo) {
+  if (ativo && !(await confirmar('Ligar o aviso de problema geral?', 'Todo cliente que disser que a internet caiu vai receber a mensagem.'))) return;
+  try {
+    await api('/api/aviso-geral', { ativo, mensagem: $('#ag-texto') ? $('#ag-texto').value : '', horas: $('#ag-horas') ? $('#ag-horas').value : 2 });
+    toast(ativo ? 'Aviso ligado.' : 'Aviso desligado.', 'ok');
+  } catch (e) { toast(e.message, 'erro'); }
+  carregarAvisoGeral();
+}
+if ($('#ag-ligar')) { $('#ag-ligar').addEventListener('click', () => mudarAvisoGeral(true)); $('#ag-desligar').addEventListener('click', () => mudarAvisoGeral(false)); }
+carregarAvisoGeral(); setInterval(carregarAvisoGeral, 20000);
 
 function desenharEvolucao(ev) {
   const el = $('#rel-evolucao'); if (!el) return;
