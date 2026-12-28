@@ -114,13 +114,9 @@ function sugerir(p) {
   if (!/^[a-zà-ÿç]{2,30}$/i.test(w)) return { certa: true, correcao: null, sugestoes: [] };
   const S = dicionario();
   const capital = (x) => (p[0] === p[0].toUpperCase() ? x[0].toUpperCase() + x.slice(1) : x);
-  if (MAPA.has(w)) { const c = MAPA.get(w); return { certa: false, correcao: capital(c), sugestoes: [capital(c)] }; }
-  if (!S) return { certa: true, correcao: null, sugestoes: [] };
-  if (S.has(w)) {
-    // Palavra certa: sugere as formas acentuadas/parecidas que também existem (ex.: "esta" → "está")
-    const alt = variantes(w).filter((v) => S.has(v) && v.normalize('NFD').replace(/[\u0300-\u036f]/g, '') === w).slice(0, 2);
-    return { certa: true, correcao: null, sugestoes: alt.map(capital) };
-  }
+  // Palavra que existe ("esta", "e", "so"): nunca troca sozinha, só sugere a outra forma
+  if (MAPA.has(w)) { const c = capital(MAPA.get(w)); return S && S.has(w) ? { certa: true, correcao: null, sugestoes: [c] } : { certa: false, correcao: c, sugestoes: [c] }; }
+  if (!S || S.has(w)) return { certa: true, correcao: null, sugestoes: [] };
   let achou = variantes(w).filter((v) => S.has(v));
   if (!achou.length) { const d = new Set(); for (const v of variantes(w)) for (const v2 of variantes(v)) if (S.has(v2)) d.add(v2); achou = [...d]; }
   const c = corrigirPalavra(p);
