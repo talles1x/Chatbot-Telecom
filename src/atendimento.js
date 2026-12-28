@@ -109,6 +109,7 @@ function criarAtendimento({ aoMudar = () => {} } = {}) {
     const { atendente, ...resto } = info;
     const t = dados.tickets[chatId] || abrir(chatId, { motivo: 'atendente iniciou', ...resto });
     if (!t.primeiraRespostaEm) t.primeiraRespostaEm = Date.now();
+    t.ultimaAtendenteEm = Date.now();
     if (nomeAtendente(atendente) && !t.atendente) t.atendente = nomeAtendente(atendente);
     if (t.status !== 'atendimento') t.status = 'atendimento';
     salvar({ tipo: 'fila', chat: chatId });

@@ -1120,6 +1120,9 @@
   .aviso-geral-bloco.ligado #ag-estado { color: #FF3B30; font-weight: 700; }
   .queda-aviso.manual { background: #FF9500; box-shadow: 0 6px 20px rgba(255,149,0,.28); }
   .queda-aviso button { margin-left: auto; border: 0; border-radius: 999px; padding: 6px 14px; background: rgba(255,255,255,.22); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+
+  #nav-fila.urgente { color: #FF3B30 !important; animation: urgente 1.4s ease-in-out infinite; }
+  @keyframes urgente { 50% { background: rgba(255,59,48,.16); } }
 </style>
 </head>
 <body>
@@ -1228,7 +1231,7 @@
       <div class="pagina"><div class="conteudo">
         <div class="titulo-pag"><div><h2>Atendimentos agora</h2><p>Quem espera um atendente e quem já está sendo atendido. Clique para abrir a conversa.</p></div></div>
         <div class="kpis" id="fila-kpis"></div>
-        <div class="bloco"><div class="cab"><h3>Aguardando atendente</h3><span class="msg acao">acima de 10 min fica em vermelho</span></div><div class="corpo sem-pad tabela-wrap" id="fila-aguardando"></div></div>
+        <div class="bloco"><div class="cab"><h3>Aguardando atendente</h3><span class="msg acao">avisar com som depois de <select class="campo" id="espera-min" style="width:auto;height:30px;display:inline-block;padding:0 8px"><option value="3">3 min</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option></select></span></div><div class="corpo sem-pad tabela-wrap" id="fila-aguardando"></div></div>
         <div class="bloco"><div class="cab"><h3>Em atendimento</h3></div><div class="corpo sem-pad tabela-wrap" id="fila-atendimento"></div></div>
         <div class="bloco"><div class="cab"><h3>Mensagens agendadas</h3></div><div class="corpo sem-pad tabela-wrap" id="agendadas"></div></div>
       </div></div>
@@ -3616,7 +3619,8 @@ function pararAudios() {
 let audioCtx = null;
 // ================= Alerta de espera longa =================
 // Cliente esperando atendente há mais de 10 min: som diferente + aviso, e de novo a cada 10 min a mais
-const ESPERA_LIMITE = 10 * 60000;
+let ESPERA_LIMITE = (Number(lerLocal('espera-min')) || 10) * 60000;
+if ($('#espera-min')) { $('#espera-min').value = String(ESPERA_LIMITE / 60000); $('#espera-min').addEventListener('change', (e) => { ESPERA_LIMITE = Number(e.target.value) * 60000; gravarLocal('espera-min', e.target.value); alertasEspera.clear(); conferirEsperas(); toast(`Aviso de espera: ${e.target.value} min.`, 'ok'); }); }
 const alertasEspera = new Map(); // protocolo -> quantos alertas já deu
 function alarme() {
   try {
@@ -3645,8 +3649,20 @@ function conferirEsperas() {
       n.onclick = () => { window.focus(); abrirAba('conversas'); abrirConversa(c.id); n.close(); };
     } else toast(`${titulo} · clique em Fila para atender`, 'alerta');
   }
-  const ativos = new Set(esperando.map((c) => c.ticket.protocolo));
+  // Em atendimento, mas o cliente mandou mensagem e ninguém respondeu ainda
+  const semResposta = conversas.filter((c) => c.ticket && c.ticket.status === 'atendimento' && !c.equipe && c.ticket.ultimaClienteEm && c.ticket.ultimaClienteEm > (c.ticket.ultimaAtendenteEm || c.ticket.primeiraRespostaEm || 0));
+  for (const c of semResposta) {
+    const k = `r-${c.ticket.protocolo}-${c.ticket.ultimaClienteEm}`;
+    const vezes = Math.floor((agora - c.ticket.ultimaClienteEm) / ESPERA_LIMITE);
+    if (vezes < 1 || (alertasEspera.get(k) || 0) >= vezes) continue;
+    alertasEspera.set(k, vezes);
+    alarme();
+    toast(`${c.nome || c.nomeSgp || fone(c.numero)} sem resposta há ${duracao(agora - c.ticket.ultimaClienteEm)}${c.ticket.atendente ? ` (com ${c.ticket.atendente})` : ''}`, 'alerta');
+  }
+  const ativos = new Set([...esperando.map((c) => c.ticket.protocolo), ...semResposta.map((c) => `r-${c.ticket.protocolo}-${c.ticket.ultimaClienteEm}`)]);
   for (const p of alertasEspera.keys()) if (!ativos.has(p)) alertasEspera.delete(p);
+  const urgente = esperando.some((c) => agora - c.ticket.abertoEm > ESPERA_LIMITE) || semResposta.some((c) => agora - c.ticket.ultimaClienteEm > ESPERA_LIMITE);
+  if ($('#nav-fila')) $('#nav-fila').classList.toggle('urgente', urgente);
   document.title = esperando.some((c) => agora - c.ticket.abertoEm > ESPERA_LIMITE) ? `(${esperando.length}) Central de atendimento` : 'Central de atendimento';
 }
 setInterval(conferirEsperas, 20000);

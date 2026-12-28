@@ -39,6 +39,15 @@ const client = linhas.zap;
 // Mensagens que o próprio bot está enviando (para não confundir com o atendente)
 // (a chave é só o texto: o WhatsApp às vezes troca o ID do chat entre @c.us e @lid)
 const enviandoAgora = new Map(); // texto -> quantidade
+
+// Queda em massa detectada: avisa a equipe no WhatsApp (NUMERO_EQUIPE), uma vez por região
+require('./queda').aoDetectarQueda(async (q) => {
+  if (!cfg.numeroEquipe) return registrar('[queda] NUMERO_EQUIPE vazio no .env: aviso de queda só no painel');
+  const destino = `${cfg.numeroEquipe}@c.us`;
+  const texto = `🚨 *Possível queda em massa*\nRegião: *${q.regiao}*\n${q.clientes} clientes disseram que estão sem internet nos últimos minutos.\n\nO bot já está avisando os clientes dessa região. Para avisar todos, ligue o *Aviso de problema geral* no painel (Visão geral).`;
+  try { enviandoAgora.set(chave(destino, texto), (enviandoAgora.get(chave(destino, texto)) || 0) + 1); await client.sendMessage(destino, texto); }
+  catch (e) { registrar(`[queda] não consegui avisar a equipe: ${e.message}`); }
+});
 const chave = (_chatId, texto) => String(texto).trim();
 
 // A partir de quando responder (segundos):
