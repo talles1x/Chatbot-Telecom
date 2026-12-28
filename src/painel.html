@@ -1107,6 +1107,14 @@
   .evol .n { display: inline-block; min-width: 34px; padding: 3px 6px; border-radius: 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .evol .bom { background: rgba(37,211,102,.16); color: #1a9e50; } .evol .medio { background: rgba(255,204,0,.2); color: #a37b00; } .evol .ruim { background: rgba(255,59,48,.15); color: #d1281f; }
   .evol .vazio { color: var(--texto-2, #999); }
+
+  /* Corretor do teclado (estilo celular) */
+  .teclado-sug { display: flex; gap: 0; margin: 8px 16px 0; border-radius: 12px; overflow: hidden; background: var(--fundo-2, rgba(127,127,127,.08)); min-height: 34px; }
+  .teclado-sug:empty { display: none; }
+  .teclado-sug button { flex: 1; border: 0; background: none; color: var(--texto); font: inherit; font-size: 14px; padding: 7px 8px; cursor: pointer; border-right: 1px solid var(--borda); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .teclado-sug button:last-child { border-right: 0; }
+  .teclado-sug button.prin { font-weight: 700; color: var(--assinatura, #25D366); }
+  .teclado-sug button:hover { background: rgba(127,127,127,.12); }
 </style>
 </head>
 <body>
@@ -1335,6 +1343,9 @@
                 <input class="campo" id="corretor-novo" placeholder="Outro nome de usuário" style="max-width:260px">
                 <button class="botao" id="corretor-add">Adicionar</button>
               </div>
+              <h4 style="margin:22px 0 6px">Corretor do teclado (estilo celular)</h4>
+              <p class="msg" style="margin:0 0 12px">Enquanto a pessoa digita no painel, aparecem até 3 sugestões em cima da caixa de texto e a palavra errada é corrigida ao apertar espaço. Apertar <b>Backspace</b> logo depois desfaz, como no celular.</p>
+              <div id="teclado-lista" class="corretor-lista"></div>
               <div class="msg" style="margin-top:16px">Teste: <input class="campo" id="corretor-teste" placeholder="ESCREVA ALGO AQUI, VC VAI VER COMO FICA" style="margin-top:8px"><div id="corretor-saida" style="margin-top:8px;font-weight:600"></div></div>
             </div>
           </div>
@@ -2524,6 +2535,7 @@ function ligarEscrever(id, rascunho, manter) {
     t.focus();
   };
   t.addEventListener('input', () => { sel = 0; ajustar(); sugestoes(); });
+  ligarTeclado(t);
   t.addEventListener('keydown', (e) => {
     const lista = $('#sugestoes').style.display === 'block' ? sugestoes() : [];
     if (lista.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + lista.length) % lista.length; sugestoes(); return; }
@@ -3344,6 +3356,15 @@ async function carregarCorretor() {
       return `<label class="corretor-pessoa"><input type="checkbox" data-n="${esc(n)}" ${d.pessoas.includes(n) ? 'checked' : ''} ${fixo ? 'disabled title="Definido no .env"' : ''}><span>${esc(n.replace(/^./, (x) => x.toUpperCase()))}</span>${fixo ? '<small>(.env)</small>' : ''}</label>`;
     }).join('') : '<div class="msg">Nenhum usuário com senha ainda. Adicione pelo nome abaixo.</div>';
     box.querySelectorAll('input[type=checkbox]').forEach((c) => c.addEventListener('change', salvarCorretor));
+    const tb = $('#teclado-lista');
+    if (tb) {
+      const todos = [...new Set([...nomes, ...(d.teclado || [])])].sort();
+      tb.innerHTML = todos.length ? todos.map((n) => `<label class="corretor-pessoa"><input type="checkbox" data-n="${esc(n)}" ${(d.teclado || []).includes(n) ? 'checked' : ''}><span>${esc(n.replace(/^./, (x) => x.toUpperCase()))}</span></label>`).join('') : '<div class="msg">Nenhum usuário com senha ainda.</div>';
+      tb.querySelectorAll('input').forEach((c) => c.addEventListener('change', async () => {
+        const teclado = [...$$('#teclado-lista input:checked')].map((x) => x.dataset.n);
+        try { await api('/api/corretor', { teclado }); toast('Corretor do teclado atualizado. Vale ao recarregar o painel.', 'ok'); } catch (e) { toast(e.message, 'erro'); }
+      }));
+    }
   } catch (e) { box.innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
 }
 async function salvarCorretor(extra) {
@@ -3771,6 +3792,66 @@ function desenharEvolucao(ev) {
   const fmt = (ms) => new Date(ms + 86400000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
   const cls = (m) => (m >= 4.5 ? 'bom' : m >= 3.5 ? 'medio' : 'ruim');
   el.innerHTML = `<div class="tabela-wrap"><table class="evol"><thead><tr><th>Atendente</th>${ev.semanas.map((s, i) => `<th>${i === ev.semanas.length - 1 ? 'Esta semana' : fmt(s)}</th>`).join('')}</tr></thead><tbody>${ev.atendentes.map((a) => `<tr><td>${esc(a.nome)}</td>${a.medias.map((m, i) => (m == null ? '<td class="vazio">–</td>' : `<td><span class="n ${cls(m)}" title="${a.qtd[i]} avaliaç${a.qtd[i] > 1 ? 'ões' : 'ão'}">${String(m).replace('.', ',')}</span></td>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+
+// ----- Corretor do teclado (estilo celular), só para quem o administrador marcou -----
+let tecladoAtivo = null;
+const cachePalavras = new Map();
+const ignorarPalavra = new Set(); // o atendente desfez: não corrige de novo
+async function infoPalavras(lista) {
+  const falta = [...new Set(lista)].filter((w) => !cachePalavras.has(w));
+  if (falta.length) {
+    const r = await api(`/api/palavras?p=${encodeURIComponent(falta.join(','))}`).catch(() => ({}));
+    for (const w of falta) cachePalavras.set(w, r[w] || { certa: true, sugestoes: [] });
+  }
+  return lista.map((w) => cachePalavras.get(w));
+}
+async function ligarTeclado(t) {
+  if (tecladoAtivo === null) tecladoAtivo = (await api('/api/teclado').catch(() => ({}))).ativo === true;
+  if (!tecladoAtivo || t.dataset.teclado) return;
+  t.dataset.teclado = '1';
+  const bar = document.createElement('div'); bar.className = 'teclado-sug';
+  const ref = $('#rapidas'); (ref ? ref.parentNode.insertBefore(bar, ref.nextSibling) : t.parentNode.parentNode.insertBefore(bar, t.parentNode));
+  let desfazer = null; // { ini, errada, certa }
+  let espera;
+  const palavraAtual = () => {
+    const ate = t.selectionStart; const antes = t.value.slice(0, ate);
+    const m = antes.match(/([A-Za-zÀ-ÿ]+)$/); return m ? { w: m[1], ini: ate - m[1].length, fim: ate } : null;
+  };
+  const trocar = (ini, fim, nova, sufixo = '') => {
+    t.value = t.value.slice(0, ini) + nova + sufixo + t.value.slice(fim);
+    const pos = ini + nova.length + sufixo.length; t.setSelectionRange(pos, pos); t.dispatchEvent(new Event('input'));
+  };
+  const mostrar = async () => {
+    const p = palavraAtual();
+    if (!p || p.w.length < 2) { bar.innerHTML = ''; return; }
+    const [info] = await infoPalavras([p.w]);
+    const atual = palavraAtual(); if (!atual || atual.w !== p.w) return;
+    const ops = [...new Set([...(info.sugestoes || [])])].filter((x) => x !== p.w).slice(0, 2);
+    const itens = [`"${p.w}"`, ...ops];
+    bar.innerHTML = itens.map((x, i) => `<button type="button" class="${i === 1 && info.correcao ? 'prin' : ''}" data-w="${esc(i === 0 ? p.w : x)}">${esc(x)}</button>`).join('');
+    $$('button', bar).forEach((b) => b.addEventListener('mousedown', (e) => {
+      e.preventDefault(); const q = palavraAtual(); if (!q) return;
+      trocar(q.ini, q.fim, b.dataset.w, ' '); desfazer = null; bar.innerHTML = ''; t.focus();
+    }));
+  };
+  t.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(mostrar, 120); });
+  t.addEventListener('keydown', async (e) => {
+    // Backspace logo depois da correção: volta a palavra original
+    if (e.key === 'Backspace' && desfazer && t.selectionStart === t.selectionEnd && t.selectionStart === desfazer.fimCerto + 1) {
+      e.preventDefault(); const d = desfazer; desfazer = null;
+      ignorarPalavra.add(d.errada.toLowerCase()); trocar(d.ini, d.fimCerto + 1, d.errada, d.sep); return;
+    }
+    if (e.key.length === 1 || e.key === 'Enter') { if (!/[\s.,!?;:]/.test(e.key) && e.key !== 'Enter') desfazer = null; }
+    if (!(e.key === ' ' || /^[.,!?;:]$/.test(e.key))) return;
+    const p = palavraAtual(); if (!p || p.w.length < 2) return;
+    const info = cachePalavras.get(p.w);
+    if (!info || !info.correcao || info.correcao === p.w || ignorarPalavra.has(p.w.toLowerCase())) return; // ainda sem resposta do servidor: não segura a digitação
+    e.preventDefault();
+    trocar(p.ini, p.fim, info.correcao, e.key);
+    desfazer = { ini: p.ini, fimCerto: p.ini + info.correcao.length, errada: p.w, sep: e.key };
+    bar.innerHTML = '';
+  });
 }
 </script>
 </body>

@@ -648,10 +648,16 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         }
         return responder(res, 400, { erro: 'ação inválida' });
       }
-      if (rota === 'GET /api/corretor') return responder(res, 200, { pessoas: corretor.pessoas(), doEnv: corretor.doEnv(), usuarios: login.comSenha() });
+      if (rota === 'GET /api/corretor') return responder(res, 200, { pessoas: corretor.pessoas(), teclado: corretor.teclado(), doEnv: corretor.doEnv(), usuarios: login.comSenha() });
+      if (rota === 'GET /api/teclado') return responder(res, 200, { ativo: corretor.temTeclado(eu) });
+      if (rota === 'GET /api/palavras') {
+        const ps = String(url.searchParams.get('p') || '').split(',').slice(0, 20);
+        return responder(res, 200, Object.fromEntries(ps.map((p) => [p, corretor.sugerir(p)])));
+      }
       if (rota === 'POST /api/corretor') {
-        const { pessoas } = await corpo(req);
-        const lista = corretor.definirPessoas(pessoas);
+        const { pessoas, teclado } = await corpo(req);
+        if (Array.isArray(teclado)) corretor.definirTeclado(teclado);
+        const lista = Array.isArray(pessoas) ? corretor.definirPessoas(pessoas) : corretor.pessoas();
         registrar(`[painel] ${eu || 'computador do bot'} mudou quem tem correção de texto (${lista.length} pessoa(s))`);
         return responder(res, 200, { ok: true, pessoas: lista });
       }
