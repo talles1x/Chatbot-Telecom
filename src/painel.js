@@ -1064,6 +1064,11 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
       }
       if (rota === 'GET /api/quedas') return responder(res, 200, require('./queda').ativas());
       if (rota === 'GET /api/aviso-geral') { const q = require('./queda'); return responder(res, 200, { aviso: q.avisoGeral(), padrao: q.MSG_PADRAO, regioes: q.ativas() }); }
+      if (rota === 'POST /api/aviso-geral/melhorar') {
+        const { texto } = await corpo(req);
+        try { return responder(res, 200, await require('./queda').melhorarAviso(texto, cfg.empresa)); }
+        catch (e) { return responder(res, 400, { erro: e.message }); }
+      }
       if (rota === 'POST /api/aviso-geral') {
         const q = require('./queda');
         const { ativo, mensagem, horas } = await corpo(req);

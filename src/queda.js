@@ -68,4 +68,37 @@ function mensagemDoAviso(chatId, textoNormalizado, forcar = false) {
   return a.mensagem;
 }
 
-module.exports = { avisoGeral, definirAviso, mensagemDoAviso, MSG_PADRAO, registrar, ativas, naRegiao, aoDetectarQueda: (fn) => { aoDetectar = fn; }, MINIMO, JANELA_MS };
+// Deixa o texto do aviso claro para o cliente. Com ANTHROPIC_API_KEY usa a IA; sem ela, organiza aqui mesmo
+// (corrige português, maiúsculas e monta a mensagem com o problema, a equipe trabalhando e o pedido de desculpas).
+async function melhorarAviso(texto, empresa = '') {
+  const bruto = String(texto || '').trim().slice(0, 1200);
+  if (!bruto) throw new Error('escreva o que está acontecendo');
+  const chave = process.env.ANTHROPIC_API_KEY;
+  if (chave) {
+    const prompt = `Você escreve avisos de WhatsApp para clientes de um provedor de internet${empresa ? ` (${empresa})` : ''}.
+A equipe escreveu este rascunho sobre um problema que está afetando vários clientes:
+«${bruto}»
+
+Reescreva como uma mensagem curta e clara para o cliente: diga o que está acontecendo, quem é afetado (se o rascunho disser), que a equipe já está resolvendo e a previsão (só se o rascunho tiver). Peça desculpas.
+Regras: português do Brasil simples, tom educado e humano, no máximo 4 frases, use *negrito* do WhatsApp em 1 ou 2 trechos importantes e no máximo 2 emojis. Não invente prazos, causas, regiões nem números que não estão no rascunho. Responda só com a mensagem, sem aspas.`;
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': chave, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: process.env.ANALISE_MODELO || 'claude-sonnet-5-5', max_tokens: 400, messages: [{ role: 'user', content: prompt }] }),
+      signal: AbortSignal.timeout(30000),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((j.error && j.error.message) || `a IA respondeu com erro ${r.status}`);
+    const out = (j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n').trim();
+    if (out) return { texto: out, ia: true };
+  }
+  let t = bruto;
+  try { t = require('./corretor').corrigir(t); } catch {}
+  t = t.replace(/\s+/g, ' ').replace(/^./, (x) => x.toUpperCase());
+  if (!/[.!?]$/.test(t)) t += '.';
+  const temEquipe = /equipe|t[eé]cnic|trabalhando|resolv|reparo/i.test(t);
+  const temDesculpa = /desculp|transtorno|compreens/i.test(t);
+  return { texto: `⚠️ *Aviso importante*\n\n${t}${temEquipe ? '' : '\n\nNossa equipe técnica *já está trabalhando* para resolver o quanto antes.'}${temDesculpa ? '' : ' Pedimos desculpas pelo transtorno! 🙏'}`, ia: false };
+}
+
+module.exports = { melhorarAviso, avisoGeral, definirAviso, mensagemDoAviso, MSG_PADRAO, registrar, ativas, naRegiao, aoDetectarQueda: (fn) => { aoDetectar = fn; }, MINIMO, JANELA_MS };

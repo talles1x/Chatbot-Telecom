@@ -1123,6 +1123,10 @@
 
   #nav-fila.urgente { color: #FF3B30 !important; animation: urgente 1.4s ease-in-out infinite; }
   @keyframes urgente { 50% { background: rgba(255,59,48,.16); } }
+
+  .ag-modelos { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .ag-modelos button { border: 1px solid var(--borda); background: none; color: var(--texto); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .ag-modelos button:hover { border-color: var(--assinatura, #25D366); }
 </style>
 </head>
 <body>
@@ -1175,8 +1179,10 @@
         <div class="bloco aviso-geral-bloco" id="aviso-geral-bloco">
           <div class="cab"><h3>Problema geral na rede</h3><span class="msg acao" id="ag-estado">desligado</span></div>
           <div class="corpo">
-            <p class="msg" style="margin:0 0 10px">Ligado, o bot manda esta mensagem (uma vez) para todo cliente que disser que a internet caiu, e segue o atendimento normalmente.</p>
-            <textarea class="campo" id="ag-texto" rows="3"></textarea>
+            <p class="msg" style="margin:0 0 10px">Escreva o que está acontecendo do seu jeito (ou escolha um modelo) e, se quiser, clique em <b>Melhorar texto</b> para deixar claro para o cliente. Ligado, o bot manda essa mensagem (uma vez) para todo cliente que disser que a internet caiu, e segue o atendimento normalmente.</p>
+            <div class="ag-modelos" id="ag-modelos"></div>
+            <textarea class="campo" id="ag-texto" rows="4" placeholder="Ex.: rompimento de fibra perto do posto, afetando Centro e Vila Nova, técnicos já no local, previsão 16h"></textarea>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center"><button class="botao" id="ag-melhorar" type="button">✨ Melhorar texto</button><button class="botao" id="ag-voltar" type="button" hidden>Voltar ao meu texto</button><span class="msg" id="ag-melhorar-info"></span></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
               <select class="campo" id="ag-horas" style="width:auto;height:36px"><option value="1">Desligar sozinho em 1 hora</option><option value="2" selected>em 2 horas</option><option value="4">em 4 horas</option><option value="8">em 8 horas</option><option value="0">Só quando eu desligar</option></select>
               <button class="botao primario" id="ag-ligar">Ligar aviso</button>
@@ -3829,7 +3835,29 @@ async function verQuedas() {
 verQuedas(); setInterval(verQuedas, 30000);
 
 // ----- Aviso de problema geral (ligado à mão) -----
-let agPadrao = '';
+let agPadrao = '', agOriginal = '';
+const AG_MODELOS = {
+  'Queda geral': 'Estamos com uma instabilidade geral na rede e a equipe técnica já está trabalhando para normalizar.',
+  'Rompimento de fibra': 'Houve um rompimento de fibra que deixou alguns clientes sem internet. Os técnicos já estão no local fazendo o reparo.',
+  'Falta de energia': 'Uma falta de energia na região afetou nossos equipamentos e deixou clientes sem internet. Assim que a energia voltar, a conexão volta.',
+  'Manutenção': 'Estamos fazendo uma manutenção na rede e a internet pode oscilar ou cair por alguns minutos.',
+};
+if ($('#ag-modelos')) {
+  $('#ag-modelos').innerHTML = Object.keys(AG_MODELOS).map((k) => `<button type="button" data-m="${esc(k)}">${esc(k)}</button>`).join('');
+  $$('#ag-modelos button').forEach((b) => b.addEventListener('click', () => { $('#ag-texto').value = AG_MODELOS[b.dataset.m]; $('#ag-texto').focus(); }));
+  $('#ag-melhorar').addEventListener('click', async () => {
+    const texto = $('#ag-texto').value.trim();
+    if (!texto) return toast('Escreva primeiro o que está acontecendo.', 'erro');
+    $('#ag-melhorar').disabled = true; $('#ag-melhorar-info').textContent = 'melhorando…';
+    try {
+      const r = await api('/api/aviso-geral/melhorar', { texto });
+      agOriginal = texto; $('#ag-texto').value = r.texto; $('#ag-voltar').hidden = false;
+      $('#ag-melhorar-info').textContent = r.ia ? 'melhorado pela IA · confira antes de ligar' : 'texto organizado · confira antes de ligar';
+    } catch (e) { toast(e.message, 'erro'); $('#ag-melhorar-info').textContent = ''; }
+    $('#ag-melhorar').disabled = false;
+  });
+  $('#ag-voltar').addEventListener('click', () => { $('#ag-texto').value = agOriginal; $('#ag-voltar').hidden = true; $('#ag-melhorar-info').textContent = ''; });
+}
 async function carregarAvisoGeral() {
   const d = await api('/api/aviso-geral').catch(() => null);
   if (!d) return;
@@ -3838,7 +3866,8 @@ async function carregarAvisoGeral() {
   if (bloco) {
     bloco.classList.toggle('ligado', Boolean(a));
     $('#ag-estado').textContent = a ? 'LIGADO' : 'desligado';
-    if (document.activeElement !== $('#ag-texto') && (a || !$('#ag-texto').value)) $('#ag-texto').value = a ? a.mensagem : agPadrao;
+    if (a && document.activeElement !== $('#ag-texto')) $('#ag-texto').value = a.mensagem;
+    $('#ag-texto').readOnly = Boolean(a); $('#ag-melhorar').hidden = Boolean(a); $('#ag-modelos').hidden = Boolean(a);
     $('#ag-ligar').hidden = Boolean(a); $('#ag-desligar').hidden = !a; $('#ag-horas').hidden = Boolean(a);
     $('#ag-info').textContent = a ? `por ${a.por || '—'} às ${new Date(a.desde).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ${a.enviados || 0} cliente(s) avisado(s)${a.ate ? ` · desliga às ${new Date(a.ate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}` : '';
   }
@@ -3850,7 +3879,8 @@ async function carregarAvisoGeral() {
   $('#ag-faixa-desligar').onclick = () => mudarAvisoGeral(false);
 }
 async function mudarAvisoGeral(ativo) {
-  if (ativo && !(await confirmar('Ligar o aviso de problema geral?', 'Todo cliente que disser que a internet caiu vai receber a mensagem.'))) return;
+  if (ativo && !$('#ag-texto').value.trim()) { toast('Escreva a mensagem do aviso (ou escolha um modelo).', 'erro'); return; }
+  if (ativo && !(await confirmar('Ligar o aviso de problema geral?', `Todo cliente que disser que a internet caiu vai receber: ${$('#ag-texto').value.trim()}`))) return;
   try {
     await api('/api/aviso-geral', { ativo, mensagem: $('#ag-texto') ? $('#ag-texto').value : '', horas: $('#ag-horas') ? $('#ag-horas').value : 2 });
     toast(ativo ? 'Aviso ligado.' : 'Aviso desligado.', 'ok');
