@@ -121,7 +121,31 @@ function edicoes1(w) {
   return out;
 }
 const semAc = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// Palavras comuns no atendimento: quando a palavra errada está a até 2 letras de uma delas, ela ganha
+const COMUNS = ('internet técnico tecnico carregador roteador visita amanhã hoje conexão conexao instalação instalacao ' +
+  'boleto pagamento comprovante fatura vencimento contrato endereço endereco cancelamento mudança mudanca senha wifi ' +
+  'aparelho cabo fibra sinal velocidade lenta caiu reiniciar religar ligado desligado obrigado obrigada atendimento ' +
+  'aguarde momento verificar verificando problema resolvido cliente sistema protocolo ocorrência ocorrencia ordem serviço servico ' +
+  'necessário necessario necessidade possível possivel disponível disponivel agendamento agendado manhã manha tarde semana ' +
+  'segunda terça terca quarta quinta sexta sábado sabado domingo valor plano mega upgrade desconto multa juros promessa ' +
+  'equipamento modem onu poste rua casa número numero telefone whatsapp mensagem informação informacao favor desculpa').split(' ');
+function distancia(a, b) {
+  const m = a.length, n = b.length; if (Math.abs(m - n) > 2) return 9;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[n];
+}
 function porEdicao(w, S) {
+  const perto = COMUNS.map((c) => [c, distancia(w, semAc(c))]).filter(([, d]) => d <= (w.length >= 6 ? 2 : 1)).sort((a, b) => a[1] - b[1]);
+  if (perto.length) {
+    // Prefere a forma acentuada que existe no dicionário
+    const melhor = perto[0][0]; const ac = COMUNS.find((c) => semAc(c) === semAc(melhor) && c !== semAc(c) && S.has(c));
+    return [...new Set([ac || melhor, ...perto.slice(1, 3).map(([c]) => c)])];
+  }
   const e1 = edicoes1(w);
   let achou = [...e1].filter((v) => S.has(v));
   if (!achou.length && w.length >= 6) { const d = new Set(); for (const v of e1) for (const v2 of edicoes1(v)) if (S.has(v2)) d.add(v2); achou = [...d]; }
