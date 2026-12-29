@@ -2,7 +2,7 @@
 // Só roda quando alguém pede (botão no painel) ou quando o bot não entendeu o cliente no menu.
 // Uma pergunta por vez (fila), para não pesar no computador. Se o Ollama não estiver ligado, tudo segue sem IA.
 const URL_OLLAMA = (process.env.IA_URL || 'http://127.0.0.1:11434').replace(/\/$/, '');
-const MODELO = process.env.IA_MODELO || 'qwen2.5:1.5b';
+const MODELO = process.env.IA_MODELO || 'qwen2.5:3b';
 const DESLIGADA = process.env.IA_LOCAL === 'false';
 
 let status = { em: 0, ok: false, motivo: 'ainda não verificado' };
@@ -50,45 +50,83 @@ function textoDaConversa(msgs, limite = 25) {
     .map((m) => `${m.deMim ? 'Atendente/Bot' : 'Cliente'}: ${limpar(m.corpo).replace(/\s+/g, ' ').slice(0, 400)}`).join('\n');
 }
 
-async function descricaoOcorrencia(msgs, { empresa = '', endereco = '' } = {}) {
-  const conversa = textoDaConversa(msgs, 30);
+async function descricaoOcorrencia(msgs, { empresa = '' } = {}) {
+  const conversa = textoDaConversa(msgs.filter((m) => !m.deMim), 30); // só o que o cliente disse
   if (!conversa) throw new Error('a conversa está vazia');
-  const prompt = `Você ajuda a equipe de um provedor de internet por fibra${empresa ? ` (${empresa})` : ''} a abrir ordens de serviço para o técnico.
-Leia a conversa de WhatsApp abaixo e escreva a descrição da ocorrência em português, em 2 a 4 linhas curtas e objetivas, com:
-- o problema do cliente;
-- desde quando (se o cliente disse);
-- o que já foi testado (reiniciou, luz vermelha, outro aparelho...);
-- referência ou horário preferido para a visita (se o cliente disse).
-Não invente nada que não esteja na conversa. Não cumprimente. Responda só com a descrição.
-${endereco ? `Endereço do contrato: ${endereco}\n` : ''}
-Conversa:
-${conversa}`;
-  return gerar(prompt, { max: 220, temperatura: 0.2 });
+  // Modelo pequeno inventa menos quando só EXTRAI campos; o texto final é montado aqui
+  const prompt = `Extraia informações destas mensagens de um cliente de provedor de internet${empresa ? ` (${empresa})` : ''}.
+Use SOMENTE o que o cliente escreveu. Se algo não foi dito, use null. Não deduza, não complete.
+
+Mensagens do cliente:
+${conversa}
+
+Responda em JSON:
+{"problema": "o problema em poucas palavras", "desde": "desde quando ou null", "ja_testou": "o que o cliente disse que já fez/viu (ex.: reiniciou, luz vermelha) ou null", "dados_pedidos": "senha/nome de Wi-Fi ou outros dados que o cliente informou, ou null", "visita": "dia/horário que o cliente pediu ou null", "referencia": "ponto de referência do endereço ou null"}`;
+  const r = await gerar(prompt, { max: 220, temperatura: 0, formato: 'json' });
+  let d = {};
+  try { d = JSON.parse(r); } catch { throw new Error('a IA não devolveu um texto válido, tente de novo'); }
+  const ok = (v) => v && !/^(null|nenhum\w*|nada\b.*|n[aã]o (informad|especificad|dit|mencionad)\w*.*|n\/a|-)$/i.test(String(v).trim());
+  const linhas = [];
+  if (ok(d.problema)) {
+    const prob = String(d.problema).replace(/^./, (x) => x.toUpperCase()).replace(/\.$/, '');
+    const desde = ok(d.desde) ? String(d.desde).replace(/^desde\s+/i, '') : '';
+    linhas.push(`${prob}${desde && !prob.toLowerCase().includes(desde.toLowerCase()) ? ` desde ${desde}` : ''}.`);
+  }
+  if (ok(d.ja_testou)) linhas.push(`Cliente informou: ${String(d.ja_testou).replace(/\.$/, '')}.`);
+  if (ok(d.dados_pedidos)) linhas.push(`Dados informados: ${String(d.dados_pedidos).replace(/\.$/, '')}.`);
+  if (ok(d.visita)) linhas.push(`Visita: ${String(d.visita).replace(/\.$/, '')}.`);
+  if (ok(d.referencia)) linhas.push(`Referência: ${String(d.referencia).replace(/\.$/, '')}.`);
+  if (!linhas.length) throw new Error('não achei o problema na conversa');
+  return linhas.join('\n');
 }
 
 async function sugerirResposta(msgs, { atendente = '', empresa = '', contexto = '' } = {}) {
-  const conversa = textoDaConversa(msgs, 20);
+  const conversa = textoDaConversa(msgs, 12);
   if (!conversa) throw new Error('a conversa está vazia');
-  const prompt = `Você é ${atendente ? `${atendente}, ` : ''}atendente de um provedor de internet por fibra${empresa ? ` (${empresa})` : ''} respondendo um cliente pelo WhatsApp.
-Escreva a PRÓXIMA mensagem para o cliente: em português do Brasil, educada, curta (1 a 3 frases), clara e prática, no tom de uma pessoa (não de robô).
-Regras: não prometa prazos, descontos ou visitas que não aparecem na conversa; não invente valores nem datas; se faltar informação, pergunte de forma simples. Responda só com a mensagem.
-${contexto ? `Informações do cliente no sistema: ${limpar(contexto)}\n` : ''}
-Conversa (a última é a mais recente):
-${conversa}`;
-  return gerar(prompt, { max: 160, temperatura: 0.4 });
+  const prompt = `Você ajuda um atendente de provedor de internet${empresa ? ` (${empresa})` : ''} a responder clientes no WhatsApp.
+Escreva uma sugestão da PRÓXIMA mensagem do atendente: português do Brasil, educada, 1 ou 2 frases curtas.
+
+MUITO IMPORTANTE: o atendente ainda NÃO fez nada. Nunca diga que algo já foi feito, alterado, liberado ou agendado. Nunca invente horário, data, valor, prazo ou visita. Em vez disso, confirme que entendeu, diga o próximo passo de forma neutra ("vou verificar", "vou encaminhar para a equipe técnica") ou peça o que falta.
+
+Exemplos:
+Cliente: minha internet caiu, tem luz vermelha
+Atendente: Entendi! Essa luz vermelha indica problema no sinal da fibra. Vou encaminhar para a equipe técnica; qual o melhor horário para a visita?
+Cliente: quero trocar a senha do wifi para abc12345
+Atendente: Certo! Vou fazer a troca da senha para você e te aviso assim que estiver pronta.
+Cliente: paguei mas continua bloqueado
+Atendente: Entendi. Pode me enviar o comprovante do pagamento para eu verificar?
+${contexto ? `\nInformação do sistema: ${limpar(contexto)}\n` : ''}
+Conversa:
+${conversa}
+Atendente:`;
+  const r = await gerar(prompt, { max: 120, temperatura: 0.3 });
+  // Às vezes o modelo repete a conversa antes de responder: fica só com o que vem depois do último "Atendente:"
+  const so = r.includes('Atendente:') ? r.slice(r.lastIndexOf('Atendente:') + 10) : r;
+  return so.split(/\n\s*Cliente\s*:/i)[0].replace(/^["“]|["”]$/g, '').replace(new RegExp(`^${(atendente || 'Atendente').split(/\s+/)[0]}\\s*:\\s*`, 'i'), '').replace(/^Atendente\s*:\s*/i, '').trim();
 }
 
 // Menu do bot: o cliente escreveu algo que as regras não entenderam. A IA escolhe uma das opções (ou "nenhuma").
 async function classificar(texto, opcoes) {
   const lista = opcoes.map((o) => `${o.valor} = ${o.texto}`).join('\n');
-  const prompt = `Um cliente de um provedor de internet mandou esta mensagem no WhatsApp:
-"${limpar(texto).slice(0, 400)}"
-
-Qual destas opções ele quer?
+  const prompt = `Classifique a mensagem de um cliente de provedor de internet em UMA categoria.
 ${lista}
-0 = nenhuma / não dá para saber
+0 = só cumprimento, risada ou não dá para saber o assunto
 
-Responda em JSON assim: {"opcao": "número"}`;
+Exemplos:
+"quero a segunda via" -> 1
+"paguei e ainda ta bloqueado" -> 1
+"me manda o pix" -> 1
+"a net ta muito ruim" -> 2
+"quero trocar a senha do wifi" -> 2
+"vcs atendem no bairro centro?" -> 3
+"quanto ta o plano" -> 3
+"quero cancelar" -> 4
+"o tecnico nao apareceu" -> 4
+"vou mudar de endereço" -> 4
+"boa tarde" -> 0
+
+Mensagem: "${limpar(texto).slice(0, 300)}"
+Responda em JSON: {"opcao": "número"}`;
   const r = await gerar(prompt, { max: 20, temperatura: 0, timeout: 15000, formato: 'json' });
   let v = '';
   try { v = String(JSON.parse(r).opcao || ''); } catch { v = (r.match(/\d/) || [''])[0]; }
