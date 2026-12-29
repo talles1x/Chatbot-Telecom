@@ -1099,9 +1099,13 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         } catch (e) { return responder(res, 400, { erro: e.message }); }
       }
       // ---------- IA local (Ollama) ----------
-      if (rota === 'GET /api/ia') return responder(res, 200, await require('./ia').disponivel());
+      // Botões de IA no painel (descrição da ocorrência, sugestão de resposta): desligados, a IA só ajuda o bot a
+      // entender os clientes. Para ligar: IA_PAINEL=true no .env
+      const iaPainel = process.env.IA_PAINEL === 'true';
+      if (rota === 'GET /api/ia') return responder(res, 200, { ...(await require('./ia').disponivel()), painel: iaPainel });
       if (rota === 'POST /api/ia/descricao' || rota === 'POST /api/ia/sugerir') {
         const ia = require('./ia');
+        if (!iaPainel) return responder(res, 400, { erro: 'os botões de IA do painel estão desligados (IA_PAINEL=true no .env para ligar)' });
         const st = await ia.disponivel();
         if (!st.ok) return responder(res, 400, { erro: `IA local indisponível: ${st.motivo}` });
         const { id, atendente } = await corpo(req);

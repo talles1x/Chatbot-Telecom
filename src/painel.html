@@ -4092,7 +4092,7 @@ let iaStatus = null, iaVisto = 0;
 async function iaPronta() {
   if (Date.now() - iaVisto < 60000 && iaStatus) return iaStatus.ok;
   iaStatus = await api('/api/ia').catch(() => ({ ok: false })); iaVisto = Date.now();
-  return iaStatus.ok;
+  return Boolean(iaStatus.ok && iaStatus.painel);
 }
 // Botão ✨ ao lado da caixa de mensagem: sugere uma resposta (não envia; o atendente edita e manda)
 new MutationObserver(() => {
