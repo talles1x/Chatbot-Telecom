@@ -51,27 +51,50 @@ Em qualquer passo, *0* volta ao menu.
 
 ## Painel no navegador
 
-Com o bot ligado, abra `painel.bat` (ou acesse `http://localhost:3210` no computador do bot). O painel usa a mesma conexão do WhatsApp e só abre no próprio computador.
+Com o bot ligado, abra `painel.bat` (ou acesse `http://localhost:3210` no computador do bot). Também abre pela rede interna por HTTPS, com login por atendente, e funciona no celular.
+
+<p align="center"><img src="assets/readme/painel-visao-geral.jpg" alt="Visão geral do painel: fila, conversas do dia, aviso de problema geral e resumo do bot" width="860"></p>
+
+**Visão geral**: quem está aguardando, maior espera, conversas por hora, resumo do bot no dia e o cartão **Problema geral na rede** (veja abaixo).
 
 **Conversas**
-- Lista com filtros (Aguardando, Em atendimento, Com o bot e por etiqueta) e busca por nome, número ou qualquer palavra já trocada nas mensagens.
-- **Fila com protocolo**: quando o cliente pede atendente, a conversa entra em *Aguardando* com um número de protocolo; quando alguém responde, vira *Em atendimento*. **Assumir** pausa o bot e **Encerrar** religa o bot, com ou sem a mensagem de encerramento (com o protocolo) para o cliente.
-- **Respostas rápidas** em botões em cima da caixa de texto e pelo atalho `/` (ex.: `/pix`).
-- Fotos, áudios, vídeos e PDFs aparecem na conversa, e dá para enviar arquivos (📎) e **agendar** a mensagem para outro dia e hora (🕒).
-- Ao lado: **ficha do cliente no SGP** (contrato, situação, online/offline, plano, endereço, referência, telefones e faturas em aberto, com busca por CPF ou ID), **etiquetas** e **notas internas** (só a equipe vê).
-- Responder pelo painel tira o bot da conversa, igual responder pelo celular.
+- Lista com filtros (Fila, Equipe, Atendendo, Todas) e busca por nome, número ou qualquer palavra já trocada nas mensagens.
+- **Fila com protocolo**: quando o cliente pede atendente, a conversa entra em *Aguardando* com um número de protocolo; quando alguém responde, vira *Em atendimento*. **Assumir** pausa o bot e **Encerrar** religa o bot, com ou sem a mensagem de encerramento e a pesquisa de satisfação.
+- **Respostas rápidas** em botões e pelo atalho `/` (busca por qualquer parte do atalho ou do texto; `{nome}`, `{saudacao}`, `{protocolo}`, `{atendente}`).
+- Fotos, áudios (com transcrição), vídeos e PDFs na conversa; envio de arquivos, **áudio gravado no painel** e mensagens **agendadas**.
+- **Ficha do cliente no SGP** ao lado: contrato, situação, online/offline, plano, endereço, faturas em aberto (com envio de boleto e PIX), **ocorrências abertas** e **atendimentos anteriores**, além de etiquetas e notas internas.
+- **Abrir ocorrência** direto da conversa, com botão para melhorar o texto antes de enviar ao SGP.
+- **Corretor**: corrige maiúsculas, abreviações, acentos e erros de digitação das mensagens de quem estiver marcado em Configurações; o **corretor do teclado** sugere palavras e corrige ao apertar espaço, como no celular.
 
-**Atendimentos**: visão do supervisor, com quem está aguardando (e há quanto tempo; acima de 10 minutos fica em vermelho), quem está em atendimento e as mensagens agendadas.
+<p align="center"><img src="assets/readme/painel-conversa.jpg" alt="Conversa aberta com a ficha do cliente no SGP e o aviso de visita técnica concluída" width="860"></p>
 
-**Relatórios**: números de hoje tirados do log (conversas, boletos, liberações, chamados, ocorrências, caixa, áudios) e, por período, atendimentos encerrados, tempo médio até a primeira resposta, tempo médio de atendimento, atendimentos por dia, por etiqueta e como começaram, além do log ao vivo.
+**Atendimentos**: visão do supervisor, com quem está aguardando (aviso com som depois do tempo escolhido), clientes **sem resposta** em atendimento, mensagens agendadas e as **visitas técnicas concluídas** esperando confirmação da pesquisa.
 
-**Configurações**: respostas rápidas, etiquetas, mensagem de encerramento, **textos do bot** (valem na hora, sem reiniciar; `{empresa}` e `{horario}` são trocados automaticamente) e as configurações do `.env` (número da equipe, técnicos, caixas, horário), com botão para reiniciar o bot.
+<p align="center"><img src="assets/readme/painel-atendimentos.jpg" alt="Atendimentos: visitas técnicas concluídas esperando confirmação e fila de espera" width="860"></p>
 
-**Avisos**: o sino 🔔 liga som e notificação do Windows quando um cliente entra na fila ou manda mensagem estando na fila.
+**Relatórios**: atendimentos encerrados, tempo até a primeira resposta, tempo de atendimento, satisfação (com nota semana a semana por atendente) e o que melhorar a partir dos comentários.
 
-**WhatsApp**: mostra se está conectado e o QR code quando precisar conectar de novo.
+<p align="center"><img src="assets/readme/painel-relatorio.jpg" alt="Relatório de atendimento no tema claro: indicadores, atendimentos por dia e o que melhorar" width="860"></p>
 
-Os atendimentos, etiquetas, notas, respostas e agendadas ficam em `dados/atendimento.json`, o histórico da busca em `dados/mensagens.jsonl` e os textos editados em `dados/textos.json`, tudo no computador do bot. `PAINEL=false` desliga o painel e `PAINEL_PORTA` troca a porta.
+**Rotinas automáticas** (Configurações › Lembretes e pós-visita):
+- **Lembrete de vencimento**: alguns dias antes, manda o lembrete com PIX e código de barras para clientes que já falaram com o bot. Começa desligado, tem prévia de quem recebe, limite por dia, intervalo entre envios e só roda no horário de atendimento.
+- **Pesquisa pós-visita**: quando uma ocorrência é fechada no SGP, ela aparece em amarelo para um atendente **confirmar** o envio da pergunta "o problema foi resolvido?". Se não foi, a conversa volta para a fila.
+
+<p align="center"><img src="assets/readme/painel-lembretes.jpg" alt="Configurações do lembrete de vencimento e da pesquisa pós-visita" width="860"></p>
+
+**Problema geral e queda em massa**: um botão liga um aviso (com modelos prontos e mensagem livre) que o bot manda uma vez para quem reclamar que a internet caiu. Sozinho, o bot também detecta vários clientes da mesma região sem internet em poucos minutos e mostra uma faixa no topo do painel.
+
+**No celular**: o painel se adapta à tela, com menu lateral, ficha do cliente em painel próprio e botões grandes.
+
+<p align="center"><img src="assets/readme/painel-celular.jpg" alt="Painel no celular: visão geral, atendimentos e conversa" width="860"></p>
+
+**Avisos**: o sino liga som e notificação quando um cliente entra na fila, manda mensagem estando na fila ou fica muito tempo sem resposta.
+
+**WhatsApp**: mostra as duas linhas (conectada, carregando ou QR code) e reconecta sozinho quando a página do WhatsApp Web trava.
+
+Os atendimentos, etiquetas, notas, respostas e agendadas ficam em `dados/atendimento.json`, as rotinas em `dados/rotinas.json`, o histórico da busca em `dados/mensagens.jsonl` e os textos editados em `dados/textos.json`, tudo no computador do bot. `PAINEL=false` desliga o painel e `PAINEL_PORTA` troca a porta.
+
+> As imagens acima usam dados fictícios (empresa "Minha Telecom" e clientes de exemplo).
 
 ## Como o atendente usa
 
