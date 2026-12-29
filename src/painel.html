@@ -1290,6 +1290,29 @@
     .ap-acoes { grid-column: 1 / -1; margin-top: 8px; }
     .ap-acoes .botao { flex: 1; justify-content: center; }
   }
+
+  /* ===== Celular: nada sai para o lado (iPhone e Android) ===== */
+  @media (max-width: 700px) {
+    html, body { max-width: 100%; overflow-x: hidden; overscroll-behavior-x: none; }
+    main, .aba, .secao, .bloco, .corpo { max-width: 100%; min-width: 0; }
+    /* iPhone dá zoom sozinho em campo com letra menor que 16px (e a tela "anda" para o lado) */
+    input, textarea, select, .campo { font-size: 16px !important; }
+    /* Linhas de edição (atendentes, respostas, etiquetas): empilham no celular, mesmo com estilo na linha */
+    .linha-edit, .linha-edit.etq-edit, .linha-form { display: flex !important; flex-wrap: wrap; gap: 8px; grid-template-columns: none !important; }
+    .linha-edit > *, .linha-form > * { flex: 1 1 calc(50% - 4px); min-width: 0 !important; max-width: 100%; }
+    .linha-edit > input:first-child, .linha-edit > textarea, .linha-form > input:first-child { flex-basis: 100%; }
+    .linha-edit > .botao.icone { flex: 0 0 44px; }
+    .linha-edit select { min-width: 0 !important; width: 100%; }
+    /* Conversa: balões e conteúdo nunca mais largos que a tela */
+    .mensagens, #mensagens, .conversa-corpo { overflow-x: hidden; touch-action: pan-y; overscroll-behavior-x: none; }
+    .msg-bolha, .balao, .bolha { max-width: 86% !important; overflow-wrap: anywhere; word-break: break-word; }
+    .msg-bolha img, .msg-bolha video, .balao img, .balao video, .bolha img, .bolha video { max-width: 100%; height: auto; }
+    pre, code { white-space: pre-wrap; overflow-wrap: anywhere; }
+    table { max-width: 100%; }
+    .tabela-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    /* Cabeçalho sólido no celular (o conteúdo não aparece por trás) */
+    header.topo { background: var(--superficie) !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
 </style>
 </head>
 <body>
