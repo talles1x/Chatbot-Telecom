@@ -1873,17 +1873,6 @@ function criarFluxo({
     return enviar(chatId, 'Atendimento finalizado ✅ Obrigado por falar com a gente! Se precisar, é só mandar mensagem. 😊');
   }
 
-  // IA local só para ENTENDER o que o cliente escreveu (escolhe uma das opções do menu). Ela nunca escreve
-  // para o cliente: quem responde continua sendo o bot, com as mensagens dele.
-  async function entenderComIA(chatId, t, opcoes) {
-    if (!t || t.split(' ').length < 2 || t.length > 400) return null;
-    const ia = require('./ia');
-    if (!(await ia.disponivel()).ok) return null;
-    const v = await ia.classificar(t, opcoes).catch((e) => { log(`[ia] não respondeu: ${e.message}`); return null; });
-    if (v) registrar(`[ia] ${chatId}: entendeu "${resumo(t, 60)}" como opção ${v}`);
-    return v;
-  }
-
   async function etapaMenu(chatId, s, t) {
     const docMenu = ent.extrairDoc(t);
     if (docMenu) s.docPendente = docMenu;
@@ -1894,15 +1883,7 @@ function criarFluxo({
     // Só cumprimentou ("bom dia", "boa noite!!"): responde e mostra o menu, sem contar como erro
     if (ent.ehCumprimento(t)) return menu(chatId, 'Olá! 😊 Me diz o que você precisa, é só responder com o número da opção 👇');
 
-    // Cliente escreveu outra coisa: a IA local (se estiver ligada) tenta entender antes de dizer "não entendi"
-    const v = await entenderComIA(chatId, t, [
-      { valor: '1', texto: 'financeiro: boleto, fatura, pagamento, PIX, segunda via, internet bloqueada por falta de pagamento, comprovante' },
-      { valor: '2', texto: 'suporte técnico: internet sem funcionar, lenta, caindo, sem sinal, Wi-Fi, senha do Wi-Fi, roteador, luz vermelha' },
-      { valor: '3', texto: 'quer contratar: virar cliente, planos, preço, instalação em endereço novo' },
-      { valor: '4', texto: 'quer falar com uma pessoa/atendente, reclamação, cancelamento, mudança de endereço ou outro assunto' },
-    ]);
-    if (v === '4') return transferir(chatId, true, { motivo: 'IA: quer falar com atendente' });
-    if (v) return comecar(chatId, s, { 1: 'financeiro', 2: 'suporte', 3: 'contratar' }[v], t);
+    // Cliente escreveu outra coisa: tenta mais uma vez, depois passa para humano
     s.tentativas++;
     if (s.tentativas >= 2) return transferir(chatId, true, { motivo: 'bot não entendeu a resposta' });
     return menu(chatId, 'Não entendi 😅 Responda com o *número* de uma das opções abaixo (ex.: *2* para problema na internet), ou *4* para falar com um atendente 👇');
@@ -2179,12 +2160,7 @@ function criarFluxo({
   }
 
   async function etapaSuporteTipo(chatId, s, t) {
-    let op = OP.problema.find((o) => o.valor === t);
-    // Escreveu com as palavras dele ("o wifi some quando liga o microondas"): a IA escolhe o problema da lista
-    if (!op) {
-      const v = await entenderComIA(chatId, t, OP.problema.filter((o) => /^[1-5]$/.test(o.valor)).map((o) => ({ valor: o.valor, texto: o.texto.replace(/^\S+\s/, '') })));
-      if (v) { op = OP.problema.find((o) => o.valor === v); t = v; }
-    }
+    const op = OP.problema.find((o) => o.valor === t);
     if (!op || op.valor === 'v') return perguntar(chatId, 'Toque no problema que mais parece com o seu 👇', OP.problema);
     s.ocorrencia = { problema: op.texto.replace(/^\S+\s/, '') };
 
@@ -2371,15 +2347,6 @@ function criarFluxo({
   async function etapaFinanceiro(chatId, s, t, texto = '') {
     if (t === '1' || t.includes('boleto') || t.includes('via')) return segundaVia(chatId, s);
     if (t === '2' || t.includes('promessa') || t.includes('desbloq') || t.includes('libera') || t.includes('confianca')) return promessa(chatId, s);
-    // A IA tenta entender antes ("me manda o código pra pagar", "desbloqueia que pago sexta")
-    if (!/\?/.test(String(texto))) {
-      const v = await entenderComIA(chatId, t, [
-        { valor: '1', texto: 'quer o boleto, PIX, código de barras ou segunda via para pagar' },
-        { valor: '2', texto: 'quer liberar/desbloquear a internet agora e pagar depois (liberação de confiança)' },
-      ]);
-      if (v === '1') return segundaVia(chatId, s);
-      if (v === '2') return promessa(chatId, s);
-    }
     // Pergunta que o menu não cobre ("são quantas?", "já tá paga?") ou segunda resposta sem sentido: uma pessoa responde
     s.naoEntendeuFin = (s.naoEntendeuFin || 0) + 1;
     if (/\?/.test(String(texto)) || s.naoEntendeuFin >= 2) {

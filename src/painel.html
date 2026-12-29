@@ -1135,8 +1135,6 @@
   .bloco-posvisita tr { background: rgba(255,204,0,.10); }
 
   .ia-linha { display: flex; gap: 8px; align-items: center; margin: 6px 0 4px; flex-wrap: wrap; }
-  #ia-sugerir { font-size: 16px; }
-  #ia-sugerir.pensando { animation: qpulso 1s infinite; }
 
   /* ===== Componentes novos (aviso geral, pós-visita, lembretes) ===== */
   .botao.fantasma { background: transparent; border: 1px solid var(--borda); color: var(--texto); box-shadow: none; }
@@ -2617,7 +2615,6 @@ async function abrirConversa(id, manter, pronta) {
         <input type="file" id="arquivo" hidden>
         <button class="botao icone" id="microfone" title="Gravar áudio (mensagem de voz)">${ic('mic')}</button>
         <textarea class="campo" id="texto" rows="1" spellcheck="true" lang="pt-BR" autocapitalize="sentences" placeholder="${innerWidth < 600 ? 'Mensagem' : 'Escreva uma mensagem · / para respostas rápidas'}"></textarea>
-        <button class="botao icone" id="ia-sugerir" title="Sugerir resposta com IA (você confere antes de enviar)" hidden>${ic('editar')}</button>
         <button class="botao icone" id="relogio" title="Agendar esta mensagem">${ic('relogio')}</button>
         <button class="botao primario" id="enviar">${ic('enviar')}<span>Enviar</span></button>
       </div>
@@ -3161,7 +3158,7 @@ async function janelaOcorrencia(k, c = conversaAtual || {}) {
       <p class="msg" style="margin:0 0 12px">Contrato <b>${esc(k.id)}</b> · ${esc(k.nome || 'cliente')}${k.endereco ? ` · ${esc(k.endereco)}` : ''}</p>
       <label>O que está acontecendo</label>
       <textarea class="campo" id="oc-texto" rows="3" placeholder="Ex.: cliente sem internet desde ontem, luz vermelha no aparelho"></textarea>
-      <div class="ia-linha"><button class="botao peq fantasma" type="button" id="oc-melhorar">${ic('editar')}Melhorar texto</button><button class="botao peq" type="button" id="oc-voltar" hidden>Voltar ao meu texto</button><button class="botao peq" type="button" id="oc-ia" data-ia hidden>Escrever pela conversa</button><span class="msg" id="oc-ia-info"></span></div>
+      <div class="ia-linha"><button class="botao peq fantasma" type="button" id="oc-melhorar">${ic('editar')}Melhorar texto</button><button class="botao peq" type="button" id="oc-voltar" hidden>Voltar ao meu texto</button><span class="msg" id="oc-ia-info"></span></div>
       <div class="grade-oc">
         <div><label>Técnico responsável</label><select class="campo" id="oc-tec">${opcoes('Escolher depois no SGP')}</select></div>
         <div><label>Técnico auxiliar</label><select class="campo" id="oc-aux">${opcoes('Sem auxiliar')}</select></div>
@@ -3175,27 +3172,20 @@ async function janelaOcorrencia(k, c = conversaAtual || {}) {
     document.body.appendChild(fundo);
     const fechar = (v) => { fundo.remove(); ok(v); };
     // IA local: escreve a descrição a partir da conversa (o atendente confere antes de abrir)
-    iaPronta().then((ok) => { if (ok && $('[data-ia]', fundo)) $('[data-ia]', fundo).hidden = false; });
     // Melhorar o que o atendente escreveu: deixa claro para o técnico, sem inventar (confira antes de abrir)
     let ocOriginal = '';
     $('#oc-melhorar', fundo).addEventListener('click', async () => {
       const campo = $('#oc-texto', fundo), b = $('#oc-melhorar', fundo);
       if (!campo.value.trim()) { $('#oc-ia-info', fundo).textContent = 'escreva o que está acontecendo primeiro'; return; }
-      b.disabled = true; $('#oc-ia-info', fundo).textContent = 'melhorando… (uns segundos)';
+      b.disabled = true; $('#oc-ia-info', fundo).textContent = 'corrigindo…';
       try {
-        const r = await api('/api/ia/melhorar-texto', { texto: campo.value });
+        const r = await api('/api/melhorar-texto', { texto: campo.value });
         ocOriginal = campo.value; campo.value = r.texto; $('#oc-voltar', fundo).hidden = false;
-        $('#oc-ia-info', fundo).textContent = r.ia ? 'reescrito pela IA · confira antes de abrir' : 'português corrigido · confira antes de abrir';
+        $('#oc-ia-info', fundo).textContent = 'português corrigido · confira antes de abrir';
       } catch (e) { $('#oc-ia-info', fundo).textContent = e.message; }
       b.disabled = false;
     });
     $('#oc-voltar', fundo).addEventListener('click', () => { $('#oc-texto', fundo).value = ocOriginal; $('#oc-voltar', fundo).hidden = true; $('#oc-ia-info', fundo).textContent = ''; });
-    $('#oc-ia', fundo).addEventListener('click', async () => {
-      const b = $('#oc-ia', fundo); b.disabled = true; $('#oc-ia-info', fundo).textContent = 'lendo a conversa… (uns segundos)';
-      try { const r = await api('/api/ia/descricao', { id: c.id }); $('#oc-texto', fundo).value = r.texto; $('#oc-ia-info', fundo).textContent = 'confira e ajuste antes de abrir'; }
-      catch (e) { $('#oc-ia-info', fundo).textContent = e.message; }
-      b.disabled = false;
-    });
     $('#oc-tec', fundo).addEventListener('change', () => { const a = $('#oc-aux', fundo); if (a.value && a.value === $('#oc-tec', fundo).value) a.value = ''; });
     fundo.querySelector('[data-x]').addEventListener('click', () => fechar(null));
     fundo.addEventListener('click', (e) => { if (e.target === fundo) fechar(null); });
@@ -4058,7 +4048,7 @@ if ($('#ag-modelos')) {
     try {
       const r = await api('/api/aviso-geral/melhorar', { texto });
       agOriginal = texto; $('#ag-texto').value = r.texto; $('#ag-voltar').hidden = false;
-      $('#ag-melhorar-info').textContent = r.ia ? 'melhorado pela IA · confira antes de ligar' : 'texto organizado · confira antes de ligar';
+      $('#ag-melhorar-info').textContent = 'texto organizado · confira antes de ligar';
     } catch (e) { toast(e.message, 'erro'); $('#ag-melhorar-info').textContent = ''; }
     $('#ag-melhorar').disabled = false;
   });
@@ -4239,31 +4229,6 @@ if ($('#lem-salvar')) {
   });
 }
 
-// ----- IA local (Ollama) -----
-let iaStatus = null, iaVisto = 0;
-async function iaPronta() {
-  if (Date.now() - iaVisto < 60000 && iaStatus) return iaStatus.ok;
-  iaStatus = await api('/api/ia').catch(() => ({ ok: false })); iaVisto = Date.now();
-  return Boolean(iaStatus.ok && iaStatus.painel);
-}
-// Botão ✨ ao lado da caixa de mensagem: sugere uma resposta (não envia; o atendente edita e manda)
-new MutationObserver(() => {
-  const b = document.getElementById('ia-sugerir');
-  if (!b || b.dataset.ligado) return;
-  b.dataset.ligado = '1';
-  iaPronta().then((ok) => { b.hidden = !ok; });
-  b.addEventListener('click', async () => {
-    const id = conversaAtual && conversaAtual.id;
-    if (!id) return;
-    const t = $('#texto');
-    b.disabled = true; b.classList.add('pensando'); toast('Pensando numa resposta…', 'ok');
-    try {
-      const r = await api('/api/ia/sugerir', { id, atendente: atendenteAtual });
-      if (conversaAtual && conversaAtual.id === id) { t.value = r.texto; t.dispatchEvent(new Event('input')); t.focus(); }
-    } catch (e) { toast(e.message, 'erro'); }
-    b.disabled = false; b.classList.remove('pensando');
-  });
-}).observe(document.body, { childList: true, subtree: true });
 </script>
 </body>
 </html>

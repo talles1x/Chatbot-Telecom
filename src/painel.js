@@ -1098,59 +1098,21 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
           return responder(res, 200, { ok: true, pendente: p });
         } catch (e) { return responder(res, 400, { erro: e.message }); }
       }
-      // ---------- IA local (Ollama) ----------
-      // Botões de IA no painel (descrição da ocorrência, sugestão de resposta): desligados, a IA só ajuda o bot a
-      // entender os clientes. Para ligar: IA_PAINEL=true no .env
-      const iaPainel = process.env.IA_PAINEL === 'true';
-      if (rota === 'GET /api/ia') return responder(res, 200, { ...(await require('./ia').disponivel()), painel: iaPainel });
-      // Melhorar o texto que o atendente escreveu (ocorrência). Com a IA local: reescreve claro. Sem ela: corrige o português.
-      if (rota === 'POST /api/ia/melhorar-texto') {
+      // Melhorar o texto que o atendente escreveu (ocorrência): corrige o português e organiza as frases
+      if (rota === 'POST /api/melhorar-texto') {
         const { texto } = await corpo(req);
         if (!String(texto || '').trim()) return responder(res, 400, { erro: 'escreva o texto primeiro' });
-        const ia = require('./ia');
-        if ((await ia.disponivel()).ok) {
-          try {
-            const inicio = Date.now();
-            // Tira o TUDO EM MAIÚSCULO e abreviações antes, para a IA só organizar
-            let base = String(texto);
-            try { base = corretor.corrigir(base); } catch {}
-            const r = await ia.melhorarTexto(base);
-            registrar(`[ia] texto de ocorrência melhorado em ${((Date.now() - inicio) / 1000).toFixed(1)}s${eu ? ` para ${eu}` : ''}`);
-            if (r) return responder(res, 200, { texto: r, ia: true });
-          } catch (e) { registrar(`[ia] não melhorou o texto: ${e.message}`); }
-        }
         let t = String(texto).trim();
         try { t = corretor.corrigir(t); } catch {}
         t = t.replace(/\s+/g, ' ').replace(/(^|[.!?]\s+)([a-zà-ÿ])/g, (_, a, l) => a + l.toUpperCase());
         if (!/[.!?]$/.test(t)) t += '.';
-        return responder(res, 200, { texto: t, ia: false });
-      }
-      if (rota === 'POST /api/ia/descricao' || rota === 'POST /api/ia/sugerir') {
-        const ia = require('./ia');
-        if (!iaPainel) return responder(res, 400, { erro: 'os botões de IA do painel estão desligados (IA_PAINEL=true no .env para ligar)' });
-        const st = await ia.disponivel();
-        if (!st.ok) return responder(res, 400, { erro: `IA local indisponível: ${st.motivo}` });
-        const { id, atendente } = await corpo(req);
-        if (!id) return responder(res, 400, { erro: 'faltou a conversa' });
-        try {
-          const { msgs } = await mensagensDoWhatsApp(id);
-          const inicio = Date.now();
-          let texto;
-          if (rota.endsWith('descricao')) {
-            texto = await ia.descricaoOcorrencia(msgs, { empresa: cfg.empresa });
-          } else {
-            const t = atendimento.ticket(id);
-            texto = await ia.sugerirResposta(msgs, { atendente: String(atendente || '').trim().split(/\s+/)[0], empresa: cfg.empresa, contexto: t && t.motivo ? `motivo do atendimento: ${t.motivo}` : '' });
-          }
-          registrar(`[ia] ${rota.endsWith('descricao') ? 'descrição de ocorrência' : 'sugestão de resposta'} gerada em ${((Date.now() - inicio) / 1000).toFixed(1)}s${eu ? ` para ${eu}` : ''}`);
-          return responder(res, 200, { texto });
-        } catch (e) { return responder(res, 500, { erro: `a IA não conseguiu: ${e.message}` }); }
+        return responder(res, 200, { texto: t });
       }
       if (rota === 'GET /api/quedas') return responder(res, 200, require('./queda').ativas());
       if (rota === 'GET /api/aviso-geral') { const q = require('./queda'); return responder(res, 200, { aviso: q.avisoGeral(), padrao: q.MSG_PADRAO, regioes: q.ativas() }); }
       if (rota === 'POST /api/aviso-geral/melhorar') {
         const { texto } = await corpo(req);
-        try { return responder(res, 200, await require('./queda').melhorarAviso(texto, cfg.empresa)); }
+        try { return responder(res, 200, await require('./queda').melhorarAviso(texto)); }
         catch (e) { return responder(res, 400, { erro: e.message }); }
       }
       if (rota === 'POST /api/aviso-geral') {
