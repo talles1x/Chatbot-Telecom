@@ -1103,6 +1103,28 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
       // entender os clientes. Para ligar: IA_PAINEL=true no .env
       const iaPainel = process.env.IA_PAINEL === 'true';
       if (rota === 'GET /api/ia') return responder(res, 200, { ...(await require('./ia').disponivel()), painel: iaPainel });
+      // Melhorar o texto que o atendente escreveu (ocorrência). Com a IA local: reescreve claro. Sem ela: corrige o português.
+      if (rota === 'POST /api/ia/melhorar-texto') {
+        const { texto } = await corpo(req);
+        if (!String(texto || '').trim()) return responder(res, 400, { erro: 'escreva o texto primeiro' });
+        const ia = require('./ia');
+        if ((await ia.disponivel()).ok) {
+          try {
+            const inicio = Date.now();
+            // Tira o TUDO EM MAIÚSCULO e abreviações antes, para a IA só organizar
+            let base = String(texto);
+            try { base = corretor.corrigir(base); } catch {}
+            const r = await ia.melhorarTexto(base);
+            registrar(`[ia] texto de ocorrência melhorado em ${((Date.now() - inicio) / 1000).toFixed(1)}s${eu ? ` para ${eu}` : ''}`);
+            if (r) return responder(res, 200, { texto: r, ia: true });
+          } catch (e) { registrar(`[ia] não melhorou o texto: ${e.message}`); }
+        }
+        let t = String(texto).trim();
+        try { t = corretor.corrigir(t); } catch {}
+        t = t.replace(/\s+/g, ' ').replace(/(^|[.!?]\s+)([a-zà-ÿ])/g, (_, a, l) => a + l.toUpperCase());
+        if (!/[.!?]$/.test(t)) t += '.';
+        return responder(res, 200, { texto: t, ia: false });
+      }
       if (rota === 'POST /api/ia/descricao' || rota === 'POST /api/ia/sugerir') {
         const ia = require('./ia');
         if (!iaPainel) return responder(res, 400, { erro: 'os botões de IA do painel estão desligados (IA_PAINEL=true no .env para ligar)' });

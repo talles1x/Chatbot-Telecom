@@ -133,4 +133,39 @@ Responda em JSON: {"opcao": "número"}`;
   return opcoes.some((o) => String(o.valor) === v) ? v : null;
 }
 
-module.exports = { disponivel, gerar, descricaoOcorrencia, sugerirResposta, classificar, MODELO };
+// Reescreve o texto que o ATENDENTE escreveu (ex.: descrição da ocorrência) mais claro, sem inventar nada
+async function melhorarTexto(texto, tipo = 'ocorrencia') {
+  const bruto = limpar(texto).trim().slice(0, 1200);
+  if (!bruto) throw new Error('escreva o texto primeiro');
+  const prompt = `Corrija e organize o texto de um atendente de provedor de internet, só deixando mais claro para o técnico.
+Use apenas as informações do texto original. Não acrescente nada, não faça perguntas.
+
+Exemplos:
+Original: sem net desde ontem luz vermelha ja reiniciou
+Corrigido: Cliente sem internet desde ontem. Luz vermelha acesa. Já reiniciou o roteador.
+Original: trocar senha wifi p abc12345 nome Casa Silva
+Corrigido: Trocar a senha do Wi-Fi para abc12345 e o nome da rede para Casa Silva.
+Original: cliente ja reiniciou e nada
+Corrigido: O cliente já reiniciou e não resolveu.
+Original: onu esquentando e desligando
+Corrigido: ONU esquentando e desligando sozinha.
+
+Original: ${bruto}
+Corrigido:`;
+  const r = await gerar(prompt, { max: 220, temperatura: 0.2 });
+  const out = r.split('\n')[0].replace(/^["“]|["”]$/g, '').replace(/^(corrigido|texto reescrito|descri[cç][aã]o)\s*:\s*/i, '').trim();
+  // Conferência: a IA não pode trazer números nem fatos que não estavam no texto (senão volta o texto só corrigido)
+  const semAc = (x) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const orig = semAc(bruto);
+  const numerosNovos = (out.match(/\d+/g) || []).some((n) => !orig.includes(n));
+  const inventou = ['desde', 'testei', 'testou', 'reinici', 'luz', 'visita', 'amanha', 'ontem', 'horario', '?'].some((w) => semAc(out).includes(w) && !orig.includes(w));
+  if (!out || numerosNovos || inventou || out.length > bruto.length * 2.2 + 40) throw new Error('a IA acrescentou informação que não estava no texto');
+  // Senhas, códigos e endereços com número ficam exatamente como o atendente escreveu (maiúsculas/minúsculas)
+  let final = out;
+  for (const tok of new Set(bruto.match(/[^\s,.;:!?]*\d[^\s,.;:!?]*/g) || [])) {
+    final = final.replace(new RegExp(tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), tok);
+  }
+  return final;
+}
+
+module.exports = { melhorarTexto, disponivel, gerar, descricaoOcorrencia, sugerirResposta, classificar, MODELO };
