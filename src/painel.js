@@ -278,6 +278,34 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
   }
   const jaLida = (c) => (lidaAte.get(c.id._serialized) || 0) >= (c.timestamp || 0);
   // ---------- Conversas ----------
+  // Conversas da equipe já reconhecidas (fica salvo: a aba Equipe mostra todo mundo mesmo depois de reiniciar)
+  const equipeIds = new Set(estado.ler('equipeIds', []) || []);
+  let gravarEquipe = null;
+  function lembrarEquipe(id, eh) {
+    if (eh && !equipeIds.has(id)) {
+      equipeIds.add(id);
+      clearTimeout(gravarEquipe);
+      gravarEquipe = setTimeout(() => estado.gravar('equipeIds', [...equipeIds]), 2000);
+    }
+    return eh;
+  }
+  const lidVerificado = new Set();
+  let descobrindo = false;
+  async function descobrirEquipe(chats) {
+    if (descobrindo) return;
+    descobrindo = true;
+    try {
+      let n = 0;
+      for (const c of chats) {
+        const id = c.id._serialized;
+        if (!id.endsWith('@lid') || lidVerificado.has(id) || equipeIds.has(id)) continue;
+        lidVerificado.add(id);
+        const numero = await Promise.resolve(numeroDeChat(id)).catch(() => '');
+        if (numero && (papelDe(numero) || numerosEquipe.has(String(numero).replace(/\D/g, '').slice(-8)))) lembrarEquipe(id, true);
+        if (++n >= 40) break; // aos poucos, para não pesar
+      }
+    } finally { descobrindo = false; }
+  }
   async function listarConversas() {
     const chats = await client.getChats();
     const todas = chats
@@ -285,12 +313,14 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
       .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
     const lista = todas.slice(0, 80);
     // A equipe aparece toda na aba Equipe, mesmo quem não conversa há tempo (antes só entrava quem estava entre as 80 mais recentes)
+    // (conversas @lid não trazem o número: quem já foi reconhecido como equipe fica guardado em equipeIds)
     const daEquipe = (c) => {
       const id = c.id._serialized;
       const direto = id.endsWith('@c.us') ? id.split('@')[0] : '';
-      return ehEquipe(id) || outroEscritorio('', id) || Boolean(direto && papelDe(direto));
+      return equipeIds.has(id) || ehEquipe(id) || outroEscritorio('', id) || Boolean(direto && papelDe(direto));
     };
     for (const c of todas.slice(80, 600)) if (daEquipe(c)) lista.push(c);
+    descobrirEquipe(todas.slice(80, 600)); // em segundo plano: acha o número das conversas @lid antigas
     // Quem está na fila aparece mesmo se a conversa for antiga
     for (const t of atendimento.fila()) {
       if (!lista.some((c) => c.id._serialized === t.chatId)) {
@@ -315,7 +345,7 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         hora: c.timestamp || 0,
         naoLidas: jaLida(c) ? 0 : Math.max(0, c.unreadCount || 0), // o WhatsApp usa -1 para "marcada como não lida"
         marcadaNaoLida: !jaLida(c) && (c.unreadCount || 0) < 0,
-        equipe: ehEquipe(id) || Boolean(papelDe(numero)) || outroEscritorio(numero, id),
+        equipe: lembrarEquipe(id, ehEquipe(id) || Boolean(papelDe(numero)) || outroEscritorio(numero, id)),
         papel: papelDe(numero) || (outroEscritorio(numero, id) ? { papel: 'Escritório', nome: '', prioridade: 2 } : undefined),
         nomeSgp: atendimento.nomeSgp(id),
         pausado: fluxo.estaPausado(id),
