@@ -1327,7 +1327,7 @@ function criarFluxo({
       r = { ok: false, mensagem: e.message };
     }
     if (r.ok) {
-      registrar(`[técnico] ${tec.nome || ''} abriu ocorrência no contrato ${oc.contrato}, protocolo ${r.protocolo || '-'}, O.S. para ${responsavel ? `${responsavel.nome || responsavel.username} (${responsavel.username})` : 'ninguém (técnico não achado no SGP)'}, auxiliar: ${auxiliares.map((a) => `${a.nome}${a.sgp ? ` (${a.sgp.username})` : ' (não achado no SGP)'}`).join(', ') || 'nenhum'}`);
+      registrar(`[técnico] ${tec.nome || ''} abriu ocorrência no contrato ${oc.contrato}, protocolo ${r.protocolo || '-'}, O.S. para ${responsavel ? `${responsavel.nome || responsavel.username} (${responsavel.username})` : 'ninguém (técnico não achado no SGP)'}, auxiliar: ${auxiliares.map((a) => `${a.nome}${a.sgp ? ` (${a.sgp.username})` : ' (não achado no SGP)'}`).join(', ') || 'nenhum'}${r.agendamento ? ` · ${r.agendamento}` : ''}`);
       await enviar(chatId, `Ocorrência aberta no SGP! ✅\n📋 ID ${oc.contrato}${r.protocolo ? `\n🔖 Protocolo: *${r.protocolo}*` : ''}${responsavel ? `\n👷 Ocorrência e O.S. encaminhadas para: *${tecResp.nome || nomeBonito(responsavel.nome) || responsavel.username}*` : `\n⚠️ Não achei ${tecResp === tec ? 'você' : tecResp.nome} na lista de técnicos do SGP, então a O.S. ficou sem técnico responsável.`}${auxiliares.length ? `\n🤝 Auxiliar: ${auxiliares.map((a) => `*${a.nome}*${a.sgp ? '' : ' (não está no SGP)'}`).join(', ')}` : ''}`);
       // Administrador mandou a O.S. para outro técnico: avisa esse técnico no WhatsApp dele
       if (tecResp !== tec && tecResp.numero) {

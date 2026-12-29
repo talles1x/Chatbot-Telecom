@@ -1137,7 +1137,7 @@ self.addEventListener('fetch', (e) => {
         const numero = await Promise.resolve(numeroDeChat(id)).catch(() => '');
         const conteudo = `${String(texto).trim()}\n\nAberto pelo painel${atendente ? ` por ${String(atendente).trim()}` : ''}.`;
         const r = await sgp.criarChamado(contrato, conteudo, { contatoNome: atendimento.nomeSgp(id) || nomes.get(id) || '', contatoTelefone: numero, responsavel: resp, auxiliares: aux, agendamento: quando });
-        registrar(`[painel] ocorrência no contrato ${contrato}${atendente ? ` por ${String(atendente).trim()}` : ''}${resp ? ` · técnico ${resp}` : ''}${aux.length ? ` · auxiliar ${aux.join(', ')}` : ''}: ${r.ok ? `aberta ${r.protocolo || ''}` : `não abriu ${r.mensagem || ''}`}${r.semAgendamento ? ' (o SGP não gravou a data de agendamento)' : ''}`);
+        registrar(`[painel] ocorrência no contrato ${contrato}${atendente ? ` por ${String(atendente).trim()}` : ''}${resp ? ` · técnico ${resp}` : ''}${aux.length ? ` · auxiliar ${aux.join(', ')}` : ''}: ${r.ok ? `aberta ${r.protocolo || ''}` : `não abriu ${r.mensagem || ''}`}${r.agendamento ? ` · ${r.agendamento}` : ''}`);
         const nomeTec = (u) => (tecnicos.find((t) => t.username === u) || {}).nome || u;
         if (r.ok) rotinas.acompanhar(id, contrato, r.protocolo ? [{ numero: r.protocolo, tipo: '', data: '' }] : []);
         if (r.ok) atendimento.anotar(id, `Ocorrência aberta no SGP${r.protocolo ? ` (protocolo ${r.protocolo})` : ''}${resp ? ` · técnico ${nomeTec(resp)}` : ''}${aux.length ? ` · auxiliar ${aux.map(nomeTec).join(', ')}` : ''} · agendada para ${quando.toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', dateStyle: 'short', timeStyle: 'short' })}: ${String(texto).trim()}`, atendente);
