@@ -41,10 +41,26 @@ function variantes(w) {
   out.delete(w);
   return [...out];
 }
+// Palavras que o dicionário aceita sem acento (ele traz as duas formas), mas que no atendimento quase sempre
+// são a forma acentuada. Lista fechada de propósito: troca automática só onde não há dúvida.
+const ACENTO = new Map(Object.entries({
+  nao: 'não', voce: 'você', voces: 'vocês', tambem: 'também', ja: 'já', so: 'só', la: 'lá', ai: 'aí', ta: 'tá', ate: 'até', apos: 'após',
+  entao: 'então', sao: 'são', estao: 'estão', tao: 'tão', alem: 'além', porem: 'porém', ninguem: 'ninguém', alguem: 'alguém', atras: 'atrás',
+  tres: 'três', mes: 'mês', amanha: 'amanhã', manha: 'manhã', ola: 'olá', sabado: 'sábado', horario: 'horário', necessario: 'necessário',
+  numero: 'número', dificil: 'difícil', facil: 'fácil', video: 'vídeo', videos: 'vídeos', possivel: 'possível', disponivel: 'disponível',
+  agua: 'água', ultimo: 'último', ultima: 'última', proximo: 'próximo', proxima: 'próxima', unico: 'único', rapido: 'rápido', area: 'área',
+  inicio: 'início', codigo: 'código', pagina: 'página', credito: 'crédito', debito: 'débito', historico: 'histórico', titulo: 'título',
+  tecnico: 'técnico', tecnicos: 'técnicos', eletrica: 'elétrica', fisica: 'física', usuario: 'usuário', sitio: 'sítio', obrigatorio: 'obrigatório',
+  metodo: 'método', periodo: 'período', valido: 'válido', invalido: 'inválido', publica: 'pública', saude: 'saúde', ja_: 'já',
+}));
+
 function corrigirPalavra(p) {
   const w = p.toLowerCase();
   const S = dicionario();
-  if (!S || w.length < 3 || S.has(w)) return p;
+  if (!S) return p;
+  if (ACENTO.has(w)) { const ac = ACENTO.get(w); return p[0] === p[0].toUpperCase() ? ac[0].toUpperCase() + ac.slice(1) : ac; }
+  if (S.has(w)) return p;
+  if (w.length < 3) return p;
   let achou = variantes(w).filter((v) => S.has(v));
   if (!achou.length) { // dois erros na mesma palavra (ex.: "nesesario")
     const dois = new Set();
@@ -162,6 +178,7 @@ function sugerir(p) {
   const capital = (x) => (p[0] === p[0].toUpperCase() ? x[0].toUpperCase() + x.slice(1) : x);
   // Palavra que existe ("esta", "e", "so"): nunca troca sozinha, só sugere a outra forma
   if (MAPA.has(w)) { const c = capital(MAPA.get(w)); return S && S.has(w) ? { certa: true, correcao: null, sugestoes: [c] } : { certa: false, correcao: c, sugestoes: [c] }; }
+  if (ACENTO.has(w)) { const ac = capital(ACENTO.get(w)); return { certa: false, correcao: ac, sugestoes: [ac] }; }
   if (!S || S.has(w)) return { certa: true, correcao: null, sugestoes: [] };
   let achou = variantes(w).filter((v) => S.has(v));
   if (!achou.length) { const d = new Set(); for (const v of variantes(w)) for (const v2 of variantes(v)) if (S.has(v2)) d.add(v2); achou = [...d]; }
