@@ -546,15 +546,20 @@ function criarFluxo({
     // Número no começo: "5", "nota 4", "4 estrelas", "dou 5", e o que vier depois é comentário
     const n = bruto.match(/^\s*(?:nota\s*|dou\s*(?:um|uma|nota)?\s*|daria\s*(?:um|uma)?\s*)?([1-5])(?![\d,.]\d)(?:\s*(?:estrelas?|de\s*5|\/\s*5))?\s*[-–—,.:!;)]*\s*([\s\S]*)$/i);
     if (n) return { nota: Number(n[1]), resto: n[2].trim() };
+    // "nota 5" no meio da frase ("Foi rápido nota 5"): o resto vira comentário (não confunde com nota fiscal)
+    const nm = bruto.match(/\bnota\s*([1-5])(?![\d,.]\d)\b/i);
+    if (nm && !/nota\s*fiscal/i.test(bruto)) return { nota: Number(nm[1]), resto: bruto.replace(nm[0], '').replace(/\s{2,}/g, ' ').replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, '') };
     const palavras = [
-      [5, /^(otimo|excelente|perfeito|maravilhoso|nota (dez|10)|10|top|muito bom|show)\b/],
+      [5, /^(otimo|excelente|perfeito|maravilhoso|nota (dez|10)|10|top|muito bom|show|rapid\w*|super rapido|nota mil)\b/],
       [4, /^(bom|boa|gostei|legal)\b/], [3, /^(regular|mais ou menos|razoavel)\b/],
       [2, /^(ruim|demorado|demorou)\b/], [1, /^(pessimo|horrivel|muito ruim)\b/],
     ];
     // Nota por palavra só em resposta curta e que não seja agradecimento/despedida
     // ("Ok eu que agradeço", "bom dia, obrigado" não são nota: antes viravam 3 e 4)
-    if (t.split(' ').length > 3 || /\b(agradec\w*|obrigad\w*|valeu|vlw|tchau|ate mais|bom dia|boa tarde|boa noite|de nada|amem|deus)\b/.test(t)) return null;
-    for (const [nota, re] of palavras) if (re.test(t)) return { nota, resto: '' };
+    // "Foi ótimo", "achei bom", "atendimento foi excelente": tira o começo e lê a palavra
+    const tt = t.replace(/^(o atendimento |atendimento |o )?(foi|achei|ficou|esta|ta|tava|estava|e|eh|muito obrigado foi)\s+/, '').replace(/^(muito|super|bem)\s+(?=(bom|boa|rapid))/, 'muito ');
+    if (tt.split(' ').length > 3 || /\b(agradec\w*|obrigad\w*|valeu|vlw|tchau|ate mais|bom dia|boa tarde|boa noite|de nada|amem|deus)\b/.test(tt)) return null;
+    for (const [nota, re] of palavras) if (re.test(tt)) return { nota, resto: tt === t ? '' : '' };
     return null;
   }
   const comentarioValido = (t) => String(t || '').replace(/[^\p{L}\p{N}]/gu, '').length >= 4;
@@ -666,7 +671,8 @@ function criarFluxo({
     // Nota que chegou depois de outra mensagem (ex.: "paguei" e logo depois "4"): ainda vale como nota por 1 hora
     if ((!s || expirou || !String(s.etapa || '').startsWith('pesquisa')) && !naoTexto && !audioFalhou && Date.now() - (pesquisasAbertas.get(chatId) || 0) < 3600000) {
       const lido = notaDe(texto);
-      if (lido && !lido.resto && String(texto).trim().length <= 12) {
+      // Nota sozinha ("4") ou dita com todas as letras ("foi rápido nota 5"): vale, e o resto vira comentário
+      if (lido && ((!lido.resto && String(texto).trim().length <= 12) || (/\bnota\s*[1-5]\b/i.test(texto) && String(texto).length <= 120))) {
         const ss = novaSessao(chatId);
         ss.etapa = 'pesquisa';
         ss.pesquisaEm = pesquisasAbertas.get(chatId);
