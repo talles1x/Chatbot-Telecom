@@ -1137,6 +1137,117 @@
   .ia-linha { display: flex; gap: 8px; align-items: center; margin: 6px 0 4px; flex-wrap: wrap; }
   #ia-sugerir { font-size: 16px; }
   #ia-sugerir.pensando { animation: qpulso 1s infinite; }
+
+  /* ===== Componentes novos (aviso geral, pós-visita, lembretes) ===== */
+  .botao.fantasma { background: transparent; border: 1px solid var(--borda); color: var(--texto); box-shadow: none; }
+  .botao.fantasma:hover { border-color: var(--borda-forte, var(--borda)); background: var(--hover); }
+  .botao .ic { width: 15px; height: 15px; margin-right: 6px; flex: none; }
+  /* Aviso geral */
+  .ag { background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--r-grande, 18px); padding: 16px 18px; margin-bottom: 20px; position: relative; overflow: hidden; }
+  .ag::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--borda-forte, var(--borda)); transition: background .2s; }
+  .ag-topo { display: flex; align-items: center; gap: 14px; }
+  .ag-ico { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, #FF9F0A 14%, transparent); color: #FF9F0A; }
+  .ag-ico .ic { width: 19px; height: 19px; }
+  .ag-tit { flex: 1; min-width: 0; }
+  .ag-tit h3 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+  .ag-tit p { margin: 2px 0 0; color: var(--texto-2); font-size: 13px; }
+  .ag-pill { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px; border-radius: 999px; font-size: 12px; font-weight: 650; color: var(--texto-2); background: var(--superficie-2, var(--hover)); border: 1px solid var(--borda); white-space: nowrap; }
+  .ag-pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--texto-3, #8a8f98); }
+  .ag.ligado::before { background: #FF453A; }
+  .ag.ligado .ag-ico { background: color-mix(in srgb, #FF453A 15%, transparent); color: #FF453A; }
+  .ag.ligado .ag-pill { color: #FF453A; border-color: color-mix(in srgb, #FF453A 35%, transparent); background: color-mix(in srgb, #FF453A 10%, transparent); }
+  .ag.ligado .ag-pill i { background: #FF453A; box-shadow: 0 0 0 0 rgba(255,69,58,.6); animation: agpulso 1.8s infinite; }
+  @keyframes agpulso { 70% { box-shadow: 0 0 0 7px rgba(255,69,58,0); } 100% { box-shadow: 0 0 0 0 rgba(255,69,58,0); } }
+  .ag-corpo { margin: 16px 0 0 52px; padding-top: 16px; border-top: 1px solid var(--borda); }
+  .ag-rotulo { font-size: 12px; font-weight: 600; color: var(--texto-2); margin-bottom: 8px; }
+  .ag-modelos { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .ag-modelos button { height: 30px; border: 1px solid var(--borda); background: transparent; color: var(--texto); border-radius: 999px; padding: 0 13px; font: inherit; font-size: 12.5px; font-weight: 550; cursor: pointer; transition: border-color .15s, background .15s; }
+  .ag-modelos button:hover { background: var(--hover); }
+  .ag-modelos button.ativo { border-color: var(--azul); color: var(--azul-texto, var(--azul)); background: color-mix(in srgb, var(--azul) 10%, transparent); }
+  .ag-texto { min-height: 84px; resize: vertical; line-height: 1.5; }
+  .ag-acoes { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .ag-esq, .ag-dir { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ag-dur { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 4px 0 12px; border: 1px solid var(--borda); border-radius: var(--r, 12px); color: var(--texto-2); }
+  .ag-dur .ic { width: 15px; height: 15px; }
+  .ag-dur select { border: 0; background: transparent; color: var(--texto); font: inherit; font-size: 13px; height: 100%; padding-right: 6px; cursor: pointer; outline: none; }
+  .ag-dur select option { color: #111; }
+  .ag-nota { margin: 12px 0 0; font-size: 12.5px; color: var(--texto-2); line-height: 1.5; }
+  /* Pós-visita (fila) */
+  .pv-bloco { background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--r-grande, 18px); margin-bottom: 20px; overflow: hidden; position: relative; }
+  .pv-bloco::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: #FFB020; }
+  .pv-cab { display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border-bottom: 1px solid var(--borda); }
+  .pv-ico { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, #FFB020 15%, transparent); color: #FFB020; }
+  .pv-ico .ic { width: 18px; height: 18px; }
+  .pv-cab h3 { margin: 0; font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+  .pv-cab p { margin: 3px 0 0; font-size: 13px; color: var(--texto-2); }
+  .pv-qtd { display: inline-grid; place-items: center; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 999px; background: #FFB020; color: #1a1200; font-size: 11.5px; font-weight: 700; }
+  .pv-item { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--borda); }
+  .pv-item:last-child { border-bottom: 0; }
+  .pv-item:hover { background: var(--hover); }
+  .pv-av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; background: color-mix(in srgb, #FFB020 16%, var(--superficie-2, transparent)); color: #FFB020; }
+  .pv-info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .pv-info b { font-size: 14px; font-weight: 650; }
+  .pv-info span { font-size: 12.5px; color: var(--texto-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pv-quando { font-size: 12.5px; color: var(--texto-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .pv-acoes { display: flex; gap: 6px; }
+  /* Pós-visita (ficha) */
+  .posvisita-aviso { border: 1px solid color-mix(in srgb, #FFB020 38%, transparent); background: color-mix(in srgb, #FFB020 8%, var(--superficie)); border-radius: 14px; padding: 12px 13px; margin-bottom: 14px; font-size: 13px; color: var(--texto); }
+  .pva-topo { display: flex; gap: 10px; align-items: flex-start; }
+  .pva-ico { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, #FFB020 18%, transparent); color: #FFB020; }
+  .pva-ico .ic { width: 15px; height: 15px; }
+  .pva-topo b { display: block; font-weight: 650; font-size: 13.5px; }
+  .pva-topo span { display: block; color: var(--texto-2); font-size: 12px; margin-top: 1px; }
+  .posvisita-aviso p { margin: 10px 0; color: var(--texto); }
+  .pva-acoes { display: flex; gap: 6px; }
+  .pva-acoes .botao { flex: 1; justify-content: center; }
+  /* Configurações › Lembretes */
+  .chave-linha { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--borda); border-radius: var(--r, 12px); margin-bottom: 14px; cursor: pointer; }
+  .chave-linha b { display: block; font-size: 14px; font-weight: 600; }
+  .chave-linha small { display: block; color: var(--texto-2); font-size: 12.5px; margin-top: 1px; }
+  .chave { position: relative; width: 42px; height: 25px; flex: none; }
+  .chave input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .chave i { position: absolute; inset: 0; border-radius: 999px; background: var(--borda-forte, #3a3f4a); transition: background .2s; }
+  .chave i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 21px; height: 21px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+  .chave input:checked + i { background: var(--assinatura, #25D366); }
+  .chave input:checked + i::after { transform: translateX(17px); }
+  .chave input:focus-visible + i { outline: 2px solid var(--azul); outline-offset: 2px; }
+  .campos-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .campos-3 label { display: flex; flex-direction: column; gap: 6px; }
+  .campos-3 label span { font-size: 12px; font-weight: 600; color: var(--texto-2); }
+  .lem-hist-cab { margin: 20px 0 8px; font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--texto-2); }
+  .lem-hist { border: 1px solid var(--borda); border-radius: var(--r, 12px); overflow: hidden; }
+  .lem-hist:empty { display: none; }
+  .lem-linha { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto 90px; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--borda); font-size: 13px; }
+  .lem-linha:last-child { border-bottom: 0; }
+  .lem-q, .lem-v { color: var(--texto-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lem-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lem-r { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .ia-linha { display: flex; gap: 8px; align-items: center; margin: 8px 0 4px; flex-wrap: wrap; }
+  /* Celular */
+  @media (max-width: 700px) {
+    .ag { padding: 14px; border-radius: 16px; }
+    .ag-topo { flex-wrap: wrap; gap: 10px 12px; }
+    .ag-tit { flex-basis: calc(100% - 52px); }
+    .ag-pill { order: 3; }
+    #ag-abrir { order: 4; margin-left: auto; }
+    .ag-corpo { margin-left: 0; }
+    .ag-acoes, .ag-esq, .ag-dir { width: 100%; }
+    .ag-dir { justify-content: stretch; }
+    .ag-dir .ag-dur { flex: 1; }
+    .ag-dir .botao { flex: 1; justify-content: center; }
+    .pv-cab { padding: 14px; }
+    .pv-item { grid-template-columns: 36px minmax(0, 1fr); gap: 4px 12px; padding: 12px 14px; }
+    .pv-quando { grid-column: 2; }
+    .pv-acoes { grid-column: 1 / -1; margin-top: 8px; }
+    .pv-acoes .botao { flex: 1; justify-content: center; }
+    .campos-3 { grid-template-columns: 1fr 1fr; }
+    .campos-3 label:last-child { grid-column: 1 / -1; }
+    .lem-linha { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+    .lem-q { grid-row: 2; font-size: 12px; }
+    .lem-v { grid-row: 2; grid-column: 2; font-size: 12px; text-align: right; }
+    /* Ficha do cliente no celular: abre abaixo do cabeçalho da conversa (não fica escondida atrás dele) */
+    .lado.mostrar { top: var(--topo-ficha, 142px); width: 100%; border-left: 0; }
+  }
 </style>
 </head>
 <body>
@@ -1186,21 +1297,28 @@
       <div class="pagina"><div class="conteudo">
         <div class="titulo-pag faixa-marca"><div><h2 id="ola">Olá!</h2><p id="hoje-txt">Resumo do atendimento de hoje.</p><span class="saz-msg" id="saz-msg" hidden></span></div><span class="saz-deco" id="saz-deco" aria-hidden="true"></span><div class="cena-faixa" id="saz-cena" aria-hidden="true"></div></div>
         <div class="kpis" id="kpis-inicio"></div>
-        <div class="bloco aviso-geral-bloco" id="aviso-geral-bloco">
-          <div class="cab"><h3>Problema geral na rede</h3><span class="msg acao" id="ag-estado">desligado</span></div>
-          <div class="corpo">
-            <p class="msg" style="margin:0 0 10px">Escreva o que está acontecendo do seu jeito (ou escolha um modelo) e, se quiser, clique em <b>Melhorar texto</b> para deixar claro para o cliente. Ligado, o bot manda essa mensagem (uma vez) para todo cliente que disser que a internet caiu, e segue o atendimento normalmente.</p>
-            <div class="ag-modelos" id="ag-modelos"></div>
-            <textarea class="campo" id="ag-texto" rows="4" placeholder="Ex.: rompimento de fibra perto do posto, afetando Centro e Vila Nova, técnicos já no local, previsão 16h"></textarea>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center"><button class="botao" id="ag-melhorar" type="button">✨ Melhorar texto</button><button class="botao" id="ag-voltar" type="button" hidden>Voltar ao meu texto</button><span class="msg" id="ag-melhorar-info"></span></div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
-              <select class="campo" id="ag-horas" style="width:auto;height:36px"><option value="1">Desligar sozinho em 1 hora</option><option value="2" selected>em 2 horas</option><option value="4">em 4 horas</option><option value="8">em 8 horas</option><option value="0">Só quando eu desligar</option></select>
-              <button class="botao primario" id="ag-ligar">Ligar aviso</button>
-              <button class="botao perigo" id="ag-desligar" hidden>Desligar aviso</button>
-              <span class="msg" id="ag-info"></span>
-            </div>
+        <section class="ag" id="aviso-geral-bloco">
+          <div class="ag-topo">
+            <span class="ag-ico"><svg class="ic" data-i="alerta"></svg></span>
+            <div class="ag-tit"><h3>Problema geral na rede</h3><p id="ag-sub">Avise de uma vez todos os clientes que reclamarem de queda.</p></div>
+            <span class="ag-pill" id="ag-estado"><i></i>Desligado</span>
+            <button class="botao" type="button" id="ag-abrir">Configurar aviso</button>
           </div>
-        </div>
+          <div class="ag-corpo" id="ag-corpo" hidden>
+            <div class="ag-rotulo">Comece por um modelo ou escreva do seu jeito</div>
+            <div class="ag-modelos" id="ag-modelos"></div>
+            <textarea class="campo ag-texto" id="ag-texto" rows="3" placeholder="Ex.: rompimento de fibra perto do posto, afetando Centro e Vila Nova, técnicos já no local, previsão 16h"></textarea>
+            <div class="ag-acoes">
+              <div class="ag-esq"><button class="botao fantasma" id="ag-melhorar" type="button"><svg class="ic" data-i="editar"></svg>Melhorar texto</button><button class="botao fantasma" id="ag-voltar" type="button" hidden><svg class="ic" data-i="voltar"></svg>Voltar ao meu texto</button><span class="msg" id="ag-melhorar-info"></span></div>
+              <div class="ag-dir">
+                <label class="ag-dur"><svg class="ic" data-i="relogio"></svg><select id="ag-horas"><option value="1">Desliga em 1 h</option><option value="2" selected>Desliga em 2 h</option><option value="4">Desliga em 4 h</option><option value="8">Desliga em 8 h</option><option value="0">Só manual</option></select></label>
+                <button class="botao primario" id="ag-ligar">Ligar aviso</button>
+                <button class="botao perigo" id="ag-desligar" hidden>Desligar aviso</button>
+              </div>
+            </div>
+            <p class="ag-nota">O bot manda essa mensagem <b>uma vez</b> para cada cliente que disser que a internet caiu, e segue o atendimento normalmente. <span id="ag-info"></span></p>
+          </div>
+        </section>
         <div class="grade-inicio">
           <div class="bloco">
             <div class="cab"><h3>Conversas novas por hora</h3><span class="msg acao" id="total-hoje"></span></div>
@@ -1247,7 +1365,10 @@
       <div class="pagina"><div class="conteudo">
         <div class="titulo-pag"><div><h2>Atendimentos agora</h2><p>Quem espera um atendente e quem já está sendo atendido. Clique para abrir a conversa.</p></div></div>
         <div class="kpis" id="fila-kpis"></div>
-        <div class="bloco bloco-posvisita" id="bloco-posvisita" hidden><div class="cab"><h3>Pesquisa pós-visita · esperando confirmação</h3><span class="msg acao">a pesquisa só vai para o cliente quando você clicar em Enviar</span></div><div class="corpo sem-pad tabela-wrap" id="posvisita-lista"></div></div>
+        <section class="pv-bloco" id="bloco-posvisita" hidden>
+          <div class="pv-cab"><span class="pv-ico"><svg class="ic" data-i="ferramenta"></svg></span><div><h3>Visitas concluídas <span class="pv-qtd" id="pv-qtd"></span></h3><p>A pesquisa “o problema foi resolvido?” só vai para o cliente depois que você confirmar.</p></div></div>
+          <div class="pv-lista" id="posvisita-lista"></div>
+        </section>
         <div class="bloco"><div class="cab"><h3>Aguardando atendente</h3><span class="msg acao">avisar com som depois de <select class="campo" id="espera-min" style="width:auto;height:30px;display:inline-block;padding:0 8px"><option value="3">3 min</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option></select></span></div><div class="corpo sem-pad tabela-wrap" id="fila-aguardando"></div></div>
         <div class="bloco"><div class="cab"><h3>Em atendimento</h3></div><div class="corpo sem-pad tabela-wrap" id="fila-atendimento"></div></div>
         <div class="bloco"><div class="cab"><h3>Mensagens agendadas</h3></div><div class="corpo sem-pad tabela-wrap" id="agendadas"></div></div>
@@ -1377,11 +1498,11 @@
             <div class="cab"><h3>Lembrete de vencimento</h3><span class="msg acao" id="lem-estado"></span></div>
             <div class="corpo">
               <p class="msg" style="margin:0 0 12px">O bot avisa o cliente alguns dias antes da fatura vencer, com o PIX e o código de barras. Só para clientes que já conversaram com o bot (CPF e contrato conhecidos), uma vez por fatura, dentro do horário, com 30 a 60 segundos entre um envio e outro (o WhatsApp bloqueia número que dispara rápido). Cliente em atendimento não recebe.</p>
-              <label class="corretor-pessoa" style="margin-bottom:12px"><input type="checkbox" id="lem-ativo"><span>Ligado (roda sozinho todo dia)</span></label>
-              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
-                <label class="msg">Dias antes do vencimento <input class="campo" id="lem-dias" type="number" min="0" max="10" style="width:70px;height:34px;display:inline-block"></label>
-                <label class="msg">A partir das <input class="campo" id="lem-hora" type="number" min="8" max="17" style="width:70px;height:34px;display:inline-block"> h</label>
-                <label class="msg">Máximo por dia <input class="campo" id="lem-limite" type="number" min="1" max="200" style="width:80px;height:34px;display:inline-block"></label>
+              <label class="chave-linha"><span class="chave"><input type="checkbox" id="lem-ativo"><i></i></span><span><b>Enviar lembretes automaticamente</b><small>Roda uma vez por dia, a partir da hora marcada</small></span></label>
+              <div class="campos-3">
+                <label><span>Dias antes do vencimento</span><input class="campo" id="lem-dias" type="number" min="0" max="10"></label>
+                <label><span>A partir das (hora)</span><input class="campo" id="lem-hora" type="number" min="8" max="17"></label>
+                <label><span>Máximo por dia</span><input class="campo" id="lem-limite" type="number" min="1" max="200"></label>
               </div>
               <label class="rotulo">Mensagem (<b>{nome}</b>, <b>{vencimento}</b>, <b>{valor}</b>, <b>{empresa}</b>) · depois dela vão o PIX e o código de barras</label>
               <textarea class="campo" id="lem-msg" rows="4"></textarea>
@@ -1391,15 +1512,15 @@
                 <button class="botao" id="lem-rodar">Enviar agora</button>
               </div>
               <div id="lem-lista" style="margin-top:14px"></div>
-              <h4 style="margin:18px 0 8px">Últimos enviados</h4>
-              <div id="lem-hist" class="msg"></div>
+              <div class="lem-hist-cab">Últimos enviados</div>
+              <div id="lem-hist" class="lem-hist"></div>
             </div>
           </div>
           <div class="bloco">
             <div class="cab"><h3>Pesquisa depois da visita técnica</h3></div>
             <div class="corpo">
               <p class="msg" style="margin:0 0 12px">Quando uma ocorrência de um cliente que falou com o bot ou com o painel é fechada no SGP, ela aparece <b style="color:#B88A00">em amarelo</b> em Atendimentos e na ficha do cliente. A pesquisa <b>só sai quando um atendente clica em Enviar</b>. O cliente responde se ficou resolvido; se não, volta para a fila. Se sim, dá uma nota de 1 a 5 para a visita.</p>
-              <label class="corretor-pessoa"><input type="checkbox" id="pv-ativo"><span>Acompanhar visitas e mostrar para confirmar</span></label>
+              <label class="chave-linha"><span class="chave"><input type="checkbox" id="pv-ativo"><i></i></span><span><b>Acompanhar as visitas técnicas</b><small>Mostra as ocorrências fechadas para você confirmar o envio</small></span></label>
             </div>
           </div>
         </div>
@@ -2496,7 +2617,7 @@ async function abrirConversa(id, manter, pronta) {
         <input type="file" id="arquivo" hidden>
         <button class="botao icone" id="microfone" title="Gravar áudio (mensagem de voz)">${ic('mic')}</button>
         <textarea class="campo" id="texto" rows="1" spellcheck="true" lang="pt-BR" autocapitalize="sentences" placeholder="${innerWidth < 600 ? 'Mensagem' : 'Escreva uma mensagem · / para respostas rápidas'}"></textarea>
-        <button class="botao icone" id="ia-sugerir" title="Sugerir resposta com IA (você confere antes de enviar)" hidden>✨</button>
+        <button class="botao icone" id="ia-sugerir" title="Sugerir resposta com IA (você confere antes de enviar)" hidden>${ic('editar')}</button>
         <button class="botao icone" id="relogio" title="Agendar esta mensagem">${ic('relogio')}</button>
         <button class="botao primario" id="enviar">${ic('enviar')}<span>Enviar</span></button>
       </div>
@@ -2548,7 +2669,11 @@ async function abrirConversa(id, manter, pronta) {
     try { await api('/api/encerrar', { id, avisar: b.dataset.avisar === '1', atendente: atendenteAtual }); marcarLida(id, true); toast('Atendimento encerrado. O bot voltou a atender esse cliente.', 'ok'); } catch (e) { toast(e.message, 'erro'); }
     abrirConversa(id, true); carregarConversas();
   }));
-  $('#ver-lado').addEventListener('click', () => $('#lado').classList.toggle('mostrar'));
+  $('#ver-lado').addEventListener('click', () => {
+    const cab = document.querySelector('.cab-conversa');
+    if (cab) document.documentElement.style.setProperty('--topo-ficha', `${Math.round(cab.getBoundingClientRect().bottom)}px`);
+    $('#lado').classList.toggle('mostrar');
+  });
   if ($('#passar-numero')) $('#passar-numero').addEventListener('click', () => passarNumero(c));
   if (matchMedia('(max-width: 760px)').matches) {
     $('#voltar').style.display = '';
@@ -3004,7 +3129,7 @@ async function desenharLado(c, doc, contrato) {
     const p = f.posvisita;
     const caixa = document.createElement('div');
     caixa.className = 'posvisita-aviso';
-    caixa.innerHTML = `<b>Visita técnica concluída</b><div>Ocorrência ${esc(p.protocolo)}${p.tipo ? ` · ${esc(p.tipo)}` : ''} fechada no SGP em ${new Date(p.fechadaEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.</div><div style="margin-top:4px">Enviar a pesquisa "o problema foi resolvido?" para o cliente?</div><div style="display:flex;gap:6px;margin-top:8px"><button class="botao peq primario" data-pv="enviar">Enviar pesquisa</button><button class="botao peq" data-pv="descartar">Não enviar</button></div>`;
+    caixa.innerHTML = `<div class="pva-topo"><span class="pva-ico">${ic('ferramenta')}</span><div><b>Visita técnica concluída</b><span>Ocorrência ${esc(p.protocolo)}${p.tipo ? ` · ${esc(p.tipo)}` : ''} · fechada ${new Date(p.fechadaEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></div></div><p>Perguntar ao cliente se o problema foi resolvido?</p><div class="pva-acoes"><button class="botao peq primario" data-pv="enviar">Enviar pesquisa</button><button class="botao peq fantasma" data-pv="descartar">Não enviar</button></div>`;
     $('#lado-ficha').prepend(caixa);
     $$('[data-pv]', caixa).forEach((b) => b.addEventListener('click', () => acaoPosVisita(p, b.dataset.pv, () => caixa.remove())));
   }
@@ -3036,7 +3161,7 @@ async function janelaOcorrencia(k, c = conversaAtual || {}) {
       <p class="msg" style="margin:0 0 12px">Contrato <b>${esc(k.id)}</b> · ${esc(k.nome || 'cliente')}${k.endereco ? ` · ${esc(k.endereco)}` : ''}</p>
       <label>O que está acontecendo</label>
       <textarea class="campo" id="oc-texto" rows="3" placeholder="Ex.: cliente sem internet desde ontem, luz vermelha no aparelho"></textarea>
-      <div class="ia-linha"><button class="botao peq" type="button" id="oc-melhorar">✨ Melhorar texto</button><button class="botao peq" type="button" id="oc-voltar" hidden>Voltar ao meu texto</button><button class="botao peq" type="button" id="oc-ia" data-ia hidden>Escrever pela conversa</button><span class="msg" id="oc-ia-info"></span></div>
+      <div class="ia-linha"><button class="botao peq fantasma" type="button" id="oc-melhorar">${ic('editar')}Melhorar texto</button><button class="botao peq" type="button" id="oc-voltar" hidden>Voltar ao meu texto</button><button class="botao peq" type="button" id="oc-ia" data-ia hidden>Escrever pela conversa</button><span class="msg" id="oc-ia-info"></span></div>
       <div class="grade-oc">
         <div><label>Técnico responsável</label><select class="campo" id="oc-tec">${opcoes('Escolher depois no SGP')}</select></div>
         <div><label>Técnico auxiliar</label><select class="campo" id="oc-aux">${opcoes('Sem auxiliar')}</select></div>
@@ -3924,6 +4049,7 @@ const AG_MODELOS = {
 };
 if ($('#ag-modelos')) {
   $('#ag-modelos').innerHTML = Object.keys(AG_MODELOS).map((k) => `<button type="button" data-m="${esc(k)}">${esc(k)}</button>`).join('');
+  $$('#ag-modelos button').forEach((b) => b.addEventListener('click', () => { $$('#ag-modelos button').forEach((x) => x.classList.toggle('ativo', x === b)); }));
   $$('#ag-modelos button').forEach((b) => b.addEventListener('click', () => { $('#ag-texto').value = AG_MODELOS[b.dataset.m]; $('#ag-texto').focus(); }));
   $('#ag-melhorar').addEventListener('click', async () => {
     const texto = $('#ag-texto').value.trim();
@@ -3945,11 +4071,14 @@ async function carregarAvisoGeral() {
   const a = d.aviso, bloco = $('#aviso-geral-bloco');
   if (bloco) {
     bloco.classList.toggle('ligado', Boolean(a));
-    $('#ag-estado').textContent = a ? 'LIGADO' : 'desligado';
+    $('#ag-estado').innerHTML = a ? '<i></i>Ligado' : '<i></i>Desligado';
+    $('#ag-sub').textContent = a ? `${a.enviados || 0} cliente(s) avisado(s) · ligado por ${a.por || '—'} às ${new Date(a.desde).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${a.ate ? ` · desliga às ${new Date(a.ate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}` : 'Avise de uma vez todos os clientes que reclamarem de queda.';
+    if (a) $('#ag-corpo').hidden = false;
+    $('#ag-abrir').hidden = Boolean(a);
     if (a && document.activeElement !== $('#ag-texto')) $('#ag-texto').value = a.mensagem;
     $('#ag-texto').readOnly = Boolean(a); $('#ag-melhorar').hidden = Boolean(a); $('#ag-modelos').hidden = Boolean(a);
-    $('#ag-ligar').hidden = Boolean(a); $('#ag-desligar').hidden = !a; $('#ag-horas').hidden = Boolean(a);
-    $('#ag-info').textContent = a ? `por ${a.por || '—'} às ${new Date(a.desde).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ${a.enviados || 0} cliente(s) avisado(s)${a.ate ? ` · desliga às ${new Date(a.ate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}` : '';
+    $('#ag-ligar').hidden = Boolean(a); $('#ag-desligar').hidden = !a;
+    $('#ag-horas').closest('.ag-dur').hidden = Boolean(a);
   }
   // Faixa laranja no topo de todas as telas enquanto estiver ligado
   let f = $('#aviso-geral-faixa');
@@ -3967,6 +4096,7 @@ async function mudarAvisoGeral(ativo) {
   } catch (e) { toast(e.message, 'erro'); }
   carregarAvisoGeral();
 }
+if ($('#ag-abrir')) $('#ag-abrir').addEventListener('click', () => { const c = $('#ag-corpo'); c.hidden = !c.hidden; $('#ag-abrir').textContent = c.hidden ? 'Configurar aviso' : 'Fechar'; if (!c.hidden) $('#ag-texto').focus(); });
 if ($('#ag-ligar')) { $('#ag-ligar').addEventListener('click', () => mudarAvisoGeral(true)); $('#ag-desligar').addEventListener('click', () => mudarAvisoGeral(false)); }
 carregarAvisoGeral(); setInterval(carregarAvisoGeral, 20000);
 
@@ -4056,7 +4186,14 @@ async function carregarPosVisita() {
   const bloco = $('#bloco-posvisita');
   if (!d || !bloco) return;
   bloco.hidden = !d.pendentes.length;
-  $('#posvisita-lista').innerHTML = d.pendentes.length ? `<table class="tabela cards-mobile"><thead><tr><th>Cliente</th><th>Ocorrência</th><th>Fechada em</th><th></th></tr></thead><tbody>${d.pendentes.map((p, i) => `<tr><td><b>${esc(p.nome || fone(p.chatId.split('@')[0]))}</b><div class="sec">contrato ${esc(p.contrato)}</div></td><td data-r="Ocorrência">${esc(p.protocolo)}${p.tipo ? `<div class="sec">${esc(p.tipo)}</div>` : ''}</td><td data-r="Fechada em">${new Date(p.fechadaEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td><td style="white-space:nowrap"><button class="botao peq primario" data-pvi="${i}" data-a="enviar">Enviar pesquisa</button> <button class="botao peq" data-pvi="${i}" data-a="descartar">Não enviar</button> <button class="botao peq" data-pvabrir="${esc(p.chatId)}">Abrir conversa</button></td></tr>`).join('')}</tbody></table>` : '';
+  if ($('#pv-qtd')) $('#pv-qtd').textContent = d.pendentes.length;
+  const quando = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); };
+  $('#posvisita-lista').innerHTML = d.pendentes.map((p, i) => `<div class="pv-item">
+      <div class="pv-av">${esc((p.nome || '?')[0].toUpperCase())}</div>
+      <div class="pv-info"><b>${esc(p.nome || fone(p.chatId.split('@')[0]))}</b><span>Ocorrência ${esc(p.protocolo)}${p.tipo ? ` · ${esc(p.tipo)}` : ''} · contrato ${esc(p.contrato)}</span></div>
+      <div class="pv-quando">fechada ${quando(p.fechadaEm)}</div>
+      <div class="pv-acoes"><button class="botao peq fantasma" data-pvabrir="${esc(p.chatId)}">Ver conversa</button><button class="botao peq fantasma" data-pvi="${i}" data-a="descartar">Não enviar</button><button class="botao peq primario" data-pvi="${i}" data-a="enviar">Enviar pesquisa</button></div>
+    </div>`).join('');
   $$('#posvisita-lista [data-pvi]').forEach((b) => b.addEventListener('click', () => acaoPosVisita(d.pendentes[Number(b.dataset.pvi)], b.dataset.a)));
   $$('#posvisita-lista [data-pvabrir]').forEach((b) => b.addEventListener('click', () => { abrirAba('conversas'); abrirConversa(b.dataset.pvabrir); }));
 }
@@ -4071,7 +4208,8 @@ async function carregarRotinas() {
   $('#lem-msg').value = l.mensagem || l.padrao;
   $('#lem-estado').textContent = l.rodando ? 'enviando agora…' : l.ativo ? `ligado${l.ultimoDia ? ` · última rodada ${dataBR(l.ultimoDia)}` : ''}` : 'desligado';
   $('#pv-ativo').checked = d.posvisita.ativo;
-  $('#lem-hist').innerHTML = d.historico.length ? d.historico.slice(0, 30).map((h) => `<div>${new Date(h.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · contrato ${esc(h.contrato)}${h.nome ? ` (${esc(h.nome)})` : ''} · venc. ${esc(dataBR(h.vencimento))} · ${dinheiro(h.valor)}</div>`).join('') : 'Nenhum lembrete enviado ainda.';
+  const valorNum = (v) => Number(String(v ?? 0).replace(',', '.')) || 0;
+  $('#lem-hist').innerHTML = d.historico.length ? d.historico.slice(0, 30).map((h) => `<div class="lem-linha"><span class="lem-q">${new Date(h.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span><span class="lem-n"><b>${esc(h.nome || 'Cliente')}</b> · contrato ${esc(h.contrato)}</span><span class="lem-v">venc. ${esc(dataBR(h.vencimento))}</span><span class="lem-r">${dinheiro(valorNum(h.valor))}</span></div>`).join('') : '<p class="msg" style="margin:0">Nenhum lembrete enviado ainda.</p>';
 }
 async function salvarRotinas(extra = {}) {
   try {
@@ -4092,7 +4230,7 @@ if ($('#lem-salvar')) {
       const r = await api('/api/rotinas/lembrete/previa', {});
       const novos = r.lista.filter((x) => !x.jaEnviado);
       $('#lem-lista').innerHTML = `<p class="msg" style="margin:0 0 6px"><b>${novos.length}</b> cliente(s) com fatura vencendo em ${esc(dataBR(r.alvo))} ainda sem lembrete${r.lista.length - novos.length ? ` · ${r.lista.length - novos.length} já receberam` : ''}.</p>` +
-        (r.lista.length ? `<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Contrato</th><th>Cliente</th><th>Valor</th><th>Situação</th></tr></thead><tbody>${r.lista.map((x) => `<tr><td>${esc(x.contrato)}</td><td>${esc(x.nome || '–')}</td><td>${dinheiro(x.valor)}</td><td>${x.jaEnviado ? '<span class="badge bot">já recebeu</span>' : x.ocupado ? '<span class="badge neutro">em atendimento (pula)</span>' : `<span class="badge atendimento">vai receber${x.temPix ? ' · PIX' : ''}</span>`}</td></tr>`).join('')}</tbody></table></div>` : '');
+        (r.lista.length ? `<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Contrato</th><th>Cliente</th><th>Valor</th><th>Situação</th></tr></thead><tbody>${r.lista.map((x) => `<tr><td>${esc(x.contrato)}</td><td>${esc(x.nome || '–')}</td><td>${dinheiro(Number(String(x.valor ?? 0).replace(',', '.')) || 0)}</td><td>${x.jaEnviado ? '<span class="badge bot">já recebeu</span>' : x.ocupado ? '<span class="badge neutro">em atendimento (pula)</span>' : `<span class="badge atendimento">vai receber${x.temPix ? ' · PIX' : ''}</span>`}</td></tr>`).join('')}</tbody></table></div>` : '');
     } catch (e) { $('#lem-lista').innerHTML = `<p class="msg">${esc(e.message)}</p>`; }
   });
   $('#lem-rodar').addEventListener('click', async () => {
