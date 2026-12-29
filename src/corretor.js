@@ -75,6 +75,33 @@ function corrigirPalavra(p) {
   return p[0] === p[0].toUpperCase() ? c[0].toUpperCase() + c.slice(1) : c;
 }
 
+// Vírgulas e ponto final nos casos sem dúvida (frase a frase, por linha):
+//  "Bom dia Maria" → "Bom dia, Maria" · "Certo vou verificar" → "Certo, vou verificar"
+//  "... no local por favor" → "... no local, por favor." · "pode sim mas preciso" → "pode sim, mas preciso"
+const INICIO = /^(ol[aá]|oi|bom dia|boa tarde|boa noite|certo|ok|perfeito|entendi|beleza|combinado|tudo bem|sim|pronto|obrigad[oa]|desculpe|claro)(?=\s+[a-zà-ÿ])(?!\s+(que|de|da|do|pela|pelo|por|e)\b)/i;
+const PERGUNTA = /^(qual|quais|quando|onde|como|quem|quanto|quantos|quantas|por que|poderia|consegue|conseguiria|voc[eê] (pode|poderia|consegue|tem|sabe)|tem como|teria|j[aá] (tentou|reiniciou|pagou|fez)|est[aá] (tudo|funcionando)|ficou)\b/i;
+function pontuar(texto) {
+  return texto.split('\n').map((linha) => {
+    let l = linha;
+    if (!/[a-zà-ÿ]/i.test(l) || /https?:\/\//.test(l)) return l;
+    l = l.replace(INICIO, '$1,');
+    l = l.replace(/([a-zà-ÿ0-9])\s+(mas|por[eé]m|pois|ent[aã]o vou)\s+/gi, '$1, $2 ');
+    l = l.replace(/([a-zà-ÿ0-9])\s+(por favor)(\s*[.!?]?\s*)$/i, '$1, $2$3');
+    l = l.replace(/([a-zà-ÿ0-9])\s+(tudo bem|tudo certo|td bem)\s*$/i, '$1, $2?');
+    l = l.replace(/([a-zà-ÿ0-9])\s+(como (posso|podemos) (te |lhe |o |a )?ajudar)/i, '$1, $2');
+    // Nome logo depois do cumprimento ("Bom dia, maria") em maiúscula
+    l = l.replace(/^((?:ol[aá]|oi|bom dia|boa tarde|boa noite),\s+)([a-zà-ÿ]{3,})\b/i, (m, a, n) => (/^(tudo|como|aqui|td|sua|seu|sr|sra|senhor|senhora|pessoal|gente|amigo|amiga|cliente)$/i.test(n) ? m : a + n[0].toUpperCase() + n.slice(1)));
+    // Ponto final (ou interrogação) em mensagem com 4+ palavras que termina sem pontuação
+    // (não põe ponto depois de senha, código, número ou link: o cliente copiaria o ponto junto)
+    const ultima = l.trim().split(/\s+/).pop();
+    if (/[a-zà-ÿ]$/i.test(l.trim()) && !/\d/.test(ultima) && !/:/.test(l) && l.trim().split(/\s+/).length >= 4) {
+      const pergunta = PERGUNTA.test(l.trim()) || /(como (posso|podemos) (te |lhe |o |a )?ajudar|pode ser|combinado|certo|algo mais|mais alguma coisa)$/i.test(l.trim());
+      l = l.replace(/\s*$/, pergunta ? '?' : '.');
+    }
+    return l;
+  }).join('\n');
+}
+
 function corrigir(texto) {
   let t = String(texto || '');
   if (!t.trim()) return t;
@@ -94,6 +121,7 @@ function corrigir(texto) {
     if (!certo) return corrigirPalavra(palavra);
     return /^[A-ZÀ-Þ]/.test(palavra) ? certo[0].toUpperCase() + certo.slice(1) : certo;
   });
+  t = pontuar(t);
   // "eu" sozinho e começo de cada frase/linha em maiúscula
   t = t.replace(/(^|[.!?]\s+|\n\s*)([a-zà-ÿ])/g, (_, antes, l) => antes + l.toLocaleUpperCase('pt-BR'));
   // Espaço sobrando e pontuação repetida
