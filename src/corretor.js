@@ -89,7 +89,7 @@ function pontuar(texto) {
     l = l.replace(/([a-zà-ÿ0-9])\s+(por favor)(\s*[.!?]?\s*)$/i, '$1, $2$3');
     l = l.replace(/([a-zà-ÿ0-9])\s+(tudo bem|tudo certo|td bem)\s*$/i, '$1, $2?');
     l = l.replace(/([a-zà-ÿ0-9])\s+(como (posso|podemos) (te |lhe |o |a )?ajudar)/i, '$1, $2');
-    l = l.replace(/([a-zà-ÿ0-9])\s+(certo|pode ser|combinado|ok)\s*$/i, '$1, $2');
+    if (l.trim().split(/\s+/).length >= 4) l = l.replace(/([a-zà-ÿ0-9])(?<!\b(tudo|esta|está|ta|tá|ficou|deu))\s+(certo|pode ser|combinado)\s*$/i, '$1, $3');
     // Nome logo depois do cumprimento ("Bom dia, maria") em maiúscula
     l = l.replace(/^((?:ol[aá]|oi|bom dia|boa tarde|boa noite),\s+)([a-zà-ÿ]{3,})\b/i, (m, a, n) => (/^(tudo|como|aqui|td|sua|seu|sr|sra|senhor|senhora|pessoal|gente|amigo|amiga|cliente)$/i.test(n) ? m : a + n[0].toUpperCase() + n.slice(1)));
     // Ponto final (ou interrogação) em mensagem com 4+ palavras que termina sem pontuação
