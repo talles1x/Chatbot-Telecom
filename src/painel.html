@@ -1300,7 +1300,9 @@
     /* Linhas de edição (atendentes, respostas, etiquetas): empilham no celular, mesmo com estilo na linha */
     .linha-edit, .linha-edit.etq-edit, .linha-form { display: flex !important; flex-wrap: wrap; gap: 8px; grid-template-columns: none !important; }
     .linha-edit > *, .linha-form > * { flex: 1 1 calc(50% - 4px); min-width: 0 !important; max-width: 100%; }
-    .linha-edit > input:first-child, .linha-edit > textarea, .linha-form > input:first-child { flex-basis: 100%; }
+    .linha-edit > input:first-child, .linha-edit > textarea { flex-basis: 100%; }
+    .linha-form { flex-direction: column; align-items: stretch; }
+    .linha-form > * { flex: 1 1 auto !important; width: 100%; }
     .linha-edit > .botao.icone { flex: 0 0 44px; }
     .linha-edit select { min-width: 0 !important; width: 100%; }
     /* Conversa: balões e conteúdo nunca mais largos que a tela */
@@ -1312,6 +1314,44 @@
     .tabela-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     /* Cabeçalho sólido no celular (o conteúdo não aparece por trás) */
     header.topo { background: var(--superficie) !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+
+  .ap-chave { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 650; color: var(--texto-2); cursor: pointer; }
+  .ap.ligado .ap-chave { color: #1FAF5A; }
+  .ap-grupo { border-top: 1px solid var(--borda); }
+  .ap-grupo-tit { display: flex; align-items: center; gap: 8px; padding: 12px 18px 6px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--texto-2); list-style: none; cursor: default; }
+  details > summary.ap-grupo-tit { cursor: pointer; }
+  details > summary.ap-grupo-tit::-webkit-details-marker { display: none; }
+  .ap-qtd { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center; background: #FFB020; color: #1a1200; font-size: 11px; letter-spacing: 0; }
+  .ap-qtd.neutra { background: var(--superficie-2, var(--hover)); color: var(--texto-2); }
+  .ap-ponto { width: 8px; height: 8px; border-radius: 50%; background: #FFB020; animation: agpulso 1.8s infinite; box-shadow: 0 0 0 0 rgba(255,176,32,.6); }
+  .ap-pedidos { background: color-mix(in srgb, #FFB020 7%, transparent); }
+  .ap-pedidos .ap-grupo-tit { color: #E39A00; }
+  .ap-dica { margin: 0; padding: 0 18px 6px; font-size: 12.5px; color: var(--texto-2); }
+  .ap-item { grid-template-columns: 38px minmax(0, 1fr) auto auto !important; border-bottom: 0 !important; border-top: 1px solid var(--borda); }
+  .ap-grupo .ap-item:first-of-type { border-top: 0; }
+  .ap-cod { font-family: var(--mono, ui-monospace, monospace); font-size: 14px; font-weight: 700; letter-spacing: .12em; padding: 6px 10px; border-radius: 9px; background: var(--superficie-2, var(--hover)); border: 1px solid var(--borda); color: var(--texto); }
+  .ap-pedidos .ap-cod { border-color: color-mix(in srgb, #FFB020 45%, transparent); }
+  .botao.verde { background: #25D366 !important; color: #06210f !important; border-color: transparent !important; }
+  .botao.perigo-txt { color: #FF453A !important; }
+  .botao.icone-peq { padding: 0 10px !important; min-width: 34px; justify-content: center; }
+  .botao.icone-peq .ic { margin: 0 !important; }
+  .ap-vazio { margin: 0; padding: 6px 18px 14px; font-size: 13px; color: var(--texto-2); }
+  .ap-como { border-top: 1px solid var(--borda); padding: 12px 18px 14px; font-size: 13px; color: var(--texto-2); }
+  .ap-como summary { cursor: pointer; font-weight: 650; color: var(--texto); }
+  .ap-como ol { margin: 10px 0 0; padding-left: 18px; line-height: 1.6; }
+  .ap-bolinha { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #FFB020; color: #1a1200; font-size: 11px; font-weight: 700; display: inline-grid; place-items: center; }
+  .ap-toast { align-items: center; }
+  .ap-toast code { font-family: var(--mono, ui-monospace, monospace); font-weight: 700; letter-spacing: .08em; }
+  .ap-toast .botao { margin-left: 8px; flex: none; }
+  @media (max-width: 700px) {
+    .ap-cab { flex-wrap: wrap; }
+    .ap-tit { flex-basis: calc(100% - 52px); }
+    .ap-chave { margin-left: 52px; }
+    .ap-item { grid-template-columns: 38px minmax(0, 1fr) auto !important; }
+    .ap-cod { grid-column: 3; grid-row: 1; }
+    .ap-acoes { grid-column: 1 / -1; }
+    .ap-grupo-tit, .ap-dica, .ap-vazio { padding-left: 14px; padding-right: 14px; }
   }
 </style>
 </head>
@@ -1548,11 +1588,31 @@
           <section class="ap" id="ap-bloco">
             <div class="ap-cab">
               <span class="ap-ico"><svg class="ic" data-i="celular"></svg></span>
-              <div class="ap-tit"><h3>Aparelhos liberados</h3><p>Só abre o painel (e o app) quem você liberar aqui. O computador do bot sempre entra.</p></div>
-              <label class="chave" title="Exigir liberação de cada aparelho"><input type="checkbox" id="ap-ativo"><i></i></label>
+              <div class="ap-tit"><h3>Aparelhos que podem abrir o painel</h3><p id="ap-resumo">Só abre o painel (e o app) quem você liberar. O computador do bot sempre entra.</p></div>
+              <label class="ap-chave"><span id="ap-chave-txt">Desligado</span><span class="chave"><input type="checkbox" id="ap-ativo"><i></i></span></label>
             </div>
-            <div id="ap-lista"></div>
-            <p class="ap-nota">Cada aparelho recebe um código ao abrir o painel pela primeira vez. Libere pelo código que aparece na tela dele. No iPhone, o app instalado na tela de início conta como um aparelho separado do Safari.</p>
+            <div class="ap-grupo ap-pedidos" id="ap-pedidos" hidden>
+              <div class="ap-grupo-tit"><span class="ap-ponto"></span>Pedindo acesso agora <span class="ap-qtd" id="ap-qtd-ped"></span></div>
+              <p class="ap-dica">Confira se o código é o mesmo que aparece na tela do aparelho antes de liberar.</p>
+              <div id="ap-lista-ped"></div>
+            </div>
+            <div class="ap-grupo">
+              <div class="ap-grupo-tit">Liberados <span class="ap-qtd neutra" id="ap-qtd-lib"></span></div>
+              <div id="ap-lista-lib"></div>
+            </div>
+            <details class="ap-grupo ap-bloqs" id="ap-bloqs" hidden>
+              <summary class="ap-grupo-tit">Bloqueados <span class="ap-qtd neutra" id="ap-qtd-bloq"></span></summary>
+              <div id="ap-lista-bloq"></div>
+            </details>
+            <details class="ap-como">
+              <summary>Como funciona</summary>
+              <ol>
+                <li>Ligue a chave acima. O aparelho que você está usando já fica liberado.</li>
+                <li>Quando um celular ou computador novo abrir o painel, ele mostra uma tela “Aguardando liberação” com um <b>código</b>, e o pedido aparece aqui em amarelo (e um aviso no painel).</li>
+                <li>Confira o código e toque em <b>Liberar</b>. O aparelho entra sozinho em até 10 segundos e pede o login.</li>
+                <li>Perdeu o celular ou alguém saiu da equipe? Toque em <b>Bloquear</b>. No iPhone, o app da tela de início é um aparelho separado do Safari.</li>
+              </ol>
+            </details>
           </section>
           <div class="bloco">
             <div class="cab"><h3>IPs liberados</h3><span class="msg acao">só estes aparelhos de fora da rede do escritório conseguem abrir o painel · ainda precisam de usuário e senha</span></div>
@@ -3616,6 +3676,8 @@ function desenharCaixa() {
 // ================= Configurações =================
 function abrirSecao(sec) {
   $$('#tabs button').forEach((x) => x.classList.toggle('ativo', x.dataset.sec === sec));
+  // No celular as abas rolam para o lado: deixa a escolhida à vista
+  const atual = $(`#tabs button[data-sec="${sec}"]`); if (atual && atual.scrollIntoView) atual.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   $$('.secao').forEach((s) => s.classList.toggle('ativa', s.id === `sec-${sec}`));
   if (sec === 'corretor') carregarCorretor();
   if (sec === 'rotinas') carregarRotinas();
@@ -4312,28 +4374,60 @@ if ($('#lem-salvar')) {
 // ----- Aparelhos liberados (Configurações › Acesso remoto) -----
 async function carregarAparelhos() {
   const d = await api('/api/aparelhos').catch(() => null);
-  if (!d || !$('#ap-lista')) return;
+  if (!d || !$('#ap-lista-lib')) return;
   desenharAparelhos(d);
 }
 function desenharAparelhos(d) {
   $('#ap-ativo').checked = d.ativo;
   $('#ap-bloco').classList.toggle('ligado', d.ativo);
+  $('#ap-chave-txt').textContent = d.ativo ? 'Ligado' : 'Desligado';
   const quando = (t) => { if (!t) return '—'; const m = Math.round((Date.now() - t) / 60000); return m < 2 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); };
   const ico = (n) => (/iPhone|Android|iPad/.test(n) ? 'celular' : 'monitor');
-  const st = { liberado: ['Liberado', 'ok'], pendente: ['Aguardando', 'pend'], bloqueado: ['Bloqueado', 'bloq'] };
-  $('#ap-lista').innerHTML = d.lista.length ? d.lista.map((a) => `<div class="ap-item ${a.status}">
+  const ped = d.lista.filter((a) => a.status === 'pendente'), lib = d.lista.filter((a) => a.status === 'liberado'), bloq = d.lista.filter((a) => a.status === 'bloqueado');
+  $('#ap-resumo').textContent = d.ativo ? `${lib.length} liberado(s)${ped.length ? ` · ${ped.length} pedindo acesso` : ''}${bloq.length ? ` · ${bloq.length} bloqueado(s)` : ''}. O computador do bot sempre entra.` : 'Desligado: qualquer aparelho da rede com usuário e senha entra. Ligue para só entrar quem você liberar.';
+  const item = (a, acoes) => `<div class="ap-item ${a.status}">
       <span class="ap-av">${ic(ico(a.nome))}</span>
-      <div class="ap-info"><b>${esc(a.nome)}${a.id === d.atual ? ' <span class="ap-voce">este aparelho</span>' : ''}</b><span>Código <code>${esc(a.codigo)}</code>${a.usuario ? ` · ${esc(a.usuario)}` : ''} · ${quando(a.ultimoEm)}</span></div>
-      <span class="ap-st ${st[a.status][1]}">${st[a.status][0]}</span>
-      <div class="ap-acoes">${a.status !== 'liberado' ? `<button class="botao peq primario" data-ap="liberar" data-id="${a.id}">Liberar</button>` : ''}${a.status !== 'bloqueado' && a.id !== d.atual ? `<button class="botao peq fantasma" data-ap="bloquear" data-id="${a.id}">Bloquear</button>` : ''}<button class="botao peq fantasma" data-ap="renomear" data-id="${a.id}" title="Dar um nome">${ic('editar')}</button>${a.id !== d.atual ? `<button class="botao peq fantasma" data-ap="remover" data-id="${a.id}" title="Remover da lista">${ic('lixo')}</button>` : ''}</div>
-    </div>`).join('') : '<p class="msg" style="margin:14px 18px">Nenhum aparelho abriu o painel pela rede ainda.</p>';
-  $$('#ap-lista [data-ap]').forEach((b) => b.addEventListener('click', async () => {
-    const acao = b.dataset.ap; let nome;
-    if (acao === 'renomear') { nome = prompt('Nome do aparelho (ex.: iPhone do Ewerton):'); if (!nome) return; }
-    if (acao === 'bloquear' && !(await confirmar('Bloquear este aparelho?', 'Ele não vai mais conseguir abrir o painel nem o app.', { botao: 'Bloquear' }))) return;
-    try { desenharAparelhos(await api('/api/aparelhos', { acao, id: b.dataset.id, nome })); toast(acao === 'liberar' ? 'Aparelho liberado.' : acao === 'bloquear' ? 'Aparelho bloqueado.' : 'Pronto.', 'ok'); } catch (e) { toast(e.message, 'erro'); }
+      <div class="ap-info"><b>${esc(a.nome)}${a.id === d.atual ? ' <span class="ap-voce">este aparelho</span>' : ''}</b><span>${a.usuario ? `${esc(a.usuario)} · ` : ''}${a.status === 'pendente' ? `pediu ${quando(a.primeiroEm)}` : `último acesso ${quando(a.ultimoEm)}`}</span></div>
+      <code class="ap-cod" title="Código que aparece na tela do aparelho">${esc(a.codigo)}</code>
+      <div class="ap-acoes">${acoes}</div>
+    </div>`;
+  const b = (acao, id, txt, cls = 'fantasma', t = '') => `<button class="botao peq ${cls}" data-ap="${acao}" data-id="${id}"${t ? ` title="${t}"` : ''}>${txt}</button>`;
+  $('#ap-pedidos').hidden = !ped.length;
+  $('#ap-qtd-ped').textContent = ped.length;
+  $('#ap-lista-ped').innerHTML = ped.map((a) => item(a, b('bloquear', a.id, 'Recusar') + b('liberar', a.id, `${ic('check')}Liberar`, 'primario verde'))).join('');
+  $('#ap-qtd-lib').textContent = lib.length;
+  $('#ap-lista-lib').innerHTML = lib.length ? lib.map((a) => item(a, b('renomear', a.id, ic('editar'), 'fantasma icone-peq', 'Dar um nome (ex.: iPhone do Neto)') + (a.id !== d.atual ? b('bloquear', a.id, 'Bloquear', 'fantasma perigo-txt') : ''))).join('') : '<p class="ap-vazio">Nenhum aparelho liberado ainda.</p>';
+  $('#ap-bloqs').hidden = !bloq.length;
+  $('#ap-qtd-bloq').textContent = bloq.length;
+  $('#ap-lista-bloq').innerHTML = bloq.map((a) => item(a, b('remover', a.id, ic('lixo'), 'fantasma icone-peq', 'Tirar da lista') + b('liberar', a.id, 'Liberar de novo'))).join('');
+  $$('#ap-bloco [data-ap]').forEach((bt) => bt.addEventListener('click', async () => {
+    const acao = bt.dataset.ap; const a = d.lista.find((x) => x.id === bt.dataset.id) || {}; let nome;
+    if (acao === 'renomear') { nome = prompt('Nome do aparelho (ex.: iPhone do Ewerton):', a.nome || ''); if (!nome) return; }
+    if (acao === 'liberar' && a.status === 'pendente' && !(await confirmar(`Liberar ${a.nome}?`, `Confira se o código na tela do aparelho é ${a.codigo}. Depois de liberado, ele ainda precisa entrar com usuário e senha.`, { botao: 'Liberar' }))) return;
+    if (acao === 'bloquear' && !(await confirmar(a.status === 'pendente' ? 'Recusar este aparelho?' : `Bloquear ${a.nome}?`, 'Ele não vai conseguir abrir o painel nem o app. Dá para liberar de novo depois.', { botao: a.status === 'pendente' ? 'Recusar' : 'Bloquear' }))) return;
+    try { desenharAparelhos(await api('/api/aparelhos', { acao, id: bt.dataset.id, nome })); toast({ liberar: 'Aparelho liberado.', bloquear: a.status === 'pendente' ? 'Pedido recusado.' : 'Aparelho bloqueado.', remover: 'Tirado da lista.', renomear: 'Nome salvo.' }[acao], 'ok'); verPedidosAparelhos(); } catch (e) { toast(e.message, 'erro'); }
   }));
 }
+// Aviso de aparelho pedindo acesso (só para administradores): bolinha em Configurações e aviso com botão
+const pedidosVistos = new Set();
+async function verPedidosAparelhos() {
+  const d = await fetch('/api/aparelhos/pendentes', { headers: { 'x-painel': '1' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const nav = document.querySelector('[data-aba="config"]');
+  if (!d || !nav) return;
+  let bol = nav.querySelector('.ap-bolinha');
+  if (d.pendentes.length) { if (!bol) { bol = document.createElement('span'); bol.className = 'ap-bolinha'; nav.appendChild(bol); } bol.textContent = d.pendentes.length; } else if (bol) bol.remove();
+  for (const a of d.pendentes) {
+    if (pedidosVistos.has(a.id)) continue;
+    pedidosVistos.add(a.id);
+    const el = document.createElement('div');
+    el.className = 'toast alerta ap-toast';
+    el.innerHTML = `${ic('celular')}<div><b>Aparelho pedindo acesso</b><br>${esc(a.nome)} · código <code>${esc(a.codigo)}</code></div><button class="botao peq primario">Ver</button>`;
+    el.querySelector('button').onclick = () => { abrirAba('config'); abrirSecao('remoto'); el.remove(); };
+    $('#toasts').appendChild(el); som('aviso');
+    setTimeout(() => el.remove(), 15000);
+  }
+}
+verPedidosAparelhos(); setInterval(verPedidosAparelhos, 20000);
 if ($('#ap-ativo')) $('#ap-ativo').addEventListener('change', async (e) => {
   const ligar = e.target.checked;
   if (ligar && !(await confirmar('Exigir liberação de cada aparelho?', 'A partir de agora, celulares e computadores que ainda não foram liberados vão ver só uma tela de "aguardando liberação" com um código. Este aparelho já fica liberado.', { botao: 'Ligar' }))) { e.target.checked = false; return; }

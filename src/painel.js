@@ -685,7 +685,7 @@ self.addEventListener('fetch', (e) => {
       // Administrador: com papéis definidos (Configurações › Atendentes), vale o papel de quem entrou, de qualquer
       // computador. Sem nenhum administrador definido, continua como antes: só no computador do bot.
       const ehAdmin = eu && login.temAdmin() ? login.papel(eu) === 'admin' : noPc;
-      if (!ehAdmin && ['POST /api/senha', 'POST /api/config', 'GET /api/config', 'POST /api/reiniciar', 'GET /api/acesso-remoto', 'POST /api/acesso-remoto', 'GET /api/aparelhos', 'POST /api/aparelhos', 'GET /api/corretor', 'POST /api/corretor', 'POST /api/whatsapp', 'POST /api/papel',
+      if (!ehAdmin && ['POST /api/senha', 'POST /api/config', 'GET /api/config', 'POST /api/reiniciar', 'GET /api/acesso-remoto', 'POST /api/acesso-remoto', 'GET /api/aparelhos', 'POST /api/aparelhos', 'GET /api/aparelhos/pendentes', 'GET /api/corretor', 'POST /api/corretor', 'POST /api/whatsapp', 'POST /api/papel',
         // Relatórios e fechamento de caixa: só administradores
         'GET /api/relatorio', 'POST /api/analise-ia', 'GET /api/caixas', 'GET /api/caixa/pagamentos'].includes(rota)) {
         return responder(res, 403, { erro: login.temAdmin() ? 'só administradores podem fazer isso' : 'isso só pode ser feito no computador do bot' });
@@ -760,6 +760,7 @@ self.addEventListener('fetch', (e) => {
 
       if (rota === 'GET /') return responder(res, 200, htmlComMarca(), 'text/html; charset=utf-8');
       // ---------- Aparelhos liberados ----------
+      if (rota === 'GET /api/aparelhos/pendentes') return responder(res, 200, { ativo: aparelhos.ativo(), pendentes: aparelhos.ativo() ? aparelhos.lista().filter((a) => a.status === 'pendente').map(({ id, codigo, nome, primeiroEm, ip }) => ({ id, codigo, nome, primeiroEm, ip })) : [] });
       if (rota === 'GET /api/aparelhos') return responder(res, 200, { ativo: aparelhos.ativo(), lista: aparelhos.lista(), atual: aparelho ? aparelho.id : null, noPc });
       if (rota === 'POST /api/aparelhos') {
         const { acao, id, nome, ativo } = await corpo(req);
