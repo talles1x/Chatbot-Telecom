@@ -2,7 +2,13 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/app/icone.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0B1730">
 <title>Central de atendimento</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
@@ -1246,6 +1252,44 @@
     /* Ficha do cliente no celular: abre abaixo do cabeçalho da conversa (não fica escondida atrás dele) */
     .lado.mostrar { top: var(--topo-ficha, 142px); width: 100%; border-left: 0; }
   }
+
+  /* Aparelhos liberados */
+  .ap { background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--r-grande, 18px); margin-bottom: 20px; overflow: hidden; position: relative; }
+  .ap::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--borda-forte, var(--borda)); }
+  .ap.ligado::before { background: var(--assinatura, #25D366); }
+  .ap-cab { display: flex; gap: 14px; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--borda); }
+  .ap-ico, .ap-av { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--azul) 14%, transparent); color: var(--azul-texto, var(--azul)); }
+  .ap-ico .ic, .ap-av .ic { width: 18px; height: 18px; }
+  .ap-tit { flex: 1; min-width: 0; }
+  .ap-tit h3 { margin: 0; font-size: 15px; font-weight: 650; }
+  .ap-tit p { margin: 3px 0 0; font-size: 13px; color: var(--texto-2); }
+  .ap-item { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--borda); }
+  .ap-item.pendente { background: color-mix(in srgb, #FFB020 7%, transparent); }
+  .ap-item.pendente .ap-av { background: color-mix(in srgb, #FFB020 16%, transparent); color: #FFB020; }
+  .ap-item.bloqueado { opacity: .72; }
+  .ap-info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .ap-info b { font-size: 14px; font-weight: 650; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ap-info span { font-size: 12.5px; color: var(--texto-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ap-info code { font-family: var(--mono, ui-monospace, monospace); font-weight: 650; letter-spacing: .06em; color: var(--texto); }
+  .ap-voce { font-size: 11px; font-weight: 650; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--azul) 14%, transparent); color: var(--azul-texto, var(--azul)); }
+  .ap-st { font-size: 12px; font-weight: 650; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+  .ap-st.ok { color: #1FAF5A; background: color-mix(in srgb, #25D366 13%, transparent); }
+  .ap-st.pend { color: #E39A00; background: color-mix(in srgb, #FFB020 15%, transparent); }
+  .ap-st.bloq { color: #FF453A; background: color-mix(in srgb, #FF453A 12%, transparent); }
+  .ap-acoes { display: flex; gap: 6px; }
+  .ap-nota { margin: 0; padding: 12px 18px 16px; font-size: 12.5px; color: var(--texto-2); line-height: 1.5; }
+  /* App instalado (iPhone com notch / barra de gestos) */
+  @media (display-mode: standalone) {
+    header.topo { padding-top: env(safe-area-inset-top); }
+    .lateral, nav.lateral { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+    .caixa-envio, .compor { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  }
+  @media (max-width: 700px) {
+    .ap-cab { padding: 14px; }
+    .ap-item { grid-template-columns: 38px minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 14px; }
+    .ap-acoes { grid-column: 1 / -1; margin-top: 8px; }
+    .ap-acoes .botao { flex: 1; justify-content: center; }
+  }
 </style>
 </head>
 <body>
@@ -1478,6 +1522,15 @@
           </div>
         </div>
         <div class="secao" id="sec-remoto">
+          <section class="ap" id="ap-bloco">
+            <div class="ap-cab">
+              <span class="ap-ico"><svg class="ic" data-i="celular"></svg></span>
+              <div class="ap-tit"><h3>Aparelhos liberados</h3><p>Só abre o painel (e o app) quem você liberar aqui. O computador do bot sempre entra.</p></div>
+              <label class="chave" title="Exigir liberação de cada aparelho"><input type="checkbox" id="ap-ativo"><i></i></label>
+            </div>
+            <div id="ap-lista"></div>
+            <p class="ap-nota">Cada aparelho recebe um código ao abrir o painel pela primeira vez. Libere pelo código que aparece na tela dele. No iPhone, o app instalado na tela de início conta como um aparelho separado do Safari.</p>
+          </section>
           <div class="bloco">
             <div class="cab"><h3>IPs liberados</h3><span class="msg acao">só estes aparelhos de fora da rede do escritório conseguem abrir o painel · ainda precisam de usuário e senha</span></div>
             <div class="corpo">
@@ -1646,6 +1699,8 @@ const ICONES = {
   copiar: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
   encaminhar: '<path d="m15 5 6 6-6 6"/><path d="M21 11H10a6 6 0 0 0-6 6v2"/>',
   editar: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  lixo: '<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
   lixeira: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
   robo: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 17h6"/>',
   som: '<path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
@@ -3612,6 +3667,7 @@ $('#corretor-teste').addEventListener('input', (e) => {
   }, 250);
 });
 async function carregarAcessoRemoto() {
+  carregarAparelhos();
   let d;
   try { d = await api('/api/acesso-remoto'); } catch (e) {
     $('#ip-lista').innerHTML = ''; $('#ip-recusados').innerHTML = '<p class="msg" style="margin:0">—</p>';
@@ -4229,6 +4285,39 @@ if ($('#lem-salvar')) {
   });
 }
 
+
+// ----- Aparelhos liberados (Configurações › Acesso remoto) -----
+async function carregarAparelhos() {
+  const d = await api('/api/aparelhos').catch(() => null);
+  if (!d || !$('#ap-lista')) return;
+  desenharAparelhos(d);
+}
+function desenharAparelhos(d) {
+  $('#ap-ativo').checked = d.ativo;
+  $('#ap-bloco').classList.toggle('ligado', d.ativo);
+  const quando = (t) => { if (!t) return '—'; const m = Math.round((Date.now() - t) / 60000); return m < 2 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); };
+  const ico = (n) => (/iPhone|Android|iPad/.test(n) ? 'celular' : 'monitor');
+  const st = { liberado: ['Liberado', 'ok'], pendente: ['Aguardando', 'pend'], bloqueado: ['Bloqueado', 'bloq'] };
+  $('#ap-lista').innerHTML = d.lista.length ? d.lista.map((a) => `<div class="ap-item ${a.status}">
+      <span class="ap-av">${ic(ico(a.nome))}</span>
+      <div class="ap-info"><b>${esc(a.nome)}${a.id === d.atual ? ' <span class="ap-voce">este aparelho</span>' : ''}</b><span>Código <code>${esc(a.codigo)}</code>${a.usuario ? ` · ${esc(a.usuario)}` : ''} · ${quando(a.ultimoEm)}</span></div>
+      <span class="ap-st ${st[a.status][1]}">${st[a.status][0]}</span>
+      <div class="ap-acoes">${a.status !== 'liberado' ? `<button class="botao peq primario" data-ap="liberar" data-id="${a.id}">Liberar</button>` : ''}${a.status !== 'bloqueado' && a.id !== d.atual ? `<button class="botao peq fantasma" data-ap="bloquear" data-id="${a.id}">Bloquear</button>` : ''}<button class="botao peq fantasma" data-ap="renomear" data-id="${a.id}" title="Dar um nome">${ic('editar')}</button>${a.id !== d.atual ? `<button class="botao peq fantasma" data-ap="remover" data-id="${a.id}" title="Remover da lista">${ic('lixo')}</button>` : ''}</div>
+    </div>`).join('') : '<p class="msg" style="margin:14px 18px">Nenhum aparelho abriu o painel pela rede ainda.</p>';
+  $$('#ap-lista [data-ap]').forEach((b) => b.addEventListener('click', async () => {
+    const acao = b.dataset.ap; let nome;
+    if (acao === 'renomear') { nome = prompt('Nome do aparelho (ex.: iPhone do Ewerton):'); if (!nome) return; }
+    if (acao === 'bloquear' && !(await confirmar('Bloquear este aparelho?', 'Ele não vai mais conseguir abrir o painel nem o app.', { botao: 'Bloquear' }))) return;
+    try { desenharAparelhos(await api('/api/aparelhos', { acao, id: b.dataset.id, nome })); toast(acao === 'liberar' ? 'Aparelho liberado.' : acao === 'bloquear' ? 'Aparelho bloqueado.' : 'Pronto.', 'ok'); } catch (e) { toast(e.message, 'erro'); }
+  }));
+}
+if ($('#ap-ativo')) $('#ap-ativo').addEventListener('change', async (e) => {
+  const ligar = e.target.checked;
+  if (ligar && !(await confirmar('Exigir liberação de cada aparelho?', 'A partir de agora, celulares e computadores que ainda não foram liberados vão ver só uma tela de "aguardando liberação" com um código. Este aparelho já fica liberado.', { botao: 'Ligar' }))) { e.target.checked = false; return; }
+  try { desenharAparelhos(await api('/api/aparelhos', { acao: 'ativar', ativo: ligar })); toast(ligar ? 'Liberação de aparelhos ligada.' : 'Liberação de aparelhos desligada.', 'ok'); } catch (er) { e.target.checked = !ligar; toast(er.message, 'erro'); }
+});
+// App (PWA): instala o service worker (não guarda dados; só deixa o app instalável)
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 </script>
 </body>
 </html>

@@ -507,6 +507,16 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
   // Consultas a dados de clientes (SGP e busca no histórico): até 40 por minuto por atendente (impede "varrer" a base)
   const limitadorConsultas = seg.criarLimitador({ porMinuto: 40, bloqueioMin: 5, log: registrar });
   const login = criarLogin({ senhaForte: () => rede.ativo });
+  const aparelhos = require('./aparelhos').criarAparelhos(registrar);
+  // App (PWA): ícone, manifesto e service worker. O ícone usa midia/app-icone.png (se existir) ou o logo da empresa
+  const arqIcone = () => { const a = path.join(__dirname, '..', 'midia', 'app-icone.png'); if (fs.existsSync(a)) return a; const l = cfg.marca && cfg.marca.logo ? path.resolve(__dirname, '..', cfg.marca.logo) : ''; return l && fs.existsSync(l) ? l : ''; };
+  const SW = `// Service worker do app do painel: NÃO guarda dados de clientes. Só deixa o app instalável e mostra um aviso sem conexão.
+self.addEventListener('install', (e) => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', (e) => {
+  if (e.request.mode !== 'navigate') return;
+  e.respondWith(fetch(e.request).catch(() => new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:-apple-system,system-ui;background:#0B1730;color:#E8EEF9;display:grid;place-items:center;height:100vh;margin:0;text-align:center"><div><h2 style="margin:0 0 8px">Sem conexão com o painel</h2><p style="opacity:.7;margin:0">Confira se está na rede da empresa e tente de novo.</p></div>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
+});`;
   const limitador = seg.criarLimitador({ porMinuto: rede.limite || 600, log: registrar });
   const COOKIE = 'painel_sessao';
   const tokenDe = (req) => (String(req.headers.cookie || '').split(';').map((c) => c.trim().split('=')).find(([k]) => k === COOKIE) || [])[1] || '';
@@ -610,6 +620,29 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
       // Login: com alguma senha cadastrada, só entra quem fez login (o nome do atendente vem da sessão)
       const eu = login.quem(tokenDe(req), ip);
       const cookie = (valor, maxAge) => `${COOKIE}=${valor}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${emHttps ? '; Secure' : ''}`;
+      // App (PWA): arquivos públicos, sem dado nenhum de cliente
+      if (rota === 'GET /manifest.webmanifest') {
+        const nome = String(cfg.empresa || 'Central de atendimento').replace(/[<>&"]/g, '');
+        return responder(res, 200, JSON.stringify({ name: `${nome} · Atendimento`, short_name: nome, start_url: '/', scope: '/', display: 'standalone', background_color: '#0B1730', theme_color: '#0B1730', icons: [{ src: '/app/icone.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/app/icone.png', sizes: '192x192', type: 'image/png', purpose: 'any' }] }), 'application/manifest+json');
+      }
+      if (rota === 'GET /sw.js') { res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' }); return res.end(SW); }
+      if (rota === 'GET /app/icone.png') {
+        const arq = arqIcone();
+        if (!arq) { res.writeHead(404); return res.end(); }
+        res.writeHead(200, { 'Content-Type': /\.png$/i.test(arq) ? 'image/png' : /\.svg$/i.test(arq) ? 'image/svg+xml' : 'image/jpeg', 'Cache-Control': 'max-age=86400' });
+        return res.end(fs.readFileSync(arq));
+      }
+      // Liberação de aparelhos: pela rede, só entra aparelho liberado (o computador do bot sempre entra)
+      const aparelho = local ? null : aparelhos.conferir(req, { ip, eu, https: emHttps });
+      if (aparelho && aparelho.setCookie) res.setHeader('Set-Cookie', aparelho.setCookie);
+      const rotaLivre = ['GET /instalar-certificado.bat', 'GET /certificado-painel.cer', 'GET /api/logo'].includes(rota);
+      if (aparelho && !aparelho.ok && !rotaLivre) {
+        if (rota === 'GET /') {
+          const bloqueado = aparelho.aparelho.status === 'bloqueado';
+          return responder(res, 403, `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0B1730"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/app/icone.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">${bloqueado ? '' : '<meta http-equiv="refresh" content="10">'}<title>Aparelho ${bloqueado ? 'bloqueado' : 'aguardando liberação'}</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(1200px 600px at 20% -10%,#1E3A8A55,transparent),#0B1730;color:#E8EEF9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;padding:24px;box-sizing:border-box"><main style="max-width:420px;width:100%;background:#ffffff0d;border:1px solid #ffffff1f;border-radius:22px;padding:28px 24px;text-align:center;backdrop-filter:blur(20px)"><div style="width:52px;height:52px;border-radius:15px;margin:0 auto 14px;display:grid;place-items:center;background:${bloqueado ? '#FF453A22' : '#FFB02022'};color:${bloqueado ? '#FF453A' : '#FFB020'};">${bloqueado ? '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>' : '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12M6 22h12M7 2v4a5 5 0 0 0 10 0V2M7 22v-4a5 5 0 0 1 10 0v4"/></svg>'}</div><h1 style="margin:0 0 6px;font-size:21px;letter-spacing:-.01em">${bloqueado ? 'Aparelho bloqueado' : 'Aguardando liberação'}</h1><p style="margin:0 0 20px;color:#AFC0DA;font-size:14.5px;line-height:1.5">${bloqueado ? 'Este aparelho não tem permissão para abrir o painel.' : 'Este aparelho ainda não foi liberado. Passe o código abaixo para o responsável liberar em Configurações › Acesso remoto.'}</p><div style="font:700 30px/1 ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.18em;padding:16px;border-radius:14px;background:#ffffff10;border:1px solid #ffffff1f">${aparelho.codigo}</div><p style="margin:16px 0 0;color:#8496B5;font-size:12.5px">${String(aparelho.aparelho.nome).replace(/[<>&"]/g, '')}${bloqueado ? '' : ' · esta tela atualiza sozinha'}</p></main></body></html>`, 'text/html; charset=utf-8');
+        }
+        return responder(res, 403, { erro: aparelho.aparelho.status === 'bloqueado' ? 'aparelho bloqueado' : 'aparelho aguardando liberação', aparelho: true });
+      }
       if (rota === 'POST /api/login') {
         const { nome, senha } = await corpo(req);
         const r = login.entrar(nome, senha, ip);
@@ -620,7 +653,7 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
           return responder(res, 401, { erro: r.erro });
         }
         registrar(`[painel] ${r.nome} entrou no painel (${local ? 'neste computador' : `IP ${ip}`})`);
-        res.setHeader('Set-Cookie', cookie(r.token, Math.round(r.duracao / 1000)));
+        res.setHeader('Set-Cookie', [cookie(r.token, Math.round(r.duracao / 1000)), ...(aparelho && aparelho.setCookie ? [aparelho.setCookie] : [])]);
         return responder(res, 200, { ok: true, nome: r.nome });
       }
       if (rota === 'POST /api/sair') {
@@ -652,7 +685,7 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
       // Administrador: com papéis definidos (Configurações › Atendentes), vale o papel de quem entrou, de qualquer
       // computador. Sem nenhum administrador definido, continua como antes: só no computador do bot.
       const ehAdmin = eu && login.temAdmin() ? login.papel(eu) === 'admin' : noPc;
-      if (!ehAdmin && ['POST /api/senha', 'POST /api/config', 'GET /api/config', 'POST /api/reiniciar', 'GET /api/acesso-remoto', 'POST /api/acesso-remoto', 'GET /api/corretor', 'POST /api/corretor', 'POST /api/whatsapp', 'POST /api/papel',
+      if (!ehAdmin && ['POST /api/senha', 'POST /api/config', 'GET /api/config', 'POST /api/reiniciar', 'GET /api/acesso-remoto', 'POST /api/acesso-remoto', 'GET /api/aparelhos', 'POST /api/aparelhos', 'GET /api/corretor', 'POST /api/corretor', 'POST /api/whatsapp', 'POST /api/papel',
         // Relatórios e fechamento de caixa: só administradores
         'GET /api/relatorio', 'POST /api/analise-ia', 'GET /api/caixas', 'GET /api/caixa/pagamentos'].includes(rota)) {
         return responder(res, 403, { erro: login.temAdmin() ? 'só administradores podem fazer isso' : 'isso só pode ser feito no computador do bot' });
@@ -726,6 +759,21 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
       const corpoDe = async (r) => { const b = await corpo(r); if (eu && b && typeof b === 'object' && !Array.isArray(b)) b.atendente = eu; return b; };
 
       if (rota === 'GET /') return responder(res, 200, htmlComMarca(), 'text/html; charset=utf-8');
+      // ---------- Aparelhos liberados ----------
+      if (rota === 'GET /api/aparelhos') return responder(res, 200, { ativo: aparelhos.ativo(), lista: aparelhos.lista(), atual: aparelho ? aparelho.id : null, noPc });
+      if (rota === 'POST /api/aparelhos') {
+        const { acao, id, nome, ativo } = await corpo(req);
+        try {
+          if (acao === 'ativar') {
+            if (ativo && !noPc && !aparelho) return responder(res, 400, { erro: 'não consegui identificar este aparelho' });
+            aparelhos.definirAtivo(ativo, aparelho ? aparelho.id : null, eu);
+          } else {
+            if (aparelho && id === aparelho.id && ['bloquear', 'remover'].includes(acao)) return responder(res, 400, { erro: 'não dá para bloquear o aparelho que você está usando agora' });
+            aparelhos.mudar(id, acao, { nome, quem: eu });
+          }
+          return responder(res, 200, { ativo: aparelhos.ativo(), lista: aparelhos.lista(), atual: aparelho ? aparelho.id : null, noPc });
+        } catch (e) { return responder(res, 400, { erro: e.message }); }
+      }
       if (rota === 'GET /api/logo') {
         const arq = cfg.marca && cfg.marca.logo ? path.resolve(__dirname, '..', cfg.marca.logo) : '';
         if (!arq || !fs.existsSync(arq)) { res.writeHead(404); return res.end(); }
