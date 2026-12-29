@@ -1098,6 +1098,28 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
           return responder(res, 200, { ok: true, pendente: p });
         } catch (e) { return responder(res, 400, { erro: e.message }); }
       }
+      // ---------- IA local (Ollama) ----------
+      if (rota === 'GET /api/ia') return responder(res, 200, await require('./ia').disponivel());
+      if (rota === 'POST /api/ia/descricao' || rota === 'POST /api/ia/sugerir') {
+        const ia = require('./ia');
+        const st = await ia.disponivel();
+        if (!st.ok) return responder(res, 400, { erro: `IA local indisponível: ${st.motivo}` });
+        const { id, atendente } = await corpo(req);
+        if (!id) return responder(res, 400, { erro: 'faltou a conversa' });
+        try {
+          const { msgs } = await mensagensDoWhatsApp(id);
+          const inicio = Date.now();
+          let texto;
+          if (rota.endsWith('descricao')) {
+            texto = await ia.descricaoOcorrencia(msgs, { empresa: cfg.empresa });
+          } else {
+            const t = atendimento.ticket(id);
+            texto = await ia.sugerirResposta(msgs, { atendente: String(atendente || '').trim().split(/\s+/)[0], empresa: cfg.empresa, contexto: t && t.motivo ? `motivo do atendimento: ${t.motivo}` : '' });
+          }
+          registrar(`[ia] ${rota.endsWith('descricao') ? 'descrição de ocorrência' : 'sugestão de resposta'} gerada em ${((Date.now() - inicio) / 1000).toFixed(1)}s${eu ? ` para ${eu}` : ''}`);
+          return responder(res, 200, { texto });
+        } catch (e) { return responder(res, 500, { erro: `a IA não conseguiu: ${e.message}` }); }
+      }
       if (rota === 'GET /api/quedas') return responder(res, 200, require('./queda').ativas());
       if (rota === 'GET /api/aviso-geral') { const q = require('./queda'); return responder(res, 200, { aviso: q.avisoGeral(), padrao: q.MSG_PADRAO, regioes: q.ativas() }); }
       if (rota === 'POST /api/aviso-geral/melhorar') {

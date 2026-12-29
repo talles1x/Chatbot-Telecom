@@ -1133,6 +1133,10 @@
   [data-tema="escuro"] .posvisita-aviso, :root.escuro .posvisita-aviso { background: rgba(255,204,0,.14); color: #FFD95A; border-color: rgba(255,204,0,.35); }
   .bloco-posvisita { outline: 2px solid #F2CF4A; }
   .bloco-posvisita tr { background: rgba(255,204,0,.10); }
+
+  .ia-linha { display: flex; gap: 8px; align-items: center; margin: 6px 0 4px; flex-wrap: wrap; }
+  #ia-sugerir { font-size: 16px; }
+  #ia-sugerir.pensando { animation: qpulso 1s infinite; }
 </style>
 </head>
 <body>
@@ -2492,6 +2496,7 @@ async function abrirConversa(id, manter, pronta) {
         <input type="file" id="arquivo" hidden>
         <button class="botao icone" id="microfone" title="Gravar áudio (mensagem de voz)">${ic('mic')}</button>
         <textarea class="campo" id="texto" rows="1" spellcheck="true" lang="pt-BR" autocapitalize="sentences" placeholder="${innerWidth < 600 ? 'Mensagem' : 'Escreva uma mensagem · / para respostas rápidas'}"></textarea>
+        <button class="botao icone" id="ia-sugerir" title="Sugerir resposta com IA (você confere antes de enviar)" hidden>✨</button>
         <button class="botao icone" id="relogio" title="Agendar esta mensagem">${ic('relogio')}</button>
         <button class="botao primario" id="enviar">${ic('enviar')}<span>Enviar</span></button>
       </div>
@@ -3019,7 +3024,7 @@ function colocarNaCaixa(texto) {
 }
 // Janela de abrir ocorrência: descrição, técnico responsável, auxiliar e data/hora do agendamento
 let tecnicosSgp = null;
-async function janelaOcorrencia(k) {
+async function janelaOcorrencia(k, c = conversaAtual || {}) {
   if (!tecnicosSgp) tecnicosSgp = await api('/api/tecnicos').catch(() => []);
   const agora = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   const opcoes = (vazio) => `<option value="">${vazio}</option>${tecnicosSgp.map((t) => `<option value="${esc(t.username)}">${esc(t.nome)}${t.nome !== t.username ? ` (${esc(t.username)})` : ''}</option>`).join('')}`;
@@ -3031,6 +3036,7 @@ async function janelaOcorrencia(k) {
       <p class="msg" style="margin:0 0 12px">Contrato <b>${esc(k.id)}</b> · ${esc(k.nome || 'cliente')}${k.endereco ? ` · ${esc(k.endereco)}` : ''}</p>
       <label>O que está acontecendo</label>
       <textarea class="campo" id="oc-texto" rows="3" placeholder="Ex.: cliente sem internet desde ontem, luz vermelha no aparelho"></textarea>
+      <div class="ia-linha" data-ia hidden><button class="botao peq" type="button" id="oc-ia">✨ Escrever com IA (lê a conversa)</button><span class="msg" id="oc-ia-info"></span></div>
       <div class="grade-oc">
         <div><label>Técnico responsável</label><select class="campo" id="oc-tec">${opcoes('Escolher depois no SGP')}</select></div>
         <div><label>Técnico auxiliar</label><select class="campo" id="oc-aux">${opcoes('Sem auxiliar')}</select></div>
@@ -3043,6 +3049,14 @@ async function janelaOcorrencia(k) {
     </div>`;
     document.body.appendChild(fundo);
     const fechar = (v) => { fundo.remove(); ok(v); };
+    // IA local: escreve a descrição a partir da conversa (o atendente confere antes de abrir)
+    iaPronta().then((ok) => { if (ok && $('[data-ia]', fundo)) $('[data-ia]', fundo).hidden = false; });
+    $('#oc-ia', fundo).addEventListener('click', async () => {
+      const b = $('#oc-ia', fundo); b.disabled = true; $('#oc-ia-info', fundo).textContent = 'lendo a conversa… (uns segundos)';
+      try { const r = await api('/api/ia/descricao', { id: c.id }); $('#oc-texto', fundo).value = r.texto; $('#oc-ia-info', fundo).textContent = 'confira e ajuste antes de abrir'; }
+      catch (e) { $('#oc-ia-info', fundo).textContent = e.message; }
+      b.disabled = false;
+    });
     $('#oc-tec', fundo).addEventListener('change', () => { const a = $('#oc-aux', fundo); if (a.value && a.value === $('#oc-tec', fundo).value) a.value = ''; });
     fundo.querySelector('[data-x]').addEventListener('click', () => fechar(null));
     fundo.addEventListener('click', (e) => { if (e.target === fundo) fechar(null); });
@@ -3096,7 +3110,7 @@ function ligarAcoesFicha(c, f) {
       if (!(await confirmar('Esse cliente já tem O.S. aberta', `O contrato ${k.id} já tem ocorrência aberta no SGP:\n\n${lista}\n\nSó abra outra se for um problema diferente.`, { botao: 'Abrir outra mesmo assim' }))) return;
       forcar = true;
     }
-    const dados = await janelaOcorrencia(k);
+    const dados = await janelaOcorrencia(k, c);
     if (!dados) return;
     try {
       let r = await api('/api/chamado', { id: c.id, contrato: k.id, ...dados, atendente: atendenteAtual, forcar });
@@ -4072,6 +4086,32 @@ if ($('#lem-salvar')) {
     try { await api('/api/rotinas/lembrete/rodar', {}); toast('Envio começou. Acompanhe em "Últimos enviados".', 'ok'); setTimeout(carregarRotinas, 4000); } catch (e) { toast(e.message, 'erro'); }
   });
 }
+
+// ----- IA local (Ollama) -----
+let iaStatus = null, iaVisto = 0;
+async function iaPronta() {
+  if (Date.now() - iaVisto < 60000 && iaStatus) return iaStatus.ok;
+  iaStatus = await api('/api/ia').catch(() => ({ ok: false })); iaVisto = Date.now();
+  return iaStatus.ok;
+}
+// Botão ✨ ao lado da caixa de mensagem: sugere uma resposta (não envia; o atendente edita e manda)
+new MutationObserver(() => {
+  const b = document.getElementById('ia-sugerir');
+  if (!b || b.dataset.ligado) return;
+  b.dataset.ligado = '1';
+  iaPronta().then((ok) => { b.hidden = !ok; });
+  b.addEventListener('click', async () => {
+    const id = conversaAtual && conversaAtual.id;
+    if (!id) return;
+    const t = $('#texto');
+    b.disabled = true; b.classList.add('pensando'); toast('Pensando numa resposta…', 'ok');
+    try {
+      const r = await api('/api/ia/sugerir', { id, atendente: atendenteAtual });
+      if (conversaAtual && conversaAtual.id === id) { t.value = r.texto; t.dispatchEvent(new Event('input')); t.focus(); }
+    } catch (e) { toast(e.message, 'erro'); }
+    b.disabled = false; b.classList.remove('pensando');
+  });
+}).observe(document.body, { childList: true, subtree: true });
 </script>
 </body>
 </html>

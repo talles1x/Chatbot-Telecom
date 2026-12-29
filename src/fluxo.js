@@ -1883,7 +1883,23 @@ function criarFluxo({
     // Só cumprimentou ("bom dia", "boa noite!!"): responde e mostra o menu, sem contar como erro
     if (ent.ehCumprimento(t)) return menu(chatId, 'Olá! 😊 Me diz o que você precisa, é só responder com o número da opção 👇');
 
-    // Cliente escreveu outra coisa: tenta mais uma vez, depois passa para humano
+    // Cliente escreveu outra coisa: a IA local (se estiver ligada) tenta entender antes de dizer "não entendi"
+    if (t.split(' ').length >= 2 && t.length <= 400) {
+      const ia = require('./ia');
+      if ((await ia.disponivel()).ok) {
+        const v = await ia.classificar(t, [
+          { valor: '1', texto: 'financeiro: boleto, fatura, pagamento, PIX, segunda via, internet bloqueada por falta de pagamento, comprovante' },
+          { valor: '2', texto: 'suporte técnico: internet sem funcionar, lenta, caindo, sem sinal, Wi-Fi, senha do Wi-Fi, roteador, luz vermelha' },
+          { valor: '3', texto: 'quer contratar: virar cliente, planos, preço, instalação em endereço novo' },
+          { valor: '4', texto: 'quer falar com uma pessoa/atendente, reclamação, cancelamento, mudança de endereço ou outro assunto' },
+        ]).catch((e) => { log(`[ia] não respondeu: ${e.message}`); return null; });
+        if (v) {
+          registrar(`[ia] ${chatId}: entendeu "${resumo(t, 60)}" como opção ${v}`);
+          if (v === '4') return transferir(chatId, true, { motivo: 'IA: quer falar com atendente' });
+          return comecar(chatId, s, { 1: 'financeiro', 2: 'suporte', 3: 'contratar' }[v], t);
+        }
+      }
+    }
     s.tentativas++;
     if (s.tentativas >= 2) return transferir(chatId, true, { motivo: 'bot não entendeu a resposta' });
     return menu(chatId, 'Não entendi 😅 Responda com o *número* de uma das opções abaixo (ex.: *2* para problema na internet), ou *4* para falar com um atendente 👇');
