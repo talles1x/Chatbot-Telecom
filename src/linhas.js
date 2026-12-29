@@ -132,15 +132,27 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
   const clientDo = (chatId) => linhaDo(chatId).client;
   // O WhatsApp Web às vezes recarrega a página sozinho e apaga as funções que o bot coloca nela
   // ("Cannot read properties of undefined (reading 'getChat')"). Nesse caso coloca de novo e repete uma vez.
-  const SEM_FUNCOES = /WWebJS|reading '(getChat|sendMessage|getMessageModel|getChatModel)'|window\.Store/;
+  const SEM_FUNCOES = /WWebJS|reading '(getChat|sendMessage|getMessageModel|getChatModel|Chat|Msg|Contact|Cmd)'|window\.Store|WAWebCollections/;
   const reinjetando = new WeakMap();
+  // Espera os módulos do WhatsApp Web voltarem; se não voltarem, recarrega a página (o whatsapp-web.js reinstala sozinho)
+  async function reparar(client) {
+    const pronto = () => client.pupPage.waitForFunction("(() => { try { return !!(window.require && window.require('WAWebCollections') && window.require('WAWebCollections').Chat); } catch { return false; } })()", { timeout: 20000 });
+    try { await pronto(); }
+    catch {
+      registrar('[whatsapp] a página do WhatsApp Web travou carregando; recarregando…');
+      await client.pupPage.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+      await pronto().catch(() => {});
+    }
+    const temUtils = await client.pupPage.evaluate(() => typeof window.WWebJS !== 'undefined').catch(() => false);
+    if (!temUtils) await client.pupPage.evaluate(require('whatsapp-web.js/src/util/Injected/Utils').LoadUtils);
+  }
   async function comReparo(client, fn) {
     try { return await fn(); } catch (e) {
       if (!SEM_FUNCOES.test(String((e && e.message) || e))) throw e;
       if (!reinjetando.has(client)) {
         registrar('[whatsapp] o WhatsApp Web recarregou e perdeu as funções do bot; reinstalando…');
-        reinjetando.set(client, Promise.resolve()
-          .then(() => client.pupPage.evaluate(require('whatsapp-web.js/src/util/Injected/Utils').LoadUtils))
+        reinjetando.set(client, reparar(client)
+          .then(() => registrar('[whatsapp] funções do bot reinstaladas'))
           .catch((er) => registrar(`[whatsapp] não consegui reinstalar: ${er.message}`))
           .finally(() => setTimeout(() => reinjetando.delete(client), 5000)));
       }
@@ -338,7 +350,7 @@ function criarLinhas({ Client, LocalAuth, dataPath, puppeteer, estado, registrar
       return cacheChats.pedido;
     },
     async _getChats() {
-      const listas = await Promise.all(prontas().map((l) => l.client.getChats().then((cs) => cs.map((c) => ({ c, l: l.id }))).catch(() => [])));
+      const listas = await Promise.all(prontas().map((l) => comReparo(l.client, () => l.client.getChats()).then((cs) => cs.map((c) => ({ c, l: l.id }))).catch(() => [])));
       const porId = new Map();
       for (const { c, l } of listas.flat()) {
         const id = c.id._serialized;
