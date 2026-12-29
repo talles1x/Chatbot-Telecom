@@ -1127,6 +1127,12 @@
   .ag-modelos { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
   .ag-modelos button { border: 1px solid var(--borda); background: none; color: var(--texto); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
   .ag-modelos button:hover { border-color: var(--assinatura, #25D366); }
+
+  /* Pós-visita: amarelo = esperando confirmação */
+  .posvisita-aviso { background: #FFF4CC; color: #5C4500; border: 1px solid #F2CF4A; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+  [data-tema="escuro"] .posvisita-aviso, :root.escuro .posvisita-aviso { background: rgba(255,204,0,.14); color: #FFD95A; border-color: rgba(255,204,0,.35); }
+  .bloco-posvisita { outline: 2px solid #F2CF4A; }
+  .bloco-posvisita tr { background: rgba(255,204,0,.10); }
 </style>
 </head>
 <body>
@@ -1237,6 +1243,7 @@
       <div class="pagina"><div class="conteudo">
         <div class="titulo-pag"><div><h2>Atendimentos agora</h2><p>Quem espera um atendente e quem já está sendo atendido. Clique para abrir a conversa.</p></div></div>
         <div class="kpis" id="fila-kpis"></div>
+        <div class="bloco bloco-posvisita" id="bloco-posvisita" hidden><div class="cab"><h3>Pesquisa pós-visita · esperando confirmação</h3><span class="msg acao">a pesquisa só vai para o cliente quando você clicar em Enviar</span></div><div class="corpo sem-pad tabela-wrap" id="posvisita-lista"></div></div>
         <div class="bloco"><div class="cab"><h3>Aguardando atendente</h3><span class="msg acao">avisar com som depois de <select class="campo" id="espera-min" style="width:auto;height:30px;display:inline-block;padding:0 8px"><option value="3">3 min</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option></select></span></div><div class="corpo sem-pad tabela-wrap" id="fila-aguardando"></div></div>
         <div class="bloco"><div class="cab"><h3>Em atendimento</h3></div><div class="corpo sem-pad tabela-wrap" id="fila-atendimento"></div></div>
         <div class="bloco"><div class="cab"><h3>Mensagens agendadas</h3></div><div class="corpo sem-pad tabela-wrap" id="agendadas"></div></div>
@@ -1314,6 +1321,7 @@
           <button data-sec="atendentes">Atendentes</button>
           <button data-sec="remoto">Acesso remoto</button>
           <button data-sec="corretor">Correção de texto</button>
+          <button data-sec="rotinas">Lembretes e pós-visita</button>
           <button data-sec="textos">Textos do bot</button>
           <button data-sec="bot">Configurações do bot</button>
         </div>
@@ -1358,6 +1366,37 @@
           <div class="bloco">
             <div class="cab"><h3>Tentaram entrar e foram barrados</h3><span class="msg acao">desde que o bot ligou · quem tentar vê o próprio IP na tela e pode te passar</span></div>
             <div class="corpo" id="ip-recusados"></div>
+          </div>
+        </div>
+        <div class="secao" id="sec-rotinas">
+          <div class="bloco">
+            <div class="cab"><h3>Lembrete de vencimento</h3><span class="msg acao" id="lem-estado"></span></div>
+            <div class="corpo">
+              <p class="msg" style="margin:0 0 12px">O bot avisa o cliente alguns dias antes da fatura vencer, com o PIX e o código de barras. Só para clientes que já conversaram com o bot (CPF e contrato conhecidos), uma vez por fatura, dentro do horário, com 30 a 60 segundos entre um envio e outro (o WhatsApp bloqueia número que dispara rápido). Cliente em atendimento não recebe.</p>
+              <label class="corretor-pessoa" style="margin-bottom:12px"><input type="checkbox" id="lem-ativo"><span>Ligado (roda sozinho todo dia)</span></label>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+                <label class="msg">Dias antes do vencimento <input class="campo" id="lem-dias" type="number" min="0" max="10" style="width:70px;height:34px;display:inline-block"></label>
+                <label class="msg">A partir das <input class="campo" id="lem-hora" type="number" min="8" max="17" style="width:70px;height:34px;display:inline-block"> h</label>
+                <label class="msg">Máximo por dia <input class="campo" id="lem-limite" type="number" min="1" max="200" style="width:80px;height:34px;display:inline-block"></label>
+              </div>
+              <label class="rotulo">Mensagem (<b>{nome}</b>, <b>{vencimento}</b>, <b>{valor}</b>, <b>{empresa}</b>) · depois dela vão o PIX e o código de barras</label>
+              <textarea class="campo" id="lem-msg" rows="4"></textarea>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+                <button class="botao primario" id="lem-salvar">Salvar</button>
+                <button class="botao" id="lem-previa">Ver quem recebe hoje</button>
+                <button class="botao" id="lem-rodar">Enviar agora</button>
+              </div>
+              <div id="lem-lista" style="margin-top:14px"></div>
+              <h4 style="margin:18px 0 8px">Últimos enviados</h4>
+              <div id="lem-hist" class="msg"></div>
+            </div>
+          </div>
+          <div class="bloco">
+            <div class="cab"><h3>Pesquisa depois da visita técnica</h3></div>
+            <div class="corpo">
+              <p class="msg" style="margin:0 0 12px">Quando uma ocorrência de um cliente que falou com o bot ou com o painel é fechada no SGP, ela aparece <b style="color:#B88A00">em amarelo</b> em Atendimentos e na ficha do cliente. A pesquisa <b>só sai quando um atendente clica em Enviar</b>. O cliente responde se ficou resolvido; se não, volta para a fila. Se sim, dá uma nota de 1 a 5 para a visita.</p>
+              <label class="corretor-pessoa"><input type="checkbox" id="pv-ativo"><span>Acompanhar visitas e mostrar para confirmar</span></label>
+            </div>
           </div>
         </div>
         <div class="secao" id="sec-corretor">
@@ -2945,6 +2984,9 @@ async function desenharLado(c, doc, contrato) {
       ${(k.telefones || []).length ? `<div class="linha"><span>Telefones</span><span>${k.telefones.map((x) => esc(fone(x))).join('<br>')}</span></div>` : ''}
       <h4 style="margin-top:14px">${ic('boleto')}Faturas em aberto${f.faturas.length ? ` · ${f.faturas.length} · ${dinheiro(f.faturas.reduce((t, x) => t + (Number(String(x.valor ?? 0).replace(',', '.')) || 0), 0))}` : ''}</h4>
       <div class="lista-faturas">${f.faturas.length ? f.faturas.map((x, i) => { const venc = String(x.vencimento || '').slice(0, 10).replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, '$3-$2-$1'); const vencida = f.hoje && venc && venc < f.hoje; return `<div class="fatura${x.acordo ? ' acordo' : vencida ? ' vencida' : ''}" style="align-items:center;gap:8px" title="${x.acordo ? 'Parcela de acordo' : vencida ? 'Vencida' : 'A vencer'}"><span>${esc(dataBR(x.vencimento))}${x.acordo ? '<small class="tag-fat">acordo</small>' : vencida ? '<small class="tag-fat">vencida</small>' : ''}</span><span style="margin-left:auto">${x.link ? `<a href="${esc(x.link)}" target="_blank">${dinheiro(x.valor)}</a>` : dinheiro(x.valor)}</span>${x.link || x.pix || x.linha ? `<button class="botao peq primario" data-boleto="${i}" title="Envia o boleto${x.pix ? ', o PIX copia e cola' : ''}${x.linha ? ' e o código de barras' : ''}">Enviar</button>` : ''}${x.pix ? `<button class="botao peq" data-pix="${i}" title="Copiar o PIX copia e cola">PIX</button>` : ''}</div>`; }).join('') : '<p class="msg" style="margin:0">Nenhuma em aberto ✅</p>'}</div>
+      <h4 style="margin-top:14px">${ic('ferramenta')}Ocorrências abertas${f.ocorrencias && f.ocorrencias.length ? ` · ${f.ocorrencias.length}` : ''}</h4>
+      ${f.ocorrencias === null ? '<p class="msg" style="margin:0">Não consegui consultar no SGP agora.</p>' : f.ocorrencias && f.ocorrencias.length ? f.ocorrencias.slice(0, 4).map((o) => `<div class="linha"><span><b>${esc(o.numero)}</b>${o.data ? ` · ${esc(dataBR(o.data))}` : ''}</span><span class="sec" style="text-align:right">${esc(o.tipo || o.status || '')}</span></div>${o.conteudo ? `<div class="sec" style="font-size:12px;margin:-2px 0 6px">${esc(o.conteudo)}</div>` : ''}`).join('') : '<p class="msg" style="margin:0">Nenhuma aberta ✅</p>'}
+      ${(f.historico || []).length ? `<h4 style="margin-top:14px">${ic('relogio')}Atendimentos anteriores</h4>${f.historico.map((h) => `<div class="linha"><span>${new Date(h.encerradoEm).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })}${h.atendente ? ` · ${esc(h.atendente)}` : ''}</span><span class="sec" style="text-align:right">${esc((h.motivo || '').slice(0, 40))}${h.nota ? ` · ${h.nota}★` : ''}</span></div>`).join('')}` : ''}
       <div class="acoes-ficha">
         <button class="botao peq" id="acao-liberar">${ic('check')}Liberação de confiança</button>
         <button class="botao peq" id="acao-chamado">${ic('ferramenta')}Abrir ocorrência</button>
@@ -2952,6 +2994,15 @@ async function desenharLado(c, doc, contrato) {
       ${formBusca}`;
   }
   if (f.encontrado) ligarAcoesFicha(c, f);
+  // Pesquisa pós-visita esperando confirmação: caixa amarela no topo da ficha
+  if (f.posvisita) {
+    const p = f.posvisita;
+    const caixa = document.createElement('div');
+    caixa.className = 'posvisita-aviso';
+    caixa.innerHTML = `<b>Visita técnica concluída</b><div>Ocorrência ${esc(p.protocolo)}${p.tipo ? ` · ${esc(p.tipo)}` : ''} fechada no SGP em ${new Date(p.fechadaEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.</div><div style="margin-top:4px">Enviar a pesquisa "o problema foi resolvido?" para o cliente?</div><div style="display:flex;gap:6px;margin-top:8px"><button class="botao peq primario" data-pv="enviar">Enviar pesquisa</button><button class="botao peq" data-pv="descartar">Não enviar</button></div>`;
+    $('#lado-ficha').prepend(caixa);
+    $$('[data-pv]', caixa).forEach((b) => b.addEventListener('click', () => acaoPosVisita(p, b.dataset.pv, () => caixa.remove())));
+  }
   // Trocar de contrato (cliente com mais de um): recarrega a ficha no contrato escolhido
   $$('#lado-ficha [data-contrato]').forEach((b) => b.addEventListener('click', () => { if (!b.classList.contains('ativo')) desenharLado(c, f.doc || doc, b.dataset.contrato); }));
   $('#ficha-buscar').addEventListener('click', () => desenharLado(c, $('#ficha-doc').value));
@@ -3346,6 +3397,7 @@ function abrirSecao(sec) {
   $$('#tabs button').forEach((x) => x.classList.toggle('ativo', x.dataset.sec === sec));
   $$('.secao').forEach((s) => s.classList.toggle('ativa', s.id === `sec-${sec}`));
   if (sec === 'corretor') carregarCorretor();
+  if (sec === 'rotinas') carregarRotinas();
 }
 $$('#tabs button').forEach((b) => b.addEventListener('click', () => abrirSecao(b.dataset.sec)));
 const CORES = [['green', 'Verde'], ['blue', 'Azul'], ['purple', 'Roxo'], ['teal', 'Turquesa'], ['red', 'Vermelho'], ['orange', 'Laranja'], ['pink', 'Rosa'], ['gray', 'Cinza']];
@@ -3955,6 +4007,69 @@ async function ligarTeclado(t) {
     trocar(p.ini, p.fim, info.correcao, e.key);
     desfazer = { ini: p.ini, fimCerto: p.ini + info.correcao.length, errada: p.w, sep: e.key };
     bar.innerHTML = '';
+  });
+}
+
+// ----- Pós-visita técnica: pesquisas esperando confirmação -----
+async function acaoPosVisita(p, acao, depois) {
+  if (acao === 'enviar') {
+    if (!conferirAtendente()) return;
+    if (!(await confirmar('Enviar a pesquisa pós-visita?', `O cliente${p.nome ? ` ${p.nome}` : ''} vai receber: "Vimos que a visita do nosso técnico foi concluída (protocolo ${p.protocolo}). O seu problema foi resolvido?" com as opções Sim / Não.`, { botao: 'Enviar' }))) return;
+  }
+  try {
+    await api('/api/posvisita', { id: p.id, acao, atendente: atendenteAtual });
+    toast(acao === 'enviar' ? 'Pesquisa enviada ao cliente.' : 'Pesquisa descartada.', 'ok');
+    if (depois) depois();
+    carregarPosVisita();
+  } catch (e) { toast(e.message, 'erro'); }
+}
+async function carregarPosVisita() {
+  const d = await api('/api/posvisita').catch(() => null);
+  const bloco = $('#bloco-posvisita');
+  if (!d || !bloco) return;
+  bloco.hidden = !d.pendentes.length;
+  $('#posvisita-lista').innerHTML = d.pendentes.length ? `<table class="tabela cards-mobile"><thead><tr><th>Cliente</th><th>Ocorrência</th><th>Fechada em</th><th></th></tr></thead><tbody>${d.pendentes.map((p, i) => `<tr><td><b>${esc(p.nome || fone(p.chatId.split('@')[0]))}</b><div class="sec">contrato ${esc(p.contrato)}</div></td><td data-r="Ocorrência">${esc(p.protocolo)}${p.tipo ? `<div class="sec">${esc(p.tipo)}</div>` : ''}</td><td data-r="Fechada em">${new Date(p.fechadaEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td><td style="white-space:nowrap"><button class="botao peq primario" data-pvi="${i}" data-a="enviar">Enviar pesquisa</button> <button class="botao peq" data-pvi="${i}" data-a="descartar">Não enviar</button> <button class="botao peq" data-pvabrir="${esc(p.chatId)}">Abrir conversa</button></td></tr>`).join('')}</tbody></table>` : '';
+  $$('#posvisita-lista [data-pvi]').forEach((b) => b.addEventListener('click', () => acaoPosVisita(d.pendentes[Number(b.dataset.pvi)], b.dataset.a)));
+  $$('#posvisita-lista [data-pvabrir]').forEach((b) => b.addEventListener('click', () => { abrirAba('conversas'); abrirConversa(b.dataset.pvabrir); }));
+}
+carregarPosVisita(); setInterval(carregarPosVisita, 60000);
+
+// ----- Configurações › Lembretes e pós-visita -----
+async function carregarRotinas() {
+  const d = await api('/api/rotinas').catch((e) => { toast(e.message, 'erro'); return null; });
+  if (!d) return;
+  const l = d.lembrete;
+  $('#lem-ativo').checked = l.ativo; $('#lem-dias').value = l.dias; $('#lem-hora').value = l.hora; $('#lem-limite').value = l.limite;
+  $('#lem-msg').value = l.mensagem || l.padrao;
+  $('#lem-estado').textContent = l.rodando ? 'enviando agora…' : l.ativo ? `ligado${l.ultimoDia ? ` · última rodada ${dataBR(l.ultimoDia)}` : ''}` : 'desligado';
+  $('#pv-ativo').checked = d.posvisita.ativo;
+  $('#lem-hist').innerHTML = d.historico.length ? d.historico.slice(0, 30).map((h) => `<div>${new Date(h.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · contrato ${esc(h.contrato)}${h.nome ? ` (${esc(h.nome)})` : ''} · venc. ${esc(dataBR(h.vencimento))} · ${dinheiro(h.valor)}</div>`).join('') : 'Nenhum lembrete enviado ainda.';
+}
+async function salvarRotinas(extra = {}) {
+  try {
+    await api('/api/rotinas', { lembrete: { ativo: $('#lem-ativo').checked, dias: $('#lem-dias').value, hora: $('#lem-hora').value, limite: $('#lem-limite').value, mensagem: $('#lem-msg').value }, posvisita: { ativo: $('#pv-ativo').checked }, ...extra });
+    toast('Rotinas salvas.', 'ok'); carregarRotinas();
+  } catch (e) { toast(e.message, 'erro'); }
+}
+if ($('#lem-salvar')) {
+  $('#lem-salvar').addEventListener('click', () => salvarRotinas());
+  $('#pv-ativo').addEventListener('change', () => salvarRotinas());
+  $('#lem-ativo').addEventListener('change', async (e) => {
+    if (e.target.checked && !(await confirmar('Ligar o lembrete de vencimento?', 'Todo dia, a partir da hora marcada, o bot vai mandar o lembrete com PIX para os clientes com fatura vencendo. Recomendo clicar antes em "Ver quem recebe hoje".', { botao: 'Ligar' }))) { e.target.checked = false; return; }
+    salvarRotinas();
+  });
+  $('#lem-previa').addEventListener('click', async () => {
+    $('#lem-lista').innerHTML = '<p class="msg">Consultando as faturas no SGP… (pode levar alguns minutos)</p>';
+    try {
+      const r = await api('/api/rotinas/lembrete/previa', {});
+      const novos = r.lista.filter((x) => !x.jaEnviado);
+      $('#lem-lista').innerHTML = `<p class="msg" style="margin:0 0 6px"><b>${novos.length}</b> cliente(s) com fatura vencendo em ${esc(dataBR(r.alvo))} ainda sem lembrete${r.lista.length - novos.length ? ` · ${r.lista.length - novos.length} já receberam` : ''}.</p>` +
+        (r.lista.length ? `<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Contrato</th><th>Cliente</th><th>Valor</th><th>Situação</th></tr></thead><tbody>${r.lista.map((x) => `<tr><td>${esc(x.contrato)}</td><td>${esc(x.nome || '–')}</td><td>${dinheiro(x.valor)}</td><td>${x.jaEnviado ? '<span class="badge bot">já recebeu</span>' : x.ocupado ? '<span class="badge neutro">em atendimento (pula)</span>' : `<span class="badge atendimento">vai receber${x.temPix ? ' · PIX' : ''}</span>`}</td></tr>`).join('')}</tbody></table></div>` : '');
+    } catch (e) { $('#lem-lista').innerHTML = `<p class="msg">${esc(e.message)}</p>`; }
+  });
+  $('#lem-rodar').addEventListener('click', async () => {
+    if (!(await confirmar('Enviar os lembretes agora?', 'Vai para quem tem fatura vencendo na data configurada e ainda não recebeu, um de cada vez (30 a 60 s entre eles).', { botao: 'Enviar agora' }))) return;
+    try { await api('/api/rotinas/lembrete/rodar', {}); toast('Envio começou. Acompanhe em "Últimos enviados".', 'ok'); setTimeout(carregarRotinas, 4000); } catch (e) { toast(e.message, 'erro'); }
   });
 }
 </script>

@@ -488,6 +488,53 @@ function criarFluxo({
     const quem = String(nomeAtendente).trim().split(/\s+/)[0];
     await perguntar(chatId, `⭐ *Como foi o seu atendimento com ${quem}?*\nResponda com uma nota de *1 a 5*. Leva só um segundo e ajuda a gente a melhorar! 💙\n\n✍️ Se quiser, escreva junto o que achou. Ex.: *5 resolveu rápido* ou *3 demorou pra responder*`, OP.pesquisa);
   }
+  // ---------- Pesquisa pós-visita técnica ----------
+  const OP_POSVISITA = [
+    { valor: '1', texto: '✅ Sim, ficou resolvido', chave: /^(1|sim|s|resolv|funcionando|ta funcionando|esta funcionando|ok|tudo certo|ficou bom|otimo|beleza|show|perfeito)\b/ },
+    { valor: '2', texto: '❌ Não, o problema continua', chave: /^(2|nao|n)\b|continua|ainda nao|nao resolv|nao funciona|piorou|mesmo problema|caindo/ },
+  ];
+  async function iniciarPosVisita(chatId, { protocolo, texto }) {
+    const s = novaSessao(chatId);
+    s.etapa = 'posvisita';
+    s.posVisita = { protocolo };
+    s.posVisitaEm = Date.now();
+    salvarSessoes();
+    registrar(`[pós-visita] ${chatId}: pesquisa enviada (ocorrência ${protocolo})`);
+    await perguntar(chatId, texto, OP_POSVISITA);
+  }
+  async function etapaPosVisita(chatId, s, texto, { naoTexto, audioFalhou }) {
+    if (naoTexto || audioFalhou) return 'nao_era';
+    const t = u.normalizar(texto);
+    const protocolo = (s.posVisita || {}).protocolo || '';
+    if (s.etapa === 'posvisita') {
+      const nao = OP_POSVISITA[1].chave.test(t);
+      const sim = !nao && OP_POSVISITA[0].chave.test(t);
+      if (nao) {
+        sessoes.delete(chatId);
+        require('./rotinas').registrarResposta(chatId, { protocolo, resolveu: false, comentario: String(texto).slice(0, 300) });
+        registrar(`[pós-visita] ${chatId}: problema NÃO resolvido depois da visita (ocorrência ${protocolo})`);
+        await enviar(chatId, 'Poxa, sinto muito! 😔 Já vou passar para a nossa equipe ver o que aconteceu e resolver com você.');
+        await transferir(chatId, !u.dentroDoHorario(), { motivo: `problema continua depois da visita técnica (ocorrência ${protocolo})` });
+        return;
+      }
+      if (sim) {
+        s.etapa = 'posvisita_nota';
+        await enviar(chatId, 'Que bom! 🎉 De *1 a 5*, que nota você dá para a visita do nosso técnico? (pode escrever junto o que achou)');
+        return;
+      }
+      return 'nao_era';
+    }
+    if (s.etapa === 'posvisita_nota') {
+      const lido = notaDe(texto);
+      if (!lido) return 'nao_era';
+      sessoes.delete(chatId);
+      require('./rotinas').registrarResposta(chatId, { protocolo, resolveu: true, nota: lido.nota, comentario: lido.resto || '' });
+      registrar(`[pós-visita] ${chatId}: nota ${lido.nota} para a visita (ocorrência ${protocolo})`);
+      await enviar(chatId, lido.nota >= 4 ? 'Obrigado pela avaliação! 💙 Qualquer coisa, é só chamar.' : 'Obrigado por avaliar. 🙏 Vamos passar seu retorno para a equipe melhorar.');
+      return;
+    }
+    return 'nao_era';
+  }
   // Lê a nota e, se veio junto, o comentário ("5 muito rápido", "3, demorou pra responder", "⭐⭐⭐⭐ bom")
   function notaDe(texto) {
     const bruto = String(texto || '').trim();
@@ -598,6 +645,14 @@ function criarFluxo({
     if (!naoTexto && !audioFalhou && texto) {
       const aviso = queda.mensagemDoAviso(chatId, u.normalizar(texto));
       if (aviso) { log(`[aviso geral] ${chatId}: recebeu o aviso de problema geral`); await enviar(chatId, aviso); }
+    }
+
+    // Pesquisa depois da visita técnica (enviada pelo painel com confirmação do atendente): vale por 2 dias
+    if (s && String(s.etapa || '').startsWith('posvisita') && Date.now() - (s.posVisitaEm || 0) < 2 * 86400000) {
+      const r = await etapaPosVisita(chatId, s, texto, { naoTexto, audioFalhou });
+      if (r !== 'nao_era') return;
+      sessoes.delete(chatId);
+      s = null;
     }
 
     // Pesquisa de satisfação depois do atendimento: espera a nota por 1 hora
@@ -1990,6 +2045,7 @@ function criarFluxo({
       delete s.osOutroProblema;
       const abertas = await Promise.race([sgp.ocorrenciasAbertas(s.contrato.id), new Promise((r) => setTimeout(() => r([]), 8000))]).catch(() => []);
       if (abertas.length) {
+        require('./rotinas').acompanhar(chatId, s.contrato.id, abertas);
         s.osAbertas = abertas.slice(0, 3);
         s.etapa = 'os_aberta';
         registrar(`[suporte] ${chatId}: contrato ${s.contrato.id} já tem ${abertas.length} chamado(s) aberto(s) - não abriu outro`);
@@ -2396,7 +2452,7 @@ function criarFluxo({
     return /\b(caixa|fechamento|pre ?-?cadastro|cadastr\w*)\b/.test(u.normalizar(texto));
   }
 
-  return { receber, pausar, retomar, estaPausado, pesquisar, marcarChegada, querEquipe };
+  return { receber, pausar, retomar, estaPausado, pesquisar, marcarChegada, querEquipe, iniciarPosVisita };
 }
 
 // Ao carregar do arquivo, devolve as palavras-chave (regex não vai para o JSON) às opções

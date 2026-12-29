@@ -37,6 +37,7 @@ function criarEstado(nomeArquivo = 'estado.json') {
     cliente: (id) => dados.clientes[id],
     lembrar: (id, info) => { dados.clientes[id] = { ...dados.clientes[id], ...info, em: Date.now() }; salvar(); },
     esquecer: (id) => { delete dados.clientes[id]; salvar(); },
+    todosClientes: () => dados.clientes,
     // qualquer outro dado que precisa sobreviver a um reinício (conversas em andamento, enquetes...)
     ler: (chave, padrao) => (dados[chave] === undefined ? padrao : dados[chave]),
     gravar: (chave, valor) => { dados[chave] = valor; salvar(); },

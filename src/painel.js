@@ -148,6 +148,8 @@ function buscarFoto(client, chatId) {
 }
 
 function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, numeroDeChat, atendimento, sgp, estado, MessageMedia, enviarComoBot }) {
+  // Lembrete de vencimento e pesquisa pós-visita técnica
+  const rotinas = require('./rotinas').criarRotinas({ client, fluxo, sgp, estado, atendimento, registrar, enviarComoBot, empresa: cfg.empresa });
   const nomes = new Map(); // chatId -> nome do contato (para a busca e a fila)
   // Números da equipe (técnicos, caixas, atendentes, avisos): ficam no filtro "Equipe", fora dos clientes
   const numerosEquipe = new Set([
@@ -439,11 +441,13 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
     const escolhido = contratos.find((c) => String(c.id) === escolhaId) || contratos.find((c) => String(c.id) === String(lembrado.contrato)) || contratos[0];
     // Lembra o contrato escolhido nessa conversa (abre direto nele da próxima vez)
     if (escolhaId && String(escolhido.id) === escolhaId && estado.lembrar) estado.lembrar(id, { contrato: escolhido.id, doc: escolhido.doc || lembrado.doc || '' });
-    const [faturas, online, ip] = await Promise.all([
+    const [faturas, online, ip, ocorrencias] = await Promise.all([
       sgp.titulosAbertos(busca.length > 7 ? busca : (escolhido.doc || lembrado.doc || ''), escolhido.id).catch(() => []),
       sgp.verificarAcesso(escolhido.id).catch(() => null),
       escolhido.ip ? escolhido.ip : Promise.race([sgp.ipDoContrato(escolhido.id), new Promise((r) => setTimeout(() => r(''), 8000))]).catch((e) => { registrar(`[painel] não consegui buscar o IP do contrato ${escolhido.id} no SGP: ${e.message}`); return ''; }),
+      Promise.race([sgp.ocorrenciasAbertas(escolhido.id), new Promise((r) => setTimeout(() => r(null), 8000))]).catch(() => null),
     ]);
+    if (ocorrencias && ocorrencias.length) rotinas.acompanhar(id, escolhido.id, ocorrencias);
     if (ip) escolhido.ip = ip;
     else if (!ipAvisado.has(escolhido.id)) { ipAvisado.add(escolhido.id); registrar(`[painel] o SGP não devolveu IP para o contrato ${escolhido.id}`); }
     atendimento.lembrarNomeSgp(id, escolhido.nome);
@@ -456,6 +460,9 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
       faturas: faturas.slice(0, 100).map((f) => ({ vencimento: f.vencimento, valor: f.valor, link: f.link, pix: f.pix, linha: f.linha, acordo: Boolean(f.acordo) })),
       hoje: u.agoraLocal().hojeISO,
       online,
+      ocorrencias,
+      historico: atendimento.historico ? atendimento.historico(id) : [],
+      posvisita: rotinas.pendenteDe(id),
     };
   }
 
@@ -1053,6 +1060,7 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         const r = await sgp.criarChamado(contrato, conteudo, { contatoNome: atendimento.nomeSgp(id) || nomes.get(id) || '', contatoTelefone: numero, responsavel: resp, auxiliares: aux, agendamento: quando });
         registrar(`[painel] ocorrência no contrato ${contrato}${atendente ? ` por ${String(atendente).trim()}` : ''}${resp ? ` · técnico ${resp}` : ''}${aux.length ? ` · auxiliar ${aux.join(', ')}` : ''}: ${r.ok ? `aberta ${r.protocolo || ''}` : `não abriu ${r.mensagem || ''}`}${r.semAgendamento ? ' (o SGP não gravou a data de agendamento)' : ''}`);
         const nomeTec = (u) => (tecnicos.find((t) => t.username === u) || {}).nome || u;
+        if (r.ok) rotinas.acompanhar(id, contrato, r.protocolo ? [{ numero: r.protocolo, tipo: '', data: '' }] : []);
         if (r.ok) atendimento.anotar(id, `Ocorrência aberta no SGP${r.protocolo ? ` (protocolo ${r.protocolo})` : ''}${resp ? ` · técnico ${nomeTec(resp)}` : ''}${aux.length ? ` · auxiliar ${aux.map(nomeTec).join(', ')}` : ''} · agendada para ${quando.toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', dateStyle: 'short', timeStyle: 'short' })}: ${String(texto).trim()}`, atendente);
         return responder(res, 200, r);
       }
@@ -1061,6 +1069,34 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         if (!limitadorConsultas.permitir(`busca:${quem}`)) return responder(res, 429, { erro: 'muitas buscas seguidas, espere um minuto' });
         const achados = atendimento.buscar(url.searchParams.get('q') || '');
         return responder(res, 200, achados.map((a) => ({ ...a, nome: nomes.get(a.chatId) || '' })));
+      }
+      // ---------- Rotinas: lembrete de vencimento e pós-visita ----------
+      if (rota === 'GET /api/rotinas') return responder(res, 200, { ...rotinas.config(), historico: rotinas.historicoLembretes() });
+      if (rota === 'POST /api/rotinas') {
+        if (!ehAdmin) return responder(res, 403, { erro: 'só administradores podem mudar as rotinas' });
+        const r = rotinas.definir(await corpo(req));
+        registrar(`[painel] ${eu || 'computador do bot'} mudou as rotinas (lembrete ${r.lembrete.ativo ? 'ligado' : 'desligado'}, pós-visita ${r.posvisita.ativo ? 'ligado' : 'desligado'})`);
+        return responder(res, 200, r);
+      }
+      if (rota === 'POST /api/rotinas/lembrete/previa') {
+        if (!ehAdmin) return responder(res, 403, { erro: 'só administradores' });
+        const { alvo, lista } = await rotinas.candidatosLembrete();
+        return responder(res, 200, { alvo, lista: lista.map(({ fatura, ...x }) => ({ ...x, temPix: Boolean(fatura.pix), temLinha: Boolean(fatura.linha) })) });
+      }
+      if (rota === 'POST /api/rotinas/lembrete/rodar') {
+        if (!ehAdmin) return responder(res, 403, { erro: 'só administradores' });
+        if (!u.dentroDoHorario()) return responder(res, 400, { erro: 'fora do horário de atendimento: os lembretes só saem no horário' });
+        rotinas.rodarLembretes({ manual: true, quem: eu || 'computador do bot' }).catch((e) => registrar(`[lembrete] erro: ${e.message}`));
+        return responder(res, 200, { ok: true });
+      }
+      if (rota === 'GET /api/posvisita') return responder(res, 200, { ativo: rotinas.config().posvisita.ativo, pendentes: rotinas.pendentes() });
+      if (rota === 'POST /api/posvisita') {
+        const { id, acao, atendente } = await corpo(req);
+        try {
+          const quem = String(atendente || eu || '').trim();
+          const p = acao === 'enviar' ? await rotinas.confirmarPosVisita(id, quem) : rotinas.descartarPosVisita(id, quem);
+          return responder(res, 200, { ok: true, pendente: p });
+        } catch (e) { return responder(res, 400, { erro: e.message }); }
       }
       if (rota === 'GET /api/quedas') return responder(res, 200, require('./queda').ativas());
       if (rota === 'GET /api/aviso-geral') { const q = require('./queda'); return responder(res, 200, { aviso: q.avisoGeral(), padrao: q.MSG_PADRAO, regioes: q.ativas() }); }

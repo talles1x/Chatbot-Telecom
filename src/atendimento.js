@@ -396,6 +396,9 @@ function criarAtendimento({ aoMudar = () => {} } = {}) {
     textoEncerramento: () => dados.textoEncerramento,
     lembrarNomeSgp, guardarTranscricao,
     nomeSgp: (chatId) => (dados.nomesSgp || {})[chatId] || '',
+    // Últimos atendimentos encerrados desse cliente (para a ficha do painel)
+    historico: (chatId, n = 6) => dados.encerrados.filter((t) => t.chatId === chatId).slice(-n).reverse()
+      .map((t) => ({ protocolo: t.protocolo, encerradoEm: t.encerradoEm, atendente: t.atendente || '', motivo: t.motivo || '', nota: t.nota || null })),
     transcricao: (msgId) => (dados.transcricoes || {})[msgId] || '',
     atendentes: () => dados.atendentes || [],
     assinar: () => !!dados.assinar,
