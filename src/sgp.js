@@ -269,10 +269,11 @@ async function criarChamado(contrato, conteudo, { contatoNome, contatoTelefone, 
   const dados = { contrato: Number(contrato) || contrato, conteudo, conteudolimpo: 1 };
   // Data de agendamento no horário local (o SGP guarda sem fuso). A API não documenta o campo: vai em
   // dois formatos (AAAA-MM-DD HH:mm:ss e DD/MM/AAAA HH:mm:ss) nos nomes que o SGP usa; os desconhecidos são ignorados.
-  // A rota de edição da O.S. (/api/os/update/id/) responde "alterada" mas não muda a data (testado em 29/12/2026).
+  // Se a O.S. nascer sem data, ela é gravada depois pela rota de edição da O.S. com os_data_agendamento.
   const iso = new Date(agendamento.getTime() - 3 * 3600000).toISOString().slice(0, 19).replace('T', ' ');
   const br = `${iso.slice(0, 10).split('-').reverse().join('/')} ${iso.slice(11)}`;
-  for (const campo of ['data_agendamento', 'os_data_agendamento', 'dataagendamento', 'agendamento']) dados[campo] = iso;
+  for (const campo of ['data_agendamento', 'dataagendamento', 'agendamento']) dados[campo] = iso;
+  dados.os_data_agendamento = iso.replace(' ', 'T'); // nome e formato que o SGP usa na O.S. (visto em /api/os/list/)
   for (const campo of ['data_agendamento_os', 'os_agendamento', 'ocorrencia_data_agendamento', 'dataAgendamento', 'data_agendamento_oc']) dados[campo] = br;
   dados.alterar_data_agendamento_oc = 1;
   if (contatoNome) dados.contato_nome = contatoNome;
@@ -298,9 +299,18 @@ async function criarChamado(contrato, conteudo, { contatoNome, contatoTelefone, 
       // A O.S. nasce junto com a ocorrência: confere se ela ficou com a data (o resultado vai para o log)
       let osDaOc = null;
       try { osDaOc = (typeof nova?.ordens_servicos === 'string' ? JSON.parse(nova.ordens_servicos) : nova?.ordens_servicos || [])[0]; } catch {}
+      if (osDaOc && !osDaOc.data_agendamento) {
+        // Campo da O.S. com prefixo os_ e data no formato AAAA-MM-DDTHH:mm:ss (como o SGP devolve em /api/os/list/)
+        try {
+          await post(`/api/os/update/id/${osDaOc.id}/`, { os_data_agendamento: iso.replace(' ', 'T') });
+          const l2 = await post('/api/ura/ordemservico/list/', { contrato: Number(contrato) || contrato, limit: 10 });
+          const depois = [].concat(primeiro(l2, ['ordens_servicos']) || []).find((o) => o && o.id === osDaOc.id);
+          if (depois) osDaOc = { ...osDaOc, data_agendamento: depois.data_agendamento, hora_agendamento: depois.hora_agendamento };
+        } catch (e) { resultado.erroAgendamento = e.message.slice(0, 100); }
+      }
       if (osDaOc) {
         resultado.agendado = Boolean(osDaOc.data_agendamento);
-        resultado.agendamento = resultado.agendado ? `O.S. ${osDaOc.id} agendada ${osDaOc.data_agendamento} ${osDaOc.hora_agendamento || ''}`.trim() : `O.S. ${osDaOc.id} ficou sem data de agendamento`;
+        resultado.agendamento = resultado.agendado ? `O.S. ${osDaOc.id} agendada ${osDaOc.data_agendamento} ${osDaOc.hora_agendamento || ''}`.trim() : `O.S. ${osDaOc.id} ficou sem data de agendamento${resultado.erroAgendamento ? ` (${resultado.erroAgendamento})` : ''}`;
         if (!resultado.agendado) resultado.semAgendamento = true;
       }
     } catch {}
