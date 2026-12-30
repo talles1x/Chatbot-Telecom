@@ -345,7 +345,8 @@ function iniciarPainel({ client, linhas = null, fluxo, cfg, registrar, conexao, 
         hora: c.timestamp || 0,
         naoLidas: jaLida(c) ? 0 : Math.max(0, c.unreadCount || 0), // o WhatsApp usa -1 para "marcada como não lida"
         marcadaNaoLida: !jaLida(c) && (c.unreadCount || 0) < 0,
-        equipe: lembrarEquipe(id, ehEquipe(id) || Boolean(papelDe(numero)) || outroEscritorio(numero, id)),
+        // Já reconhecido antes (fica salvo) ou número da equipe: não some da aba Equipe depois de reiniciar
+        equipe: lembrarEquipe(id, daEquipe(c) || numerosEquipe.has(ult8(numero)) || Boolean(papelDe(numero)) || outroEscritorio(numero, id)),
         papel: papelDe(numero) || (outroEscritorio(numero, id) ? { papel: 'Escritório', nome: '', prioridade: 2 } : undefined),
         nomeSgp: atendimento.nomeSgp(id),
         pausado: fluxo.estaPausado(id),
@@ -827,7 +828,7 @@ self.addEventListener('fetch', (e) => {
         if (!id || (!String(texto || '').trim() && !arquivo)) return responder(res, 400, { erro: 'faltou a conversa ou o texto' });
         // Assinatura com o nome de quem está atendendo (opção em Configurações › Atendentes)
         // Correção automática de português para quem está em CORRIGIR_TEXTO_DE (.env)
-        if (String(texto || '').trim() && corretor.deveCorrigir(atendente, eu)) texto = corretor.corrigir(texto);
+        if (String(texto || '').trim() && corretor.deveCorrigir(atendente, eu)) texto = corretor.corrigir(texto, { manter: Array.isArray(pedido.manter) ? pedido.manter.slice(0, 200) : [] });
         if (atendente && atendimento.assinar() && String(texto || '').trim()) texto = `*${String(atendente).trim()}:*\n${String(texto).trim()}`;
         // Mensagem do atendente: o bot sai de cena nessa conversa (igual responder pelo celular)
         // Uma conversa de cada vez, na ordem em que o atendente mandou (várias mensagens seguidas não trocam de ordem)

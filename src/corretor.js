@@ -87,24 +87,26 @@ function pontuar(texto) {
     l = l.replace(INICIO, '$1,');
     l = l.replace(/([a-zà-ÿ0-9])\s+(mas|por[eé]m|pois|ent[aã]o vou)\s+/gi, '$1, $2 ');
     l = l.replace(/([a-zà-ÿ0-9])\s+(por favor)(\s*[.!?]?\s*)$/i, '$1, $2$3');
-    l = l.replace(/([a-zà-ÿ0-9])(?<!\b(ficou|esta|está|ta|tá|deu|foi|era|fica|seria|vai ficar))\s+(tudo bem|tudo certo|td bem)\s*$/i, '$1, $3?');
+    l = l.replace(/([a-zà-ÿ0-9])(?<!\b(ficou|esta|está|ta|tá|deu|foi|era|fica|seria|vai ficar))\s+(tudo bem|tudo certo|td bem)\s*$/i, '$1, $3');
     l = l.replace(/([a-zà-ÿ0-9])\s+(como (posso|podemos) (te |lhe |o |a )?ajudar)/i, '$1, $2');
     if (l.trim().split(/\s+/).length >= 4) l = l.replace(/([a-zà-ÿ0-9])(?<!\b(tudo|esta|está|ta|tá|ficou|deu))\s+(certo|pode ser|combinado)\s*$/i, '$1, $3');
     // Nome logo depois do cumprimento ("Bom dia, maria") em maiúscula
     l = l.replace(/^((?:ol[aá]|oi|bom dia|boa tarde|boa noite),\s+)([a-zà-ÿ]{3,})\b/i, (m, a, n) => (/^(tudo|como|aqui|td|sua|seu|sr|sra|senhor|senhora|pessoal|gente|amigo|amiga|cliente)$/i.test(n) ? m : a + n[0].toUpperCase() + n.slice(1)));
-    // Ponto final (ou interrogação) em mensagem com 4+ palavras que termina sem pontuação
+    // Ponto final em mensagem com 4+ palavras que termina sem pontuação. Nunca põe interrogação:
+    // se parece pergunta, deixa como o atendente escreveu (sem ponto também).
     // (não põe ponto depois de senha, código, número ou link: o cliente copiaria o ponto junto)
     const ultima = l.trim().split(/\s+/).pop();
     if (/[a-zà-ÿ]$/i.test(l.trim()) && !/\d/.test(ultima) && !/:/.test(l) && l.trim().split(/\s+/).length >= 4) {
-      const pergunta = PERGUNTA.test(l.trim()) || /(como (posso|podemos) (te |lhe |o |a )?ajudar|pode ser|combinado|certo|algo mais|mais alguma coisa)$/i.test(l.trim());
-      l = l.replace(/\s*$/, pergunta ? '?' : '.');
+      const pergunta = PERGUNTA.test(l.trim()) || /\b(voc[eê] (j[aá]|pode|poderia|consegue|tem|sabe|prefere|quer)|j[aá] (tentou|reiniciou|pagou|fez|testou)|tem como|consegue|poderia|qual|quais|quando|onde|quanto)\b/i.test(l) || /(como (posso|podemos) (te |lhe |o |a )?ajudar|pode ser|combinado|certo|algo mais|mais alguma coisa)$/i.test(l.trim());
+      if (!pergunta && !/(tudo bem|tudo certo|td bem)$/i.test(l.trim())) l = l.replace(/\s*$/, '.');
     }
     return l;
   }).join('\n');
 }
 
-function corrigir(texto) {
+function corrigir(texto, { manter = [] } = {}) {
   let t = String(texto || '');
+  const fica = new Set(manter.map((w) => String(w).toLowerCase())); // palavras que o atendente desfez no teclado: ficam como ele escreveu
   if (!t.trim()) return t;
   // Tudo (ou quase tudo) em maiúsculo: passa para minúsculo; as maiúsculas certas voltam abaixo
   const letras = t.replace(/[^A-Za-zÀ-ÿ]/g, '');
@@ -118,6 +120,7 @@ function corrigir(texto) {
   // Palavra a palavra (não mexe em links, e-mails, números e protocolos)
   t = t.replace(/(https?:\/\/\S+|\S+@\S+)|([A-Za-zÀ-ÿ]+)/g, (tudo, link, palavra) => {
     if (link) return link;
+    if (fica.has(palavra.toLowerCase())) return palavra;
     const certo = MAPA.get(palavra.toLowerCase());
     if (!certo) return corrigirPalavra(palavra);
     return /^[A-ZÀ-Þ]/.test(palavra) ? certo[0].toUpperCase() + certo.slice(1) : certo;

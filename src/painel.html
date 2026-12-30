@@ -3191,6 +3191,7 @@ async function enviar() {
     caixaMsgs.scrollTop = caixaMsgs.scrollHeight;
   }
   try {
+    if (typeof ignorarPalavra !== 'undefined' && ignorarPalavra.size) pedido.manter = [...ignorarPalavra]; // palavras que o atendente desfez: o corretor não troca de novo
     await api('/api/enviar', pedido);
     if (previa) previa.querySelector('.meta').textContent = 'enviada ✓';
     setTimeout(() => { if (aberta === conversaDoEnvio) abrirConversa(aberta, true); }, 150);
